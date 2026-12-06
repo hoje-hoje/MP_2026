@@ -469,7 +469,7 @@ wss.on('connection', (ws) => {
       if (nat) { world.refreshActions(nat, actionDayKey()); if (nat.memberNames) nat.memberNames[token] = acc.name; }
       if (!acc.rootGiven) { acc.rootGiven = 1; acc.skills = acc.skills || {}; acc.bag = acc.bag || {}; if (Object.keys(acc.skills).length) acc.skills.root = 1; else acc.bag.ms_root_0 = (acc.bag.ms_root_0 | 0) + 1; dirty = true; } // 처음 마법석 1개 (이미 마법을 배운 사람은 마력 깨우기를 배운 걸로)
       send(ws, {
-        t: 'welcome', admin: !!acc.admin, tune: state.tune, recipes: state.recipes, texts: state.texts, bgm: bgmMsg(), id: s.id, token, name: acc.name, nameSet: !!acc.nameSet, renamesLeft: NAME_CHANGES - (acc.renames || 0), pos: jailed(acc) ? jailPos(acc, token) : acc.x == null ? null : { x: acc.x, y: acc.y, scene: s.scene, room: s.room }, carry: acc.carry || null, red: acc.arrestStack | 0, jailUntil: jailed(acc) ? acc.jailUntil : 0,
+        t: 'welcome', admin: !!acc.admin, chp: Object.fromEntries(Object.entries(world.s.chp || {}).map(([k, v]) => [k, Math.round(v)])), tune: state.tune, recipes: state.recipes, texts: state.texts, bgm: bgmMsg(), id: s.id, token, name: acc.name, nameSet: !!acc.nameSet, renamesLeft: NAME_CHANGES - (acc.renames || 0), pos: jailed(acc) ? jailPos(acc, token) : acc.x == null ? null : { x: acc.x, y: acc.y, scene: s.scene, room: s.room }, carry: acc.carry || null, red: acc.arrestStack | 0, jailUntil: jailed(acc) ? acc.jailUntil : 0,
         chat: nat ? (state.chats['nation:' + nat.id] || []).slice(-30) : [], emotes: EMOTES, wander: state.wander.map(({ token, ...r }) => r), board: boardPub(),
         view: nat ? world.view(nat.id, token) : null, owners: world.s.owner, nations: pubNations(), testMode: testMode(), foundingOpen: foundingOpen(), notice: state.notice || null,
         frags: fragList(), myFrags: myFrags(acc), side: acc.side || null, hp: acc.hp ?? NUM.pvp.hp, loot: [...LOOT.values()], picked: Object.entries(world.s.picked || {}).filter(([, t]) => MPRules.stillPicked(t, now())).map(([i]) => +i), job: acc.job || null, tools: acc.tools || {}, can: acc.can ?? MPRules.GARDEN.canMax, skills: acc.skills || {}, slots: acc.slots || [null, null], mana: Math.min(MPRules.MANA.max, (acc.mana ?? MPRules.MANA.max) + (Date.now() - (acc.manaAt || 0)) / 1000 * MPRules.MANA.rate), pcoin: acc.pcoin || 0, hats: acc.hats || {}, bag: acc.bag || {}, roomEdits: state.roomEdits, groundEdits: state.groundEdits, clock: clockMsg(), battles: world.publicBattles(), mines: world.s.mines, tiles: world.s.tiles, chopped: Object.keys(world.s.chopped).map(Number), dug: Object.keys(world.s.dug || {}).map(Number), weapons: acc.weapons || {}, weapon: acc.weapon || null, startDay: gameClock().day, traps: nat ? trapsOf(nat.id) : [], stun: Math.max(0, (acc.stunUntil || 0) - Date.now()),
@@ -572,7 +572,9 @@ wss.on('connection', (ws) => {
         if (!n) return send(ws, { t: 'err', text: '나라가 있어야 퍼즐 보상을 받을 수 있어요' });
         const own = world.ownerOf(t.id);
         if (world.s.gone[t.id]) return send(ws, { t: 'err', text: '균열에 삼켜진 땅이에요' });
-        if (own && own !== n.id) return send(ws, { t: 'err', text: '다른 나라의 제단이에요' });
+        if (own && own !== n.id) { const C = NUM.crystal; // 다른 나라 수정 공격 (임시: 퍼즐 · 나중에 수식 던전)
+          if (gameClock().day < C.day) return send(ws, { t: 'err', text: `${C.day}일차부터 다른 나라 수정을 공격할 수 있어요` });
+          if (world.allyOf(n.id).includes(own)) return send(ws, { t: 'err', text: '동맹국 수정은 공격할 수 없어요' }); }
         if (!own && !world.touches(n.id, t.id)) return send(ws, { t: 'err', text: '우리 땅과 붙어 있어야 점령할 수 있어요' });
         world.refreshActions(n, actionDayKey());
         if (!own) { const blk = world.claimBlock(n, gameClock().day, actionDayKey()); if (blk) return send(ws, { t: 'err', text: blk }); }
@@ -581,9 +583,9 @@ wss.on('connection', (ws) => {
         const id = 'p' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
         const board = kind === 'sudoku' ? MPRules.genSudoku() : MPRules.genSlide();
         const sec = kind === 'sudoku' ? NUM.sudokuSec : NUM.slideSec;
-        s.pending = s.acc.pending = { id, terr: t.id, kind, board, at: now(), sec, mode: own ? 'army' : 'claim' }; // 계정에도 저장 (푸는 중에 연결이 끊겼다 붙어도 이어서)
+        s.pending = s.acc.pending = { id, terr: t.id, kind, board, at: now(), sec, mode: own ? (own === n.id ? 'army' : 'crystal') : 'claim' }; // 계정에도 저장 (푸는 중에 연결이 끊겼다 붙어도 이어서)
         dirty = true; sendViews([n.id]);
-        send(ws, { t: 'puzzle', id, terr: t.id, kind, board, sec, mode: own ? 'army' : 'claim' });
+        send(ws, { t: 'puzzle', id, terr: t.id, kind, board, sec, mode: own ? (own === n.id ? 'army' : 'crystal') : 'claim', dmg: NUM.crystal.dmg[kind] });
         break;
       }
       case 'answer': { // 퍼즐 답: 스도쿠는 판 전체, 슬라이딩은 움직인 숫자 순서
@@ -597,6 +599,9 @@ wss.on('connection', (ws) => {
         if (!right) return send(ws, { t: 'answer', id: P.id, correct: false, text: P.kind === 'sudoku' ? '아직 틀린 칸이 있어요' : '아직 다 맞추지 못했어요' });
         s.pending = s.acc.pending = null; dirty = true;
         s.acc.stats = s.acc.stats || {}; s.acc.stats.puzzles = (s.acc.stats.puzzles || 0) + 1;
+        if (P.mode === 'crystal') { const own2 = world.ownerOf(P.terr);
+          if (!own2 || own2 === n.id) { n.actions += 1; sendViews([n.id]); return send(ws, { t: 'answer', id: P.id, correct: true, done: true, text: '정답! 그런데 그새 주인이 바뀌었어요 · 행동력 1을 돌려받았어요' }); }
+          return send(ws, { t: 'answer', id: P.id, correct: true, done: true, text: hitCrystal(P.terr, n, NUM.crystal.dmg[P.kind] || 40, s) }); }
         const owner = world.ownerOf(P.terr);
         if (P.mode === 'claim' && owner) { // 푸는 동안 다른 나라(또는 팀원)가 먼저 점령 → 행동력 돌려줌
           n.actions += 1; sendViews([n.id]);
@@ -1456,6 +1461,31 @@ setInterval(() => {
 }, TICK_MS);
 
 // ------------------------------------------------------------ 나라·전투 방송
+// ---- 수정: 영토마다 체력 (깨지면 영토를 잃고, 수도 수정이면 나라가 무너짐)
+const crystalMax = (tid) => { const own = world.ownerOf(tid), N = own && world.nation(own); return N && N.capital === tid ? NUM.crystal.capHp : NUM.crystal.hp; };
+const crystalHp = (tid) => { world.s.chp = world.s.chp || {}; return world.s.chp[tid] ?? crystalMax(tid); };
+function sendChp(tid) { const msg = JSON.stringify({ t: 'chp', terr: tid, hp: Math.round(crystalHp(tid)), max: crystalMax(tid) }); for (const o of online.values()) if (o.ws.readyState === 1) o.ws.send(msg); }
+function hitCrystal(tid, A, dmg, s) {
+  const t = world.t[tid], D = world.nation(world.ownerOf(tid)); if (!t || !D) return '수정이 없어요';
+  world.s.chp = world.s.chp || {}; const hp = crystalHp(tid) - dmg; dirty = true; stat(s.acc, 'crystalHits');
+  if (hp > 0) { world.s.chp[tid] = hp; sendChp(tid); notifyNation(D.id, `⚠ ${A.name}이(가) ${t.name} 수정을 공격했어요! 남은 체력 ${Math.round(hp)}/${crystalMax(tid)}`); return `정답! ${t.name} 수정에 −${dmg} · 남은 체력 ${Math.round(hp)}/${crystalMax(tid)}`; }
+  return breakCrystal(tid, A);
+}
+function breakCrystal(tid, A) {
+  const t = world.t[tid], D = world.nation(world.ownerOf(tid)); const isCap = D.capital === tid;
+  const lost = isCap ? world.territoriesOf(D.id) : [tid];
+  for (const x of lost) { delete world.s.owner[x]; if (world.s.chp) delete world.s.chp[x]; }
+  if (world.touches(A.id, tid) || world.territoriesOf(A.id).some((x) => world.t[x].neighbors.includes(tid))) world.s.owner[tid] = A.id; // 붙어 있으면 공격한 나라 땅
+  for (const [ti, e] of Object.entries(world.s.tiles || {})) { if (e.n !== D.id) continue; const tt = world.tileTerr(+ti); if (!lost.includes(tt)) continue; if (world.s.owner[tt] === A.id) e.n = A.id; else delete world.s.tiles[ti]; }
+  let text;
+  if (isCap || world.territoriesOf(D.id).length === 0) { const members = D.members.slice(); notifyNation(D.id, `💥 수도 수정이 ${A.name}에게 깨졌어요… ${D.name}이(가) 무너졌어요. 이제 유랑민이에요 (다른 나라에 들어가거나 새로 세울 수 있어요)`); world.destroy(D);
+    for (const o of online.values()) if (members.includes(o.token)) { send(o.ws, { t: 'nationLost', text: `${D.name}이(가) 무너졌어요` }); sendMeta(o); }
+    text = `💥 ${D.name}의 수도 수정을 깼어요! ${D.name}이(가) 무너졌어요`; notifyNation(A.id, `💥 ${D.name}의 수도 수정을 깼어요! 그 나라가 무너졌어요`); }
+  else { notifyNation(D.id, `💥 ${t.name} 수정이 ${A.name}에게 깨져서 그 땅을 잃었어요`); text = `💥 ${t.name} 수정을 깼어요!${world.s.owner[tid] === A.id ? ' 이제 우리 땅이에요' : ' 주인 없는 땅이 됐어요'}`; notifyNation(A.id, `💥 ${t.name} 수정을 깼어요${world.s.owner[tid] === A.id ? ' · 우리 땅이 됐어요' : ''}`); }
+  const msg = JSON.stringify({ t: 'crystalBreak', terr: tid, cap: isCap }); for (const o of online.values()) if (o.ws.readyState === 1) o.ws.send(msg);
+  dirty = true; broadcastOwners(); sendViews([A.id]); return text;
+}
+setInterval(() => { const c = world.s.chp; if (!c) return; for (const k of Object.keys(c)) { const max = crystalMax(+k); c[k] += NUM.crystal.regenPerH / 60; if (!world.ownerOf(+k) || c[k] >= max) { delete c[k]; sendChp(+k); } else if (Math.round(c[k]) % 5 === 0) sendChp(+k); } dirty = true; }, 60e3); // 수정은 1시간에 20씩 회복
 function broadcastOwners() {
   const msg = JSON.stringify({ t: 'owners', owners: world.s.owner, nations: pubNations(), battles: world.publicBattles(), mines: world.s.mines, gone: Object.keys(world.s.gone).map(Number), riftNext: null, erosion: world.s.erosion });
   for (const o of online.values()) if (o.ws.readyState === 1) o.ws.send(msg);

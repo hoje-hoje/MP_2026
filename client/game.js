@@ -285,10 +285,16 @@
     else g.drawImage(altarSheet(t.type), f * 32, 0, 32, 32, x - 32 + sx, y - 60, 64, 64);
     const hn = HITN.get(t.id); // 내가 때린 횟수
     if (hn && performance.now() - hn.at < 60000 && hn.n < MPRules.NUM.scoutHits) { g.font = `700 16px ${PFONT}`; g.textAlign = 'center'; g.lineWidth = 4; g.strokeStyle = '#2b2340'; g.strokeText(`${hn.n}/${MPRules.NUM.scoutHits}`, x, top - 10); g.fillStyle = '#ffd34d'; g.fillText(`${hn.n}/${MPRules.NUM.scoutHits}`, x, top - 10); }
+    if (owners[t.id] && CHP.has(t.id)) { const mx = crystalMaxC(t.id), hp = Math.max(0, crystalHpC(t.id)), bw2 = 64, bx2 = Math.round(x - bw2 / 2), by2 = Math.round(top - 14); // 수정 체력
+      g.fillStyle = '#2b2340'; g.fillRect(bx2 - 2, by2 - 2, bw2 + 4, 10); g.fillStyle = '#4a3a5a'; g.fillRect(bx2, by2, bw2, 6); g.fillStyle = hp / mx > 0.5 ? '#7fd0ff' : hp / mx > 0.25 ? '#ffd34d' : '#ff5a4a'; g.fillRect(bx2, by2, Math.round(bw2 * hp / mx), 6);
+      g.font = `700 11px ${PFONT}`; g.textAlign = 'center'; g.lineWidth = 3; g.strokeStyle = '#2b2340'; g.strokeText(`💎 ${Math.round(hp)}/${mx}`, x, by2 - 6); g.fillStyle = '#fff'; g.fillText(`💎 ${Math.round(hp)}/${mx}`, x, by2 - 6); }
     if (hot) { g.globalCompositeOperation = 'source-atop'; g.fillStyle = 'rgba(255,40,60,0.55)'; g.fillRect(bx, top, bw, bh); g.globalCompositeOperation = 'source-over'; g.fillStyle = 'rgba(255,60,80,0.35)'; ell(g, x + sx, y - 34, 22, 26); }
     g.imageSmoothingEnabled = prev;
   }
   const HITFX = new Map(), HITN = new Map(), OBSIL = { c: null };
+  const CHP = new Map(); // 수정 체력 (깎인 것만): 영토 → 체력
+  const crystalMaxC = (tid) => { const own = owners[tid]; return own && nationsPub[own] && nationsPub[own].capital === tid ? MPRules.NUM.crystal.capHp : MPRules.NUM.crystal.hp; };
+  const crystalHpC = (tid) => (CHP.has(tid) ? CHP.get(tid) : crystalMaxC(tid));
   function drawWall(g, x, y, nid) { // 방벽: 벽돌 덩어리 + 나라 색 띠
     const prev = g.imageSmoothingEnabled; g.imageSmoothingEnabled = false;
     g.fillStyle = 'rgba(0,0,0,0.25)'; g.fillRect(x - 17, y - 4, 34, 6);
@@ -2975,7 +2981,8 @@
         else if (Math.hypot(t.altar[0] + 0.5 - tx, t.altar[1] + 0.5 - ty) < 2.4) {
           const own = ownerOf(t.id), mine = myView && own === myView.me.id;
           const canClaim = myView && !own && Object.keys(owners).some((k) => owners[k] === myView.me.id && terrs[k] && terrs[k].neighbors.includes(t.id));
-          if (ONLINE && own && !mine) { const hn = HITN.get(t.id), c = hn && performance.now() - hn.at < 60000 ? hn.n : 0; best = { kind: 'hit', t, text: `${natName(own)}의 수정 때리기 ${c}/${MPRules.NUM.scoutHits} · 다 채우면 병력·첩보` }; }
+          if (ONLINE && own && !mine) { const C = MPRules.NUM.crystal, cap = nationsPub[own] && nationsPub[own].capital === t.id; // 다른 나라 수정 공격
+            best = DAY < C.day ? { kind: 'info', text: `💎 ${natName(own)}의 ${cap ? '수도 ' : ''}수정 · ${C.day}일차부터 공격할 수 있어요` } : { kind: 'altar', t, claim: false, solvable: true, text: `💎 ${natName(own)}의 ${cap ? '수도 ' : ''}수정 공격 (E) · 문제를 맞히면 피해 · 체력 ${Math.round(crystalHpC(t.id))}/${crystalMaxC(t.id)}${cap ? ' · 깨지면 그 나라가 무너져요' : ''}` }; }
           else best = { kind: 'altar', t, claim: canClaim, solvable: canClaim || mine, text: canClaim ? `${t.name} · 문제 풀고 점령하기` : mine ? `우리 제단 · ${t.type} 문제 풀기 (병력)` : own ? `${natName(own)}의 제단` : `${t.name} 제단 · 우리 땅과 붙어야 점령 가능` };
         }
       }
@@ -3501,7 +3508,7 @@
         if (m.picked) { PICKED.clear(); const t0 = Date.now(); for (const i of m.picked) PICKED.set(i, t0); } // 뜯긴 풀·꽃
         if (m.bgm) { SND.setFiles(m.bgm.files); BGM_CUR = m.bgm.cur && m.bgm.cur.startsWith('f:') ? 'f:/bgm/' + m.bgm.cur.slice(2) : (m.bgm.cur || 'peace'); }
         if (m.name) { player.name = m.name; nameSet = !!m.nameSet; renamesLeft = m.renamesLeft; tagW.clear(); renderNameBox(); }
-        player.carry = m.carry || null; player.look.red = m.red | 0; jailUntil = m.jailUntil || 0; MY_TOOLS = m.tools || {}; MY_CAN = m.can ?? MPRules.GARDEN.canMax; MY_JOB = m.job || null; PV.hp = m.hp ?? HPMAX; player.hp = PV.hp; loadPfxW(); /* 전투 이펙트 미리 불러 둠 (첫 공격부터 보이게) */ MY_FRAGS = new Set(m.myFrags || []); MY_SIDE = m.side || null; FRAGS = m.frags || []; LOOTS.clear(); for (const L of m.loot || []) LOOTS.set(L.id, L); MY_PCOIN = m.pcoin | 0; MY_HATS = m.hats || {}; MY_BAG = m.bag || {}; if (player.look.hat && !MY_HATS[player.look.hat]) player.look.hat = ''; renderInv();
+        player.carry = m.carry || null; player.look.red = m.red | 0; jailUntil = m.jailUntil || 0; MY_TOOLS = m.tools || {}; MY_CAN = m.can ?? MPRules.GARDEN.canMax; CHP.clear(); for (const [k, v] of Object.entries(m.chp || {})) CHP.set(+k, v); MY_JOB = m.job || null; PV.hp = m.hp ?? HPMAX; player.hp = PV.hp; loadPfxW(); /* 전투 이펙트 미리 불러 둠 (첫 공격부터 보이게) */ MY_FRAGS = new Set(m.myFrags || []); MY_SIDE = m.side || null; FRAGS = m.frags || []; LOOTS.clear(); for (const L of m.loot || []) LOOTS.set(L.id, L); MY_PCOIN = m.pcoin | 0; MY_HATS = m.hats || {}; MY_BAG = m.bag || {}; if (player.look.hat && !MY_HATS[player.look.hat]) player.look.hat = ''; renderInv();
         setTimeout(() => { if ((MY_BAG.ms_root_0 | 0) > 0 && !(MY_SKILLS.root > 0)) toast('✨ 가방에 깨달음의 마법석이 있어요 · 오른쪽 아래 작은 마법석 버튼(K)을 눌러 가운데 칸에 끼워 보세요'); }, 4000); // 첫 마법 안내
         if (m.roomEdits) for (const [id, e] of Object.entries(m.roomEdits)) applyRoomEdit(id, e);
         if (m.groundEdits) { GFLOOR.clear(); GWALL.clear(); GCLEAR.clear(); GPROPS.clear(); applyGroundEdit({ set: m.groundEdits.floor, walls: m.groundEdits.walls, clear: m.groundEdits.clear, props: m.groundEdits.props }); invalidateChunks(); mapSig = ''; }
@@ -3577,6 +3584,9 @@
       case 'roomEdit': if (m.diff) applyRoomDiff(m.id, m.diff); else applyRoomEdit(m.id, m.edit); break;
       case 'groundEdit': applyGroundEdit(m); break;
       case 'rift': toast(m.text); break;
+      case 'chp': if (m.hp >= m.max) CHP.delete(m.terr); else CHP.set(m.terr, m.hp); HITFX.set(m.terr, performance.now() + 150); break; // 수정 체력
+      case 'crystalBreak': { CHP.delete(m.terr); const t = terrs[m.terr]; if (t) { const X = (t.altar[0] + 0.5) * TILE, Y = (t.altar[1] + 1) * TILE; GFX.cast('fire.ult', { x: X - 150, y: Y, dir: [1, 0] }); } SND.play('boom'); shakeT = 0.6; break; }
+      case 'nationLost': toast('💥 ' + m.text + ' · 이제 유랑민이에요'); break;
       case 'hitn': HITN.set(m.terr, { n: m.n, at: performance.now() }); near = null; SND.play('hit'); break;
       case 'scout': HITN.delete(m.terr); toast(m.text); SND.play('ok'); break;
       case 'stun': stunUntil = performance.now() + m.ms; step.on = false; toast(m.text); break;
@@ -4393,7 +4403,7 @@
   function showPuzzle(p, local) {
     curPuzzle = Object.assign({}, p, { local, t0: performance.now(), moves: [], cur: p.board.slice(), sel: -1 });
     $('pzTitle').textContent = p.kind === 'sudoku' ? '🔢 스도쿠' : '🧩 슬라이딩 퍼즐';
-    $('pzMode').textContent = (p.mode === 'claim' ? `풀면 ${terrLabel(p.terr)}을(를) 점령해요` : `풀면 병력 +${MPRules.NUM.puzzleArmy}`) + ` · 제한 ${Math.round(p.sec / 60)}분 · 행동력 1을 썼어요`;
+    $('pzMode').textContent = (p.mode === 'claim' ? `풀면 ${terrLabel(p.terr)}을(를) 점령해요` : p.mode === 'crystal' ? `맞히면 ${terrLabel(p.terr)} 수정에 −${p.dmg || ''} 피해` : `풀면 병력 +${MPRules.NUM.puzzleArmy}`) + ` · 제한 ${Math.round(p.sec / 60)}분 · 행동력 1을 썼어요`;
     $('pzMsg').textContent = p.kind === 'sudoku' ? '칸을 누르고 숫자 키(1~8)를 눌러요. 지우기는 0이나 Backspace. 가로·세로·굵은 선 2×4 칸에 1~8이 한 번씩.' : '빈칸 옆 숫자를 누르거나 방향키로 움직여서 1~8 순서로 맞춰요.'; $('pzMsg').className = 'msg';
     $('pzSend').hidden = p.kind !== 'sudoku';
     renderPuzzle();
