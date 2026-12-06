@@ -72,7 +72,7 @@
     actionsPerDay: 10,             // 하루 행동력 (점령·퍼즐·수정 공격)
     // 수정 공격: 영토마다 제단 = 수정. 깨지면 그 영토를 잃음, 수도 수정이 깨지면 나라가 무너짐 (사람들은 유랑민)
     // 피해 주는 방법은 나중에 '수식 던전'으로 바뀜 (지금은 임시로 제단 퍼즐 · 맞히면 피해)
-    crystal: { day: 3, hp: 100, capHp: 300, dmg: { sudoku: 50, slide: 35 }, regenPerH: 20 },
+    crystal: { day: 3, hp: 100, capHp: 300, dmg: { sudoku: 50, slide: 35 }, regenPerH: 20, repair: 30 }, // repair: 우리 제단 문제를 맞히면 수정 +30
     puzzleArmy: 10,                // 우리 영토 제단 퍼즐 1문제 병력 (숫자는 나중에)
     maxMembersEarly: 6,            // 1~2일차 나라 인원 (3일차부터 제한 없음)
     claimPerDay: 5, claimFreeDay: 5, claimStartDay: 2, // 주인 없는 땅: 2일차부터, 하루 5곳, 5일차부터 제한 없음

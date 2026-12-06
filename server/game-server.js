@@ -179,6 +179,7 @@ const MAP = JSON.parse(fs.readFileSync(STATIC['/world.json'], 'utf8'));
 const TERR = new Uint16Array(Buffer.from(MAP.territory_u16le_b64, 'base64').buffer.slice(0));
 const terrAtPx = (x, y) => { const tx = Math.floor(x / 32), ty = Math.floor(y / 32); if (tx < 0 || ty < 0 || tx >= MAP.width || ty >= MAP.height) return -1; const v = TERR[ty * MAP.width + tx]; return v === 65535 ? -1 : v; };
 const world = new World(MAP, state.world || null);
+world.s.battles = []; // 옛 영역전(선전포고) 기록은 더 이상 안 씀
 const MPRules = require('../client/rules.js');
 const { sameAnswer, NUM, treeKind, storageSpot, mineSpot, T: TT, BUILD_BY, normItems, tileItem, CROPS, FISH, weatherOf, TOOLS } = MPRules;
 const needTool = (s, k) => !!(s.acc.tools && s.acc.tools[k]);
@@ -572,6 +573,7 @@ wss.on('connection', (ws) => {
         if (!n) return send(ws, { t: 'err', text: '나라가 있어야 퍼즐 보상을 받을 수 있어요' });
         const own = world.ownerOf(t.id);
         if (world.s.gone[t.id]) return send(ws, { t: 'err', text: '균열에 삼켜진 땅이에요' });
+        if (own === n.id && crystalHp(t.id) >= crystalMax(t.id)) return send(ws, { t: 'err', text: '우리 수정은 멀쩡해요 · 깎였을 때 문제를 풀면 고칠 수 있어요' });
         if (own && own !== n.id) { const C = NUM.crystal; // 다른 나라 수정 공격 (임시: 퍼즐 · 나중에 수식 던전)
           if (gameClock().day < C.day) return send(ws, { t: 'err', text: `${C.day}일차부터 다른 나라 수정을 공격할 수 있어요` });
           if (world.allyOf(n.id).includes(own)) return send(ws, { t: 'err', text: '동맹국 수정은 공격할 수 없어요' }); }
@@ -583,9 +585,9 @@ wss.on('connection', (ws) => {
         const id = 'p' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
         const board = kind === 'sudoku' ? MPRules.genSudoku() : MPRules.genSlide();
         const sec = kind === 'sudoku' ? NUM.sudokuSec : NUM.slideSec;
-        s.pending = s.acc.pending = { id, terr: t.id, kind, board, at: now(), sec, mode: own ? (own === n.id ? 'army' : 'crystal') : 'claim' }; // 계정에도 저장 (푸는 중에 연결이 끊겼다 붙어도 이어서)
+        s.pending = s.acc.pending = { id, terr: t.id, kind, board, at: now(), sec, mode: own ? (own === n.id ? 'repair' : 'crystal') : 'claim' }; // 계정에도 저장 (푸는 중에 연결이 끊겼다 붙어도 이어서)
         dirty = true; sendViews([n.id]);
-        send(ws, { t: 'puzzle', id, terr: t.id, kind, board, sec, mode: own ? (own === n.id ? 'army' : 'crystal') : 'claim', dmg: NUM.crystal.dmg[kind] });
+        send(ws, { t: 'puzzle', id, terr: t.id, kind, board, sec, mode: own ? (own === n.id ? 'repair' : 'crystal') : 'claim', dmg: NUM.crystal.dmg[kind], heal: NUM.crystal.repair });
         break;
       }
       case 'answer': { // 퍼즐 답: 스도쿠는 판 전체, 슬라이딩은 움직인 숫자 순서
@@ -599,6 +601,9 @@ wss.on('connection', (ws) => {
         if (!right) return send(ws, { t: 'answer', id: P.id, correct: false, text: P.kind === 'sudoku' ? '아직 틀린 칸이 있어요' : '아직 다 맞추지 못했어요' });
         s.pending = s.acc.pending = null; dirty = true;
         s.acc.stats = s.acc.stats || {}; s.acc.stats.puzzles = (s.acc.stats.puzzles || 0) + 1;
+        if (P.mode === 'repair') { const own3 = world.ownerOf(P.terr); if (own3 !== n.id) return send(ws, { t: 'answer', id: P.id, correct: true, done: true, text: '정답! 그런데 이미 우리 땅이 아니에요' }); // 우리 수정 고치기
+          world.s.chp = world.s.chp || {}; const hp2 = Math.min(crystalMax(P.terr), crystalHp(P.terr) + NUM.crystal.repair); if (hp2 >= crystalMax(P.terr)) delete world.s.chp[P.terr]; else world.s.chp[P.terr] = hp2; dirty = true; sendChp(P.terr);
+          return send(ws, { t: 'answer', id: P.id, correct: true, done: true, text: `정답! 수정을 +${NUM.crystal.repair} 고쳤어요 · ${Math.round(hp2)}/${crystalMax(P.terr)}` }); }
         if (P.mode === 'crystal') { const own2 = world.ownerOf(P.terr);
           if (!own2 || own2 === n.id) { n.actions += 1; sendViews([n.id]); return send(ws, { t: 'answer', id: P.id, correct: true, done: true, text: '정답! 그런데 그새 주인이 바뀌었어요 · 행동력 1을 돌려받았어요' }); }
           return send(ws, { t: 'answer', id: P.id, correct: true, done: true, text: hitCrystal(P.terr, n, NUM.crystal.dmg[P.kind] || 40, s) }); }
@@ -640,44 +645,6 @@ wss.on('connection', (ws) => {
         break;
       }
       case 'war': { const n = world.nationOfPlayer(s.token); if (n) send(ws, { t: 'view', view: world.view(n.id, s.token) }); break; }
-      case 'claim': {
-        const n = world.nationOfPlayer(s.token); const t = world.t[m.terr | 0];
-        if (!n || !t) return;
-        // 그 영토 제단 근처에 서 있어야 한다
-        if (s.scene !== 'ground' || s.x == null || Math.hypot(s.x / 32 - t.altar[0] - 0.5, s.y / 32 - t.altar[1] - 0.5) > 3) return send(ws, { t: 'err', text: '제단 가까이에서만 점령할 수 있어요' });
-        const r = world.claim(n.id, t.id, actionDayKey(), false, gameClock().day);
-        if (!r.ok) return send(ws, { t: 'err', text: r.err });
-        dirty = true; broadcastOwners(); sendViews([n.id]);
-        send(ws, { t: 'ok', text: `${t.name}을(를) 점령했어요` });
-        break;
-      }
-      case 'declare': case 'defend': {
-        const n = world.nationOfPlayer(s.token);
-        if (!n) return;
-        if (n.king !== s.token) return send(ws, { t: 'err', text: m.t === 'declare' ? '선전포고는 왕만 할 수 있어요' : '방어 배치는 왕만 할 수 있어요' });
-        const slot = world.s.curSlot = battleSlotFor();
-        const r = m.t === 'declare' ? world.declare(n.id, m.terr | 0, m.troops, slot) : world.defend(n.id, m.battle | 0, m.troops);
-        if (!r.ok) return send(ws, { t: 'err', text: r.err });
-        dirty = true;
-        if (m.t === 'declare') {
-          r.battle.f = frontsFor(n.id, r.battle.target); // 지도의 전선 진지 3곳
-          const D = world.nation(r.battle.def), when = slotLabel(r.battle.slot);
-          sendViews([n.id, r.battle.def]); broadcastOwners();
-          notifyNation(r.battle.def, `⚔ ${n.name}이(가) ${world.t[r.battle.target].name}에 선전포고했어요! ${when} 전투 · 전선 ${r.battle.F}곳 · 왕은 방어 배치를 정해 주세요`);
-          notifyNation(n.id, `⚔ ${D ? D.name : ''}에 선전포고했어요 · ${when} 전투 · 팀원은 전선 진지에서 충원할 수 있어요`);
-          return send(ws, { t: 'ok', text: `선전포고 완료 · ${when}에 결과가 나와요` });
-        }
-        sendViews([n.id]);
-        send(ws, { t: 'ok', text: '방어 배치 저장' });
-        break;
-      }
-      case 'setRace': { // 병력 종족 (왕)
-        const n = world.nationOfPlayer(s.token); if (!n) return;
-        if (n.king !== s.token) return send(ws, { t: 'err', text: '종족은 왕만 정할 수 있어요' });
-        const r = world.setRace(n.id, String(m.race)); if (!r.ok) return send(ws, { t: 'err', text: r.err });
-        dirty = true; broadcastOwners(); notifyNation(n.id, `🛡 우리 병력의 종족: ${{ human: '인간 (검)', elf: '엘프 (활)', dwarf: '드워프 (도끼)' }[n.race]}`);
-        break;
-      }
       case 'allyMeet': { // 동맹은 왕끼리 직접 만나서: 상대 왕 옆(3칸 안)에서 계약서를 펼침
         const n = world.nationOfPlayer(s.token), o = online.get(m.id | 0), N2 = o && world.nationOfPlayer(o.token);
         if (!n || n.king !== s.token) return send(ws, { t: 'err', text: '동맹 계약은 왕만 할 수 있어요' });
@@ -716,7 +683,6 @@ wss.on('connection', (ws) => {
         else { const r = world.allyJoin(n.id, m.battle | 0, m.troops); if (!r.ok) return send(ws, { t: 'err', text: r.err }); dirty = true; const b = r.battle, main = r.side === 'att' ? b.att : b.def; sendViews([n.id, main]); notifyNation(main, `🤝 동맹 ${n.name}이(가) ${world.t[b.target].name} 전투에 참전했어요! (병력 ${m.troops.reduce((x, y) => x + (y | 0), 0)})`); send(ws, { t: 'ok', text: '참전했어요 · 이 병력은 뺄 수 없어요' }); }
         break;
       }
-      case 'warCast': send(ws, { t: 'warCast', war: state.lastWar || null }); break; // 지난 전투 시간 중계 목록
       case 'moveCapital': { // 천도 (왕)
         const n = world.nationOfPlayer(s.token); if (!n) return;
         if (n.king !== s.token) return send(ws, { t: 'err', text: '천도는 왕만 할 수 있어요' });
@@ -728,36 +694,10 @@ wss.on('connection', (ws) => {
         notifyNation(n.id, `🏰 천도! 수도가 ${world.t[old].name || old}에서 ${world.t[n.capital].name || n.capital}(으)로 옮겨졌어요`);
         break;
       }
-      case 'resolveNow': { if (testMode()) resolveNight('test'); break; }
       case 'vaccinate': { // 백신 쓰기
         const n = world.nationOfPlayer(s.token); if (!n) return;
         const r = world.vaccinate(n.id, m.terr | 0); if (!r.ok) return send(ws, { t: 'err', text: r.err });
         dirty = true; sendViews([n.id]); broadcastOwners(); notifyNation(n.id, `💉 ${s.acc.name}님이 ${(world.t[m.terr | 0] || {}).name}에 백신을 썼어요 (침식 0%) · 나라 침식 ${world.nationErosion(n.id)}%`);
-        break;
-      }
-      case 'defaultDef': { // 기본 방어 비율 (왕)
-        const n = world.nationOfPlayer(s.token); if (!n) return;
-        if (n.king !== s.token) return send(ws, { t: 'err', text: '기본 방어는 왕만 정할 수 있어요' });
-        const r = world.setDefault(n.id, m.ratio); if (!r.ok) return send(ws, { t: 'err', text: r.err });
-        dirty = true; sendViews([n.id]); send(ws, { t: 'ok', text: `기본 방어 비율 저장: ${n.defaultDef.join(' : ')}` });
-        break;
-      }
-      case 'intel': { // 첩보 쓰기: 공격해 온 나라 전선 하나 보기
-        const n = world.nationOfPlayer(s.token); if (!n) return;
-        const r = world.useIntel(n.id, m.battle | 0); if (!r.ok) return send(ws, { t: 'err', text: r.err });
-        dirty = true; sendViews([n.id]); notifyNation(n.id, `🔍 첩보: ${MPRules.frontName(r.front)} 전선에 적 병력 ${r.troops}명 (${s.acc.name}님이 알아냄)`);
-        break;
-      }
-      case 'reinforce': { // 공격팀 충원·빼기 (팀원 누구나, 전선 진지 근처에서 숫자 입력)
-        const n = world.nationOfPlayer(s.token); const b = world.s.battles.find((x) => x.id === (m.battle | 0));
-        if (!n || !b || !b.f) return;
-        if (!b.f.some((p) => nextTo(s, p[0], p[1], NUM.frontRange + 0.5))) return send(ws, { t: 'err', text: '전선 진지 가까이 가야 충원할 수 있어요' });
-        if (now() - (s.lastReinforce || 0) < 800) return;
-        s.lastReinforce = now();
-        const r = world.reinforce(n.id, b.id, m.front | 0, m.amount); if (!r.ok) return send(ws, { t: 'err', text: r.err });
-        dirty = true; sendViews([n.id]);
-        send(ws, { t: 'ok', text: `${MPRules.frontName(m.front | 0)} 전선 ${r.amount > 0 ? '충원 +' + r.amount : '빼기 ' + r.amount} (지금 ${r.now}) · 충원 ${r.used}/${r.cap}` });
-        if (r.amount > 0) notifyNation(n.id, `🪖 ${s.acc.name}님이 ${MPRules.frontName(m.front | 0)} 전선에 병력 ${r.amount}명 충원 (${r.used}/${r.cap})`);
         break;
       }
       case 'redeem': { // 쿠폰: 한 번 쓰면 모두에게 사라진다
@@ -1328,26 +1268,6 @@ wss.on('connection', (ws) => {
         notifyNation(on.id, `🚔 ${o.acc.name}님이 ${n.name}에게 잡혔어요${jail ? ` · 감옥 ${jm}분 (면회실에서 보석금으로 꺼낼 수 있어요)` : ''}${bounty ? ` · 보상금 ${bounty} 빠져나감` : ''}`);
         break;
       }
-      case 'hit': { // 적 수정 때리기 → 개인별 10번이면 그 나라 병력이 보임 (10분 동안 안 때리면 처음부터)
-        const t = world.t[m.terr | 0]; if (!t) return;
-        const own = world.ownerOf(t.id), n = world.nationOfPlayer(s.token);
-        if (!own || (n && n.id === own) || !nextTo(s, t.altar[0], t.altar[1], 2.6) || now() - (s.lastHit || 0) < 250) return;
-        s.lastHit = now();
-        s.acc.hits = s.acc.hits && s.acc.hits.terr === t.id && now() - s.acc.hits.at < NUM.scoutResetMin * 60e3 ? s.acc.hits : { terr: t.id, n: 0 };
-        s.acc.hits.n++; s.acc.hits.at = now(); addNotoriety(s.acc, NUM.notoriety.hit); dirty = true;
-        const need = jobOf(s) === 'knight' ? 5 : NUM.scoutHits; // 기사: 5번
-        send(ws, { t: 'hitn', terr: t.id, n: s.acc.hits.n, need });
-        if (s.acc.hits.n % 5 === 0) sendMeta(s); // 악명 표시 갱신
-        if (s.acc.hits.n >= need) {
-          s.acc.hits = null; const D = world.nation(own); stat(s.acc, 'scouts'); sendMeta(s);
-          notifyNation(D.id, `🔍 누군가 우리 병력을 엿봤어요 (${t.name} 수정)`);
-          // 첩보 카드: 이 나라가 우리를 공격할 때 전선 하나를 볼 수 있음 (사람마다 이 나라에서 2시간에 1장)
-          s.acc.scoutAt = s.acc.scoutAt || {}; let card = '';
-          if (n && Date.now() - (s.acc.scoutAt[D.id] || 0) > 2 * 3600e3) { s.acc.scoutAt[D.id] = Date.now(); n.intel = n.intel || {}; n.intel[D.id] = (n.intel[D.id] || 0) + 1; sendViews([n.id]); card = ` · ${D.name} 첩보 카드 +1 (그 나라가 우리를 공격할 때 써요)`; }
-          send(ws, { t: 'scout', terr: t.id, text: `🔍 ${D.name}의 병력: ${D.army}명 (영토 ${world.territoriesOf(D.id).length}곳)${card}` });
-        }
-        break;
-      }
       case 'bailList': { // 감옥 면회실: 우리 나라 죄수 목록
         const n = world.nationOfPlayer(s.token); if (!n || s.scene !== 'sky' || s.room !== 'jail') return;
         const list = n.members.map((k) => [k, state.accounts[k]]).filter(([, a]) => a && jailed(a)).map(([k, a]) => { const tr = NUM.notorietyTiers[a.jailTier | 0]; return { idx: n.members.indexOf(k), name: a.name, left: Math.ceil((a.jailUntil - Date.now()) / 60e3), bail: tr.bail, bad: a.notoriety | 0 }; });
@@ -1503,42 +1423,6 @@ function notifyNation(nid, text) {
   const n = world.nation(nid); if (!n) return;
   for (const o of online.values()) if (n.members.includes(o.token)) send(o.ws, { t: 'ok', text });
 }
-function resolveNight(why, slot) {
-  const before = Object.assign({}, world.s.owner);
-  const pendingN = world.s.battles.filter((b) => slot == null || b.slot == null || b.slot <= slot).length;
-  // 모두의 화면에 '영역전 시작' 배너 (전투가 있을 때)
-  if (pendingN) { const msg = JSON.stringify({ t: 'warStart', n: pendingN, label: why }); for (const o of online.values()) if (o.ws.readyState === 1) o.ws.send(msg); }
-  const reports = world.resolveAll(slot);
-  if (reports.length) { // 누구나 볼 수 있는 중계 (전투가 끝난 뒤라 병력 공개)
-    state.lastWar = { label: why, at: Date.now(), reports: reports.map((r) => Object.assign({}, r, { members: undefined })) };
-    const msg = JSON.stringify({ t: 'warCast', war: state.lastWar, live: true }); for (const o of online.values()) if (o.ws.readyState === 1) o.ws.send(msg);
-  }
-  for (const r of reports) {
-    if (!r.lost.length) continue;
-    const A = world.nation(r.att), D = world.nation(r.def), lostSet = new Set(r.lost);
-    // 빼앗은 땅에 있던 저장소 입구는 공격팀의 입구가 됨
-    const take = (p) => p && lostSet.has(terrAtTile(p[0], p[1]));
-    if (D) {
-      const moved = [];
-      if (D.storePos && take(D.storePos)) { moved.push(D.storePos); delete D.storePos; }
-      D.extraStores = (D.extraStores || []).filter((p) => (take(p) ? (moved.push(p), false) : true));
-      if (A) A.extraStores = (A.extraStores || []).concat(moved);
-    }
-    // 멸망: 팀원은 유랑민
-    if (r.destroyed && r.members) for (const key of r.members) { const o = [...online.values()].find((x) => x.token === key); if (o) { send(o.ws, { t: 'ok', text: `💀 ${r.defName}이(가) 멸망했어요. 이제 유랑민이에요 — 하늘 유랑민 등록소에서 다른 나라로 귀화할 수 있어요` }); sendMeta(o); } }
-  }
-  for (const r of reports) for (const nid of r.unlocked || []) notifyNation(nid, '🛡 첫 영역전 승리! 병영이 열렸어요 · 나라 창(B)에서 병력 종족을 고를 수 있어요');
-  for (const tid of Object.keys(world.s.mines)) if (world.s.owner[tid] !== before[tid]) delete world.s.mines[tid]; // 주인이 바뀐 영토의 금광은 기본 자리로
-  for (const n of world.alive()) if (n.storePos && world.ownerOf(terrAtTile(n.storePos[0], n.storePos[1])) !== n.id) delete n.storePos; // 저장소 자리를 빼앗기면 수도 옆으로
-  for (const n of world.alive()) if (n.portalPos && (world.ownerOf(terrAtTile(n.portalPos[0], n.portalPos[1])) !== n.id || terrAtTile(n.portalPos[0], n.portalPos[1]) !== n.capital)) delete n.portalPos; // 포털은 수도 안에서만
-  state.lastResolved = `${gameClock().day}일차 ${SLOT_LABEL[gameClock().slot]}`; dirty = true; saveState();
-  console.log(`[전투] ${why}: ${reports.length}건 처리`);
-  broadcastOwners();
-  for (const o of online.values()) {
-    const n = world.nationOfPlayer(o.token);
-    send(o.ws, { t: 'night', reports: n ? reports.filter((r) => r.att === n.id || r.def === n.id || n.members.length && (world.nation(r.att) || {}).id === n.id) : [], view: n ? world.view(n.id, o.token) : null });
-  }
-}
 // 감옥에서 풀어 주기
 setInterval(() => {
   for (const o of online.values()) if (o.acc.jailUntil && !jailed(o.acc)) { o.acc.jailUntil = 0; dirty = true; placeAt(o, capitalPos(o.acc, o.token) || { x: 20 * 32, y: 20 * 32, scene: 'ground', room: null }); send(o.ws, { t: 'released', text: '감옥에서 풀려났어요. 수도로 돌아왔어요' }); sendMeta(o); }
@@ -1578,7 +1462,7 @@ function broadcastBoard() { const msg = JSON.stringify({ t: 'board', posts: boar
 function skyNow() { const k = state.sky; if (!k) return null; return { h: ((k.h + (Date.now() - k.at) / 3600e3 * (k.speed || 0)) % 24 + 24) % 24, speed: k.speed || 0 }; } // 관리자가 정한 하늘 시간 (보기용 · 배속)
 function clockMsg() { const c = gameClock(); return { t: 'clock', sky: skyNow(), manual: !!c.manual, frags: fragList(), day: c.day, slot: c.slot, weather: curWeather(), doomDay: doomDay(), lastDay: LAST_DAY, riftNext: null, gone: Object.keys(world.s.gone).map(Number), erosion: world.s.erosion }; }
 function onEnter(c) {
-  if (c.slot === 'lunch' || c.slot === 'night') resolveNight(`${c.day}일차 ${SLOT_LABEL[c.slot]}`, slotIdx(c.day, c.slot));
+  // (예전 영역전 13시·22시 전투 처리는 없앰 → 수정 공격으로 바뀜)
   // 멸망 선포: 선포일 점심. 다음 날 아침부터 균열이 매일 영역마다 10%씩 침식
   if (c.slot === 'lunch' && c.day === doomDay()) broadcastNotice(`⚡ 신들이 선포했다: ${LAST_DAY}일차(12/28), 이 세계는 멸망한다. 내일 아침부터 균열이 땅을 갉아먹는다. 나라의 절반이 침식되면 나라가 무너진다.`);
   if (c.slot === 'morning' && c.day > doomDay()) doErode();
@@ -1715,7 +1599,6 @@ async function adminOp(m) {
       console.log(`[관리자] 공지 ${text ? '올림: ' + text : '내림'}`);
       return { ok: true, sent: online.size };
     }
-    case 'resolve': resolveNight('관리자'); return { ok: true };
     case 'groundSave': { // 맵 고치기: 땅 지도. 바뀐 칸만 받는다 (set: 칸→타일 또는 null, walls: 칸→1 또는 0, reset: 전부 지우기)
       const G = state.groundEdits, okKey = (k) => /^\d{1,3},\d{1,3}$/.test(k) && k.split(',').every((v) => +v < 720);
       if (m.reset) { state.groundEdits = { floor: {}, walls: {}, clear: {}, props: {} }; rebuildClear(); dirty = true; const msg = JSON.stringify({ t: 'groundEdit', reset: true }); for (const o of online.values()) if (o.ws.readyState === 1) o.ws.send(msg); return { ok: true, floor: 0, walls: 0 }; }

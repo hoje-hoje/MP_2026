@@ -133,12 +133,6 @@ main > .tabHide { display: none !important; }
       </div>
     </section>
 
-    <section class="card">
-      <h2>⚔ 전투 <span class="hint">매일 13시·22시에 자동 처리</span></h2>
-      <div id="battleInfo" class="muted"></div>
-      <div class="row"><button id="resolve" class="danger">지금 전투 처리하기</button></div>
-      <p class="muted">선포된 전투를 바로 계산해요. 서버가 전투 시각에 잠들어 있었거나 일정을 바꿀 때만 쓰세요.</p>
-    </section>
   </div>
 
   <section class="card">
@@ -448,7 +442,7 @@ main > .tabHide { display: none !important; }
     ].join('');
 
     $('noticeNow').innerHTML = S.notice ? `지금 공지 (${ago(S.notice.ts)}): <b>${esc(S.notice.text)}</b>` : '지금 올라간 공지 없음';
-    $('battleInfo').innerHTML = `선포된 전투 <b>${S.battles}</b>건 · ${S.night}번째 전투 · 마지막 처리 ${S.lastResolved || '아직 없음'}`;
+    if ($('battleInfo')) $('battleInfo').innerHTML = `선포된 전투 <b>${S.battles}</b>건 · ${S.night}번째 전투 · 마지막 처리 ${S.lastResolved || '아직 없음'}`;
 
     $('nations').innerHTML = S.nations.length ? S.nations.map((n) => `
       <tr class="${n.dead ? 'dead' : ''}">
@@ -503,10 +497,6 @@ main > .tabHide { display: none !important; }
     const r = await api('notice', { text }); $('noticeText').value = ''; say(`공지를 올렸어요 · 지금 ${r.sent}명에게 보냄`); load();
   };
   $('noticeClear').onclick = async () => { await api('notice', { text: '' }); say('공지를 내렸어요'); load(); };
-  $('resolve').onclick = async () => {
-    if (!confirm(`선포된 전투 ${S.battles}건을 지금 처리할까요? 되돌릴 수 없어요.`)) return;
-    await api('resolve'); say('전투를 처리했어요'); load();
-  };
   $('nations').onclick = async (e) => {
     const id = e.target.dataset.adj; if (!id) return;
     const army = +document.querySelector(`[data-a="${id}"]`).value || 0, coin = +document.querySelector(`[data-c="${id}"]`).value || 0, wood = +document.querySelector(`[data-w="${id}"]`).value || 0;
@@ -735,7 +725,7 @@ main > .tabHide { display: none !important; }
 /* 관리자 화면을 스프레드시트처럼 아래 탭으로 나눔 */
 (function () {
   const TABS = [
-    ['now', '📊 현황', ['지금 상황', '게임 시계', '전체 공지', '전투']],
+    ['now', '📊 현황', ['지금 상황', '게임 시계', '전체 공지']],
     ['people', '🎓 학생·나라', ['직업', '학생 명단', '게시판', '내 코인', '나라', '쿠폰']],
     ['game', '🎮 게임 조정', ['말투', '조합법', '관리자 계정', '낚시', '쿨타임', '빛']],
     ['puzzle', '📚 문제', ['문제']],

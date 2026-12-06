@@ -1195,7 +1195,6 @@
     $('talkMore').textContent = last ? '■ Space 닫기' : `▼ Space (${TALK.i + 1}/${lines.length})`;
     const btn = [];
     if (npc.shop && !(npc.from && DAY < npc.from && MPRules.NUM.pvp.on)) btn.push([npc.shop === 'weapon' && !MPRules.NUM.pvp.on ? '🔨 만들기' : '물건 보기', () => { const id = TALK.npc; closeTalk(); openShop(npc.shop, id); }]);
-    if (npc.rules && DAY >= 3) btn.push(['📜 영역전 규칙서', () => { closeTalk(); $('rulebook').hidden = false; }]);
     if (npc.desk) btn.push(['등록 창구', () => { closeTalk(); $('wanderMsg').textContent = '나라가 없다면 여기서 등록하세요.'; renderWander(); $('wanderBox').hidden = false; }]);
     btn.push(['잘 있어요', closeTalk]);
     const box = $('talkBtns'); box.innerHTML = ''; btn.forEach(([label, fn], k) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = label; if (k === 0 && btn.length > 1) b.className = 'main'; b.onclick = (e) => { e.stopPropagation(); fn(); }; box.appendChild(b); });
@@ -2983,7 +2982,7 @@
           const canClaim = myView && !own && Object.keys(owners).some((k) => owners[k] === myView.me.id && terrs[k] && terrs[k].neighbors.includes(t.id));
           if (ONLINE && own && !mine) { const C = MPRules.NUM.crystal, cap = nationsPub[own] && nationsPub[own].capital === t.id; // 다른 나라 수정 공격
             best = DAY < C.day ? { kind: 'info', text: `💎 ${natName(own)}의 ${cap ? '수도 ' : ''}수정 · ${C.day}일차부터 공격할 수 있어요` } : { kind: 'altar', t, claim: false, solvable: true, text: `💎 ${natName(own)}의 ${cap ? '수도 ' : ''}수정 공격 (E) · 문제를 맞히면 피해 · 체력 ${Math.round(crystalHpC(t.id))}/${crystalMaxC(t.id)}${cap ? ' · 깨지면 그 나라가 무너져요' : ''}` }; }
-          else best = { kind: 'altar', t, claim: canClaim, solvable: canClaim || mine, text: canClaim ? `${t.name} · 문제 풀고 점령하기` : mine ? `우리 제단 · ${t.type} 문제 풀기 (병력)` : own ? `${natName(own)}의 제단` : `${t.name} 제단 · 우리 땅과 붙어야 점령 가능` };
+          else best = { kind: 'altar', t, claim: canClaim, solvable: canClaim || mine, text: canClaim ? `${t.name} · 문제 풀고 점령하기` : mine ? `💎 우리 수정 고치기 · ${t.type} 문제 (${crystalHpC(t.id)}/${crystalMaxC(t.id)})` : own ? `${natName(own)}의 제단` : `${t.name} 제단 · 우리 땅과 붙어야 점령 가능` };
         }
       }
     }
@@ -4097,7 +4096,6 @@
     $('warCast').hidden = false;
   }
   window.MP_DEBUG = { send: (o) => { if (testMode) ws.send(JSON.stringify(o)); }, near: () => (testMode && near ? { kind: near.kind, text: near.text, x: near.x, y: near.y } : null), tile: (dx, dy) => testMode ? TILES[(Math.floor(player.y / TILE) + dy) * W + Math.floor(player.x / TILE) + dx] || null : null, me: () => testMode ? { room: player.room ? player.room.id : null, x: Math.floor(player.x / TILE), y: Math.floor(player.y / TILE), face: player.face, can: MY_CAN, sap: MY_BAG.m_sapling | 0 } : null, putTile: (dx, dy, e) => { if (!testMode) return; const i = (Math.floor(player.y / TILE) + dy) * W + Math.floor(player.x / TILE) + dx; TILES[i] = e; dirtyTile(i); }, fallNear: () => { if (!testMode) return null; const px = Math.floor(player.x / TILE), py = Math.floor(player.y / TILE); for (let r = 1; r < 12; r++) for (let y = py - r; y <= py + r; y++) for (let x = px - r; x <= px + r; x++) if (treeAt(x, y)) { treeFall(y * W + x); noTree[y * W + x] = 1; dirtyTile(y * W + x); return [x, y]; } return null; }, benchPos: () => { for (const [i, nid] of STORE_AT) if (nid === MY_NID) return [(i % W) + 0.5 + BENCH_DX / TILE, Math.floor(i / W) + 0.5]; return null; }, playBattles: (reps) => { if (testMode || !ONLINE) playBattles(reps, () => {}); }, openStore: () => { if (testMode) openStore(); }, openShop: (k) => { if (testMode) openShop(k); }, pos: () => (testMode ? [player.x, player.y, player.scene] : null), story: () => (testMode ? { FRAGS, have: [...MY_FRAGS], side: MY_SIDE } : null), tp: (x, y) => testMode && teleportTo(x, y), scene: (k) => testMode && startOpening(k), sfx: (n, v) => testMode && SND.play(n, v), room: (id) => testMode && enterRoom(id, 'ground'), face: (f) => { if (testMode) player.face = f; }, near: () => (testMode ? JSON.stringify(near && { kind: near.kind, text: near.text }) + ' ft=' + facingTile() + ' ga=' + JSON.stringify(groundAction()) + ' tA=' + treeAt(...facingTile()) + ' on=' + ONLINE : null), shadeAt: (x, y) => { if (!testMode || !SHADE.cv.width) return -1; const d = SHADE.cv.getContext('2d').getImageData(Math.round(x - SHADE.x0), Math.round(y - SHADE.y0), 1, 1).data; return d[3]; }, noShade: (v) => { if (testMode) SHADE.disabled = !!v; }, cliffSpots: () => { if (!testMode) return null; const out = { l1: 0, l2: 0, walls: 0, stairs: 0, sample: null }; for (let y = PILOT.y0; y < PILOT.y1; y++) for (let x = PILOT.x0; x < PILOT.x1; x++) { const h0 = hgt(x, y); if (h0 === 1) out.l1++; if (h0 === 2) out.l2++; if (wallRow(x, y)) { out.walls++; if (isStair(x, y)) out.stairs++; else if (!out.sample && wallRow(x, y) === 1 && wallRow(x - 1, y) && wallRow(x + 1, y) && !isStair(x - 1, y) && !isStair(x + 1, y)) out.sample = [x, y]; } if (isStair(x, y) && wallRow(x, y) === 1 && !out.stair) out.stair = [x, y]; } out.list = out.list || []; return out; }, quiz: () => testMode && showQuiz('🎣 입질! 정답을 골라 낚아 올려요', 6000, (g) => console.log('grade', g)) }; // 테스트 모드에서만 (전선 많은 장면 확인용)
-  $('btnCast').addEventListener('click', () => { if (ONLINE && netOn) ws.send(JSON.stringify({ t: 'warCast' })); openWarCast(); });
   $('castClose').addEventListener('click', () => { $('warCast').hidden = true; });
 
   // ---- 전쟁 창
@@ -4126,7 +4124,7 @@
     const v = myView, box = $('warBody');
     if (!v) { $('warHead').textContent = ''; box.innerHTML = '<p class="msg">아직 나라가 없어요. 하늘의 유랑민 등록소에서 귀화하거나, 건국 기간(1~2일차)에는 나라를 세울 수 있어요.</p>'; return; }
     const me = v.me, king = me.isKing;
-    $('warHead').innerHTML = `<b style="color:${me.color}">■</b> ${esc(me.name)} · 왕 ${esc(me.kingName || '')}<br><span>병력 <b>${me.army}</b> · 영토 ${me.territories}곳 (전선 ${2 * me.territories + 1}개) · 이번 전투 선전포고 ${me.declaresLeft}/${MPRules.NUM.maxDeclare} · 행동력 ${me.actions}</span>`;
+    $('warHead').innerHTML = `<b style="color:${me.color}">■</b> ${esc(me.name)} · 왕 ${esc(me.kingName || '')}<br><span>영토 ${me.territories}곳 · 수도 수정 ${crystalHpC(me.capital)}/${crystalMaxC(me.capital)} · 행동력 ${me.actions}</span>`;
     for (const b of document.querySelectorAll('#warTabs button')) b.setAttribute('aria-pressed', String(b.dataset.tab === warTab));
     let h = '';
     if (warTab === 'chat') { // 💬 나라 채팅 (우리 나라 사람만)
@@ -4143,8 +4141,7 @@
         h += `<div class="plan"><h3>🌀 균열 침식 · 우리 나라 ${pct}%</h3><div class="ebar"><i style="width:${Math.min(100, pct * 2)}%"></i></div><p class="msg">매일 아침 영역마다 ${MPRules.NUM.erodeStep}%씩 침식돼요 (수도는 안전). 나라 전체가 <b>${MPRules.NUM.erodeFall}%</b>가 되면 나라가 무너져요. 백신 ${me.vaccine}개 · 백신은 영역 하나를 0%로 되돌려요. 다른 나라 땅을 빼앗으면 침식률이 내려가요.</p>` +
           mineE.map((tid) => `<div class="row"><span>${esc(terrLabel(tid))} · ${tid === me.capital ? '수도 (안전)' : `침식 ${EROSION[tid] | 0}%`}</span>${tid !== me.capital && (EROSION[tid] | 0) > 0 ? `<button data-vax="${tid}" ${me.vaccine > 0 ? '' : 'disabled'}>백신 쓰기</button>` : ''}</div>`).join('') + '</div>';
       }
-      { const cur = (nationsPub[me.id] && nationsPub[me.id].race) || 'human';
-        h += me.raceOpen ? `<div class="plan"><h3>🛡 병영 · 병력 종족</h3><div class="row"><span>지금 우리 병력: <b>${RACE_INFO[cur].icon} ${RACE_INFO[cur].name}</b> (${RACE_INFO[cur].weapon}) · ${me.army}명</span><button id="btnBarracks" type="button">🛡 병영 열기</button></div></div>` : `<div class="plan locked"><h3>🔒 병영 (잠김)</h3><p class="msg">영역전에서 <b>처음 이기면</b> 병영이 열려요 (공격·방어·동맹 참전 승리 모두). 병영에서는 우리 병력의 종족을 고를 수 있어요.</p></div>`; }
+      /* 병영(종족)은 영역전과 함께 없앰 */
       h += `<h3>나라 정보</h3><div class="msg">수도 ${esc(terrLabel(me.capital))} · 영토 ${me.territories}곳 · 병력 ${me.army} · 목재 ${me.wood || 0} · 돌 ${me.stone || 0} · 광석 ${me.ore || 0} · 행동력 ${me.actions}</div>`;
     }
     if (warTab === 'capital') {
@@ -4194,19 +4191,7 @@
         ${b.rev && b.rev.length ? `<p class="msg">🔍 알아낸 적 병력: ${b.rev.map((r) => `<b>${FN(r.f)} 전선 ${r.n}명</b>`).join(' · ')}</p>` : ''}
         <div class="row"><span>막을 병력 <input id="defTotal${b.id}" type="number" min="0" value="${used || Math.min(me.army, 10 * b.F)}" style="width:80px" ${king ? '' : 'disabled'}> ${king ? `<button data-even="${b.id}" type="button">고르게</button>` : ''}</span>${b.intel > 0 && (!b.rev || b.rev.length < b.F) ? `<button data-intel="${b.id}">첩보 쓰기 (${b.intel}장)</button>` : ''}</div>
         ${troopInputs('def' + b.id + '_', b.d || Array(b.F).fill(0), !king)}${king ? `<div class="row"><span id="defSum${b.id}" data-max="${me.army + used}"></span><button data-defend="${b.id}" data-f="${b.F}">방어 배치 저장</button></div>` : ''}</div>`; }).join('');
-    } else if (warTab === 'nation') { // 정보 탭 아래에 지난 전투 결과
-      h += `<h3>지난 전투 결과</h3>`;
-      if (!v.reports.length) h += '<p class="msg">아직 전투 기록이 없어요.</p>';
-      h += v.reports.slice().reverse().map((r) => {
-        const weAtt = r.att === me.id, won = (r.winner === 'att') === weAtt, F = r.F || r.fronts.length;
-        const lootTxt = r.loot ? Object.entries(r.loot).filter(([, x]) => x > 0).map(([k, x]) => `${({ coin: '코인', wood: '목재', vaccine: '백신' }[k] || (BUILD_BY[k] || {}).name || k)} ${x}`).join(', ') : '';
-        return `<div class="report ${won ? 'won' : 'lost'}"><div class="row"><b>${won ? '승리' : '패배'}</b><span>${r.night}번째 전투 · ${esc(terrLabel(r.target))} · 전선 ${r.attWon != null ? r.attWon : r.fronts.filter((x) => x === 'att').length}:${r.defWon != null ? r.defWon : r.fronts.filter((x) => x === 'def').length}</span></div>
-          <div class="msg">${esc(r.attName)}(공격) → ${esc(r.defName)}(방어)${r.autoDef ? ' · 방어 자동 배치' : ''}${(r.helpers || []).length ? ' · 🤝 참전: ' + r.helpers.map((x) => `${esc(x.name)}(${x.side === 'att' ? '공격' : '방어'} ${x.sent}명)`).join(', ') : ''}</div>
-          <div class="fgrid">${r.fronts.map((w, i) => `<span class="${w}"><b>${FN(i)}</b>${r.effA[i]}<i>vs</i>${r.effD[i]}</span>`).join('')}</div>
-          <div class="msg">손실: 공격 −${r.lossA} · 방어 −${r.lossD}${r.prisoners ? ` · 포로 ${r.prisoners}명 (방어팀)` : ''}${r.lost && r.lost.length ? ` · 넘어간 영역 ${r.lost.length}곳: ${r.lost.map((t) => esc(terrLabel(t))).join(', ')}` : ''}${lootTxt ? ` · 가져간 재료: ${lootTxt}` : ''}${r.newCapital ? ` · 수도가 ${esc(terrLabel(r.newCapital))}(으)로 강제 천도` : ''}${r.destroyed ? ' · <b>나라 멸망</b>' : ''}</div></div>`;
-      }).join('');
     }
-    if (testMode) h += `<div class="row test"><span>테스트용</span><button id="btnResolve">지금 전투 처리</button></div>`;
     box.innerHTML = h;
     if (warTab === 'chat') { const lg = $('nchatLog'); if (lg) lg.scrollTop = lg.scrollHeight; const send2 = () => { const el = $('ncIn'), text = el.value.trim(); if (!text || !netOn) return; ws.send(JSON.stringify({ t: 'chat', text, ch: 'team' })); el.value = ''; }; $('ncSend').onclick = send2; $('ncIn').onkeydown = (e) => { e.stopPropagation(); if (e.key === 'Enter') send2(); }; }
     // 이벤트
@@ -4235,7 +4220,6 @@
       $('atkEven').onclick = even; even();
       if ($('btnDeclare')) $('btnDeclare').onclick = () => { if (upd() && confirm('선전포고 뒤에는 배치를 바꿀 수 없고 병력도 뺄 수 없어요. 선전포고할까요?')) warAction('declare', { terr: warTarget, troops: troopsOf('atk', F) }); };
     }
-    if ($('btnResolve')) $('btnResolve').onclick = () => warAction('resolveNow', {});
     if ($('btnBarracks')) $('btnBarracks').onclick = () => openBarracks();
     for (const b of box.querySelectorAll('[data-ally-ask]')) b.onclick = () => warAction('allyPropose', { nid: b.dataset.allyAsk });
     for (const b of box.querySelectorAll('[data-ally-yes]')) b.onclick = () => warAction('allyAnswer', { nid: b.dataset.allyYes, yes: true });
@@ -4403,7 +4387,7 @@
   function showPuzzle(p, local) {
     curPuzzle = Object.assign({}, p, { local, t0: performance.now(), moves: [], cur: p.board.slice(), sel: -1 });
     $('pzTitle').textContent = p.kind === 'sudoku' ? '🔢 스도쿠' : '🧩 슬라이딩 퍼즐';
-    $('pzMode').textContent = (p.mode === 'claim' ? `풀면 ${terrLabel(p.terr)}을(를) 점령해요` : p.mode === 'crystal' ? `맞히면 ${terrLabel(p.terr)} 수정에 −${p.dmg || ''} 피해` : `풀면 병력 +${MPRules.NUM.puzzleArmy}`) + ` · 제한 ${Math.round(p.sec / 60)}분 · 행동력 1을 썼어요`;
+    $('pzMode').textContent = (p.mode === 'claim' ? `풀면 ${terrLabel(p.terr)}을(를) 점령해요` : p.mode === 'crystal' ? `맞히면 ${terrLabel(p.terr)} 수정에 −${p.dmg || ''} 피해`  : p.mode === 'repair' ? `맞히면 우리 수정 +${p.heal || MPRules.NUM.crystal.repair}` : `풀면 병력 +${MPRules.NUM.puzzleArmy}`) + ` · 제한 ${Math.round(p.sec / 60)}분 · 행동력 1을 썼어요`;
     $('pzMsg').textContent = p.kind === 'sudoku' ? '칸을 누르고 숫자 키(1~8)를 눌러요. 지우기는 0이나 Backspace. 가로·세로·굵은 선 2×4 칸에 1~8이 한 번씩.' : '빈칸 옆 숫자를 누르거나 방향키로 움직여서 1~8 순서로 맞춰요.'; $('pzMsg').className = 'msg';
     $('pzSend').hidden = p.kind !== 'sudoku';
     renderPuzzle();
@@ -5452,7 +5436,7 @@
     { who: '여신', text: () => `${player.name}님…… 좋은 이름이에요.` },
     { who: '여신', text: '그럼 이 세계에서 지낼 모습도 골라 볼까요? 마음에 드는 모습을 골라 주세요.', closet: true },
     { who: '여신', text: '이 땅은 227개의 영토로 나뉘어 있어요. 동료들과 나라를 세우고, 제단의 퍼즐을 풀어 땅을 넓혀 주세요.' },
-    { who: '여신', text: '3일차부터는 영역전이 시작돼요. 매일 점심 1시와 밤 10시, 전선에 병력을 나눠 싸우게 될 거예요.' },
+    { who: '여신', text: '3일차부터는 다른 나라 제단의 수정을 문제로 공격할 수 있어요. 수도 수정이 깨지면 나라가 무너져요!' },
     { who: '여신', text: '그리고…… 아니에요. 그 이야기는 조금 나중에 할게요.' },
     { who: '여신', text: '자, 이제 당신의 나라를 세우러 가 볼까요?' },
   ];
