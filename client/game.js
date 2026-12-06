@@ -4409,11 +4409,11 @@
   function renderPuzzle() {
     const P = curPuzzle, box = $('pzBoard');
     if (P.kind === 'sudoku') {
-      box.className = 'sudoku';
+      box.className = 'sudoku'; $('pzGoal').hidden = true;
       box.innerHTML = P.cur.map((v, i) => `<button type="button" data-i="${i}" class="${P.board[i] ? 'fix' : ''}${i === P.sel ? ' sel' : ''}${Math.floor(i / 8) % 2 === 1 && Math.floor(i / 8) < 7 ? ' bb' : ''}${i % 8 % 4 === 3 && i % 8 < 7 ? ' br' : ''}">${v || ''}</button>`).join('');
       for (const b of box.querySelectorAll('button')) b.onclick = () => { const i = +b.dataset.i; if (!P.board[i]) { P.sel = i; renderPuzzle(); } };
     } else {
-      box.className = 'slide';
+      box.className = 'slide'; $('pzGoal').hidden = false; // 옆에 정답 모양
       box.innerHTML = P.cur.map((v) => `<button type="button" data-v="${v}" class="${v ? '' : 'empty'}">${v || ''}</button>`).join('');
       for (const b of box.querySelectorAll('button')) b.onclick = () => slideMove(+b.dataset.v);
     }
