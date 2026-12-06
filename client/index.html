@@ -241,8 +241,10 @@ button:focus-visible { outline: 3px solid var(--danger-fill); outline-offset: 2p
 #loading { transition: opacity .25s; } #loading.out { opacity: 0; pointer-events: none; }
 @keyframes load { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
 @media (prefers-reduced-motion: reduce) { #loading .dots::after { animation: none; } }
-#stick { position: fixed; z-index: 6; width: 110px; height: 110px; border-radius: 0; image-rendering: pixelated; border: 3px solid rgba(255,255,255,0.8); background: rgba(43,35,64,0.25); pointer-events: none; }
-#stick div { position: absolute; left: 50%; top: 50%; width: 46px; height: 46px; margin: -23px 0 0 -23px; border-radius: 999px; background: rgba(255,255,255,0.9); border: 3px solid var(--ink); }
+#stick { position: fixed; z-index: 22; left: calc(28px + env(safe-area-inset-left, 0px)); bottom: calc(28px + env(safe-area-inset-bottom, 0px)); width: 150px; height: 150px; border-radius: 999px; border: 3px solid rgba(255,255,255,0.55); background: radial-gradient(circle, rgba(43,35,64,0.18), rgba(43,35,64,0.38)); touch-action: none; user-select: none; -webkit-user-select: none; } /* 고정 조이스틱 칸 (왼쪽 아래) */
+#stick[hidden] { display: none; }
+#stick.on { border-color: rgba(255,255,255,0.85); background: radial-gradient(circle, rgba(43,35,64,0.25), rgba(43,35,64,0.48)); }
+#stick div { position: absolute; left: 50%; top: 50%; width: 62px; height: 62px; margin: -31px 0 0 -31px; border-radius: 999px; background: rgba(255,255,255,0.88); border: 3px solid var(--ink); pointer-events: none; transition: transform 0.04s; }
 @media (max-width: 720px) {
   #doom { display: none; }
   #skyTimer { top: calc(120px + env(safe-area-inset-top, 0px)); }
