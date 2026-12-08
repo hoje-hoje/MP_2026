@@ -89,8 +89,6 @@
     fishPerDay: 40, fishBite: [2.5, 6.5], fishRainK: 0.6, mineHoldMs: 2400,
     canalBoost: 0.8, canalRange: 2, maxFarms: 120, maxCanals: 60,
     buildHp: 100, hitDmg: 10, hitCdMs: 380, maxDeco: 80, // 벽·기둥 내구도: 한 번 때리면 −10 (E 꾹 = 0.4초마다)
-    vaccineBase: 3000, vaccineStep: 500,       // 백신: 나라가 살 때마다 비싸짐 (쓰면 영역 하나 침식 0%)
-    erodeStep: 10, erodeFall: 50,  // 균열: 멸망 선포 다음 날부터 매일 아침 영역마다 침식 +10%, 나라 전체 침식 50% 이상이면 멸망 (수도는 침식 안 됨)
     maxWalls: 60, maxTraps: 12,    // 나라당 설치 한도
     floorSpeed: 1.5,               // 우리 나라 바닥 위에서 빨라지는 배수
     chopHandSec: 4, regrowMin: 20, gatherSec: 0.8, // 맨손 나무 베기 4초 · 풀·꽃은 밤 12시·낮 12시에 다시 자람 (lastRegen)
@@ -113,7 +111,7 @@
   // 채집 재료 (내 가방 'm_…'). shared: 나라 저장소에 넣으면 쓰이는 이름 (건축 재료)
   const MATS = { m_wood: { name: '목재', shared: 'wood' }, m_stone: { name: '돌', shared: 'stone' }, m_ore: { name: '광석', shared: 'ore' }, m_fiber: { name: '풀' }, m_flower: { name: '꽃' }, m_hide: { name: '가죽' }, m_sapling: { name: '묘목' } };
   // 땅에 난 풀·꽃 (화면에 그려지는 소품과 같은 규칙) → 채집하면 재료
-  // 건축물은 나라 저장소 재료로 (나라 코인 없음). 씨앗·비료·백신은 내 코인으로 사서 나라 저장소에
+  // 건축물은 나라 저장소 재료로 (나라 코인 없음). 씨앗·비료는 내 코인으로 사서 나라 저장소에
   const MAT_NAME = { wood: '목재', stone: '돌', ore: '광석' };
   function costOf(b) { if (!b) return null; if (b.cat === 'seed' || b.cat === 'fert') return null;
     return { floor: b.theme === 'forest' ? { wood: 1 } : { stone: 1 }, wall: b.theme === 'forest' ? { wood: 3 } : { stone: 3 }, deco: { wood: 2 }, trap: { ore: 1, wood: 1 }, bridge: b.theme === 'stone' ? { stone: 3 } : { wood: 3 }, farm: { wood: 1 }, water: { stone: 2 } }[b.cat] || { wood: 2 }; }
@@ -261,7 +259,7 @@
   const FRONTS = ['A', 'B', 'C']; // 예전 3전선 (지금은 전선 수가 2k+1로 바뀜)
   const frontName = (i) => (i < 26 ? String.fromCharCode(65 + i) : 'Z' + (i - 25));
 
-  function emptyState() { return { nations: {}, owner: {}, battles: [], reports: [], night: 1, nextBattle: 1, nextTeam: 1, tiles: {}, traps: {}, chopped: {}, dug: {}, mines: {}, gone: {}, vax: {}, erosion: {}, riftNext: null }; }
+  function emptyState() { return { nations: {}, owner: {}, battles: [], reports: [], night: 1, nextBattle: 1, nextTeam: 1, tiles: {}, traps: {}, chopped: {}, dug: {}, mines: {}, gone: {} }; }
   const CODE_CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
   const randCode = () => Array.from({ length: 5 }, () => CODE_CHARS[Math.floor(Math.random() * CODE_CHARS.length)]).join('');
   const clampTroops = (arr, n = 3) => (Array.isArray(arr) && arr.length === n && n > 0 && n <= 99) ? arr.map((v) => Math.max(0, Math.min(1e7, Math.floor(+v || 0)))) : null;
@@ -276,7 +274,7 @@
       for (const t of map.territories) this.t[t.id] = t;
       this.caps = map.territories.filter((t) => t.capitalCandidate).sort((a, b) => a.id - b.id);
       this.s = state || emptyState();
-      for (const k of ['tiles', 'traps', 'chopped', 'dug', 'mines', 'gone', 'vax', 'erosion']) this.s[k] = this.s[k] || {}; // 예전 저장 상태 호환 (mines: 옮긴 금광 위치)
+      for (const k of ['tiles', 'traps', 'chopped', 'dug', 'mines', 'gone']) this.s[k] = this.s[k] || {}; // 예전 저장 상태 호환 (mines: 옮긴 금광 위치)
       this._dist = {};
       for (const b of this.s.battles || []) { if (!b.F) b.F = b.a.length; if (!b.ar) b.ar = b.a.map(() => 0); if (b.rd) { const D = this.s.nations[b.def]; if (D) D.army += sum(b.rd); delete b.rd; } } // 예전 3전선 전투 호환
     }
@@ -579,46 +577,7 @@
       const f = left[Math.floor(Math.random() * left.length)]; b.rev.push(f);
       return { ok: true, front: f, troops: b.a[f] + ((b.ar || [])[f] || 0) };
     }
-    // 균열: 백신 쓰기 → 우리 영역 하나의 침식을 0%로
-    vaccinate(nid, tid) {
-      const n = this.nation(nid);
-      if (!n) return { ok: false, err: '나라가 없어요' };
-      if (this.s.owner[tid] !== nid) return { ok: false, err: '우리 땅에만 쓸 수 있어요' };
-      if (!(this.s.erosion[tid] > 0)) return { ok: false, err: '침식되지 않은 땅이에요' };
-      if (!(n.vaccine > 0)) return { ok: false, err: '백신이 없어요 (하늘 거래소)' };
-      n.vaccine--; this.s.erosion[tid] = 0; return { ok: true };
-    }
-    // 나라 전체 침식률 (영역 넓이로 가중 평균, 수도 포함 → 수도만 있는 나라는 0%)
-    nationErosion(nid) {
-      let a = 0, e = 0;
-      const cap = (this.nation(nid) || {}).capital;
-      for (const t of this.territoriesOf(nid)) { const ar = this.t[t].area || 1; a += ar; e += ar * (t === cap ? 0 : (this.s.erosion[t] || 0)); } // 수도는 침식 안 됨 (0%로 셈)
-      return a ? Math.round(e / a * 10) / 10 : 0;
-    }
-    // 매일 아침 균열: 수도가 아닌 모든 영역 침식 +step%. 나라 전체 침식이 50% 이상이면 멸망 (영역은 주인 없는 땅)
-    erode(step = NUM.erodeStep) {
-      const caps = new Set(this.alive().map((n) => n.capital));
-      for (const t of Object.values(this.t)) { if (this.s.gone[t.id] || caps.has(t.id)) continue; this.s.erosion[t.id] = Math.min(100, (this.s.erosion[t.id] || 0) + step); }
-      const fallen = [];
-      for (const n of this.alive()) {
-        const pct = this.nationErosion(n.id);
-        if (pct >= NUM.erodeFall) { const members = n.members.slice(); for (const t of this.territoriesOf(n.id)) delete this.s.owner[t]; this.destroy(n); fallen.push({ id: n.id, name: n.name, pct, members }); }
-      }
-      return { fallen };
-    }
     refund(b) { const A = this.nation(b.att), D = this.nation(b.def); if (A && !A.dead) A.army += sum(b.a) + sum(b.ar); if (D && !D.dead && b.d) D.army += sum(b.d); for (const h of b.help || []) { const H = this.nation(h.nid); if (H && !H.dead) H.army += sum(h.t); } }
-    // 균열 웨이브: 예고된 땅이 무너진다. 나라 수도와 백신 맞은 땅은 안전
-    riftWave(wave, terrs) {
-      const caps = new Set(this.alive().map((n) => n.capital)), fell = [], saved = [];
-      for (const tid of terrs) {
-        if (this.s.gone[tid]) continue;
-        if (caps.has(tid) || this.s.vax[tid] === wave) { saved.push(tid); continue; }
-        this.s.gone[tid] = 1; fell.push({ tid, owner: this.s.owner[tid] || null }); delete this.s.owner[tid];
-      }
-      this.s.battles = this.s.battles.filter((b) => { if (!this.s.gone[b.target]) return true; this.refund(b); return false; });
-      this.s.riftNext = null;
-      return { fell, saved };
-    }
     publicBattles() { return this.s.battles.map((b) => ({ id: b.id, target: b.target, att: b.att, def: b.def, f: b.f || null, F: b.F, slot: b.slot })); }
     // 방어 배치 (왕만 — 서버에서 확인): 막을 병력 수와 배치는 전투 전까지 몇 번이든 바꿀 수 있음
     defend(nid, battleId, troops) {
@@ -701,7 +660,7 @@
           // 동맹과 함께 이기면 낸 병력 비율로 나눔
           const winners = [{ N: A, share: 1 - helpers.filter((h) => h.side === 'att').reduce((x, h) => x + h.share, 0) }, ...helpers.filter((h) => h.side === 'att').map((h) => ({ N: this.nation(h.nid), share: h.share }))];
           const give = (key, g, items) => { let left = g; winners.forEach((w, wi) => { const part = wi === winners.length - 1 ? left : Math.floor(g * w.share); left -= part; if (items) { w.N.items = normItems(w.N.items); w.N.items[key] = (w.N.items[key] || 0) + part; } else w.N[key] = (w.N[key] || 0) + part; }); };
-          for (const key of ['wood', 'stone', 'ore', 'vaccine']) { const v = take(D, key); const g = Math.floor(v * NUM.lootPct); give(key, g, false); loot[key] = g; }
+          for (const key of ['wood', 'stone', 'ore']) { const v = take(D, key); const g = Math.floor(v * NUM.lootPct); give(key, g, false); loot[key] = g; }
           D.items = normItems(D.items); A.items = normItems(A.items);
           for (const key of Object.keys(D.items)) { const v = take(D.items, key); const g = Math.floor(v * NUM.lootPct); give(key, g, true); loot[key] = g; }
           rep.loot = loot;
@@ -728,7 +687,7 @@
     }
     // 모든 영역을 잃은 나라: 멸망 → 팀원은 유랑민
     destroy(D) {
-      D.dead = true; D.army = 0; D.coin = 0; D.wood = 0; D.stone = 0; D.ore = 0; D.vaccine = 0; D.items = {}; D.members = []; D.destroyedAt = Date.now();
+      D.dead = true; D.army = 0; D.coin = 0; D.wood = 0; D.stone = 0; D.ore = 0; D.items = {}; D.members = []; D.destroyedAt = Date.now();
       for (const b of this.s.battles.filter((x) => x.att === D.id || x.def === D.id)) this.refund(b);
       this.s.battles = this.s.battles.filter((x) => x.att !== D.id && x.def !== D.id);
     }
@@ -759,10 +718,8 @@
       return {
         me: {
           id: n.id, name: n.name, team: n.team, color: n.color, capital: n.capital, army: n.army, coin: n.coin, actions: n.actions,
-          vaxed: this.s.riftNext ? Object.keys(this.s.vax).filter((t) => this.s.vax[t] === this.s.riftNext.wave && this.s.owner[t] === n.id).map(Number) : [],
-          erosion: this.nationErosion(n.id),
           defaultDef: n.defaultDef || null, intelAny: n.intelAny || 0, intel: n.intel || {},
-          wood: n.wood || 0, stone: n.stone || 0, ore: n.ore || 0, vaccine: n.vaccine || 0, items: normItems(n.items), vaccinePrice: NUM.vaccineBase + NUM.vaccineStep * (n.vaccBought || 0),
+          wood: n.wood || 0, stone: n.stone || 0, ore: n.ore || 0, items: normItems(n.items),
           raceOpen: !!n.raceOpen, isKing: n.king === key, kingName: n.kingName, members: n.members.length, territories: this.territoriesOf(n.id).length,
           declaresLeft: this.declaresLeft(n.id, this.s.curSlot), provinces: n.provinces, code: n.code,
           // 접속 열쇠(토큰)는 절대 내보내지 않는다: 순번만

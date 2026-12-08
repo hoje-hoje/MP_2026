@@ -694,12 +694,6 @@ wss.on('connection', (ws) => {
         notifyNation(n.id, `🏰 천도! 수도가 ${world.t[old].name || old}에서 ${world.t[n.capital].name || n.capital}(으)로 옮겨졌어요`);
         break;
       }
-      case 'vaccinate': { // 백신 쓰기
-        const n = world.nationOfPlayer(s.token); if (!n) return;
-        const r = world.vaccinate(n.id, m.terr | 0); if (!r.ok) return send(ws, { t: 'err', text: r.err });
-        dirty = true; sendViews([n.id]); broadcastOwners(); notifyNation(n.id, `💉 ${s.acc.name}님이 ${(world.t[m.terr | 0] || {}).name}에 백신을 썼어요 (침식 0%) · 나라 침식 ${world.nationErosion(n.id)}%`);
-        break;
-      }
       case 'redeem': { // 쿠폰: 한 번 쓰면 모두에게 사라진다
         if (now() - (s.lastRedeem || 0) < 1500) return send(ws, { t: 'redeem', ok: false, text: '잠시 후 다시 입력해 주세요' });
         s.lastRedeem = now();
@@ -802,7 +796,7 @@ wss.on('connection', (ws) => {
         send(ws, { t: 'weapons', weapons: s.acc.weapons, weapon: s.acc.weapon, pcoin: s.acc.pcoin, text: `⚔ ${W4.name}을(를) 샀어요! 바로 들었어요 (J로 공격)` }); sendMeta(s); break;
       }
       case 'equipWeapon': { const w = String(m.w || ''); if (w && !(s.acc.weapons || {})[w]) return; s.acc.weapon = w || null; dirty = true; send(ws, { t: 'weapons', weapons: s.acc.weapons || {}, weapon: s.acc.weapon, text: w ? `${MPRules.WEAPONS[w].name}을(를) 들었어요` : '무기를 내려놓았어요 (맨주먹)' }); sendMeta(s); break; }
-      case 'mineStart': { if (!needTool(s, 'pick')) return send(ws, { t: 'err', text: '곡괭이가 있어야 캐요 · 하늘 치유의 샘(백신·도구 상점)에서 사요' }); s.mining = { tid: m.terr | 0, at: now() }; return; } // 곡괭이질 시작 (꾹 누르기)
+      case 'mineStart': { if (!needTool(s, 'pick')) return send(ws, { t: 'err', text: '곡괭이가 있어야 캐요 · 작업대에서 재료로 만들어요' }); s.mining = { tid: m.terr | 0, at: now() }; return; } // 곡괭이질 시작 (꾹 누르기)
       case 'mine': { // 금광: 영토마다 하루 1번, 사람마다 · 곡괭이로 꾹 눌러야 함
         const n = world.nationOfPlayer(s.token); const tid = m.terr | 0;
         const mp = mineOf(tid); if (!mp || !nextTo(s, mp[0], mp[1], 2.2)) return send(ws, { t: 'err', text: '금광 바로 옆에서 캐요' });
@@ -831,14 +825,12 @@ wss.on('connection', (ws) => {
           n.items = normItems(n.items); n.items[item] = (n.items[item] || 0) + cnt; dirty = true; sendViews([n.id]);
           notifyNation(n.id, `🔨 ${s.acc.name}님이 ${B.name} ${cnt}개를 만들었어요 (${MPRules.costText(mc, cnt)})`); break;
         }
-        // 백신·씨앗·비료: 내 코인으로 사서 나라 저장소에
-        if (item === 'vaccine') { cost = NUM.vaccineBase + NUM.vaccineStep * (n.vaccBought || 0); label = '백신 1개'; }
-        else if (B && (B.cat === 'seed' || B.cat === 'fert')) { cost = (B.price ?? 0) * cnt; label = `${B.name} ${cnt}개`; }
+        // 씨앗·비료: 내 코인으로 사서 나라 저장소에
+        if (B && (B.cat === 'seed' || B.cat === 'fert')) { cost = (B.price ?? 0) * cnt; label = `${B.name} ${cnt}개`; }
         else return;
         if ((s.acc.pcoin || 0) < cost) return send(ws, { t: 'err', text: `내 코인이 ${cost - (s.acc.pcoin || 0)} 모자라요` });
         addPcoin(s, -cost, label);
-        if (item === 'vaccine') { n.vaccine = (n.vaccine || 0) + 1; n.vaccBought = (n.vaccBought || 0) + 1; }
-        else { n.items = normItems(n.items); n.items[item] = (n.items[item] || 0) + cnt; }
+        n.items = normItems(n.items); n.items[item] = (n.items[item] || 0) + cnt;
         dirty = true; sendViews([n.id]);
         notifyNation(n.id, `🛒 ${s.acc.name}님이 내 코인으로 ${label}을(를) 사서 저장소에 넣었어요`);
         break;
@@ -899,7 +891,7 @@ wss.on('connection', (ws) => {
       }
       case 'fishCast': { // 낚시: 물을 바라보고 던짐 → 서버가 입질 시간을 정함
         const n = world.nationOfPlayer(s.token); if (!n) return send(ws, { t: 'err', text: '나라가 있어야 잡은 물고기를 모을 수 있어요' });
-        if (!needTool(s, 'rod')) return send(ws, { t: 'err', text: '낚싯대가 있어야 낚시해요 · 하늘 치유의 샘(백신·도구 상점)에서 사요' });
+        if (!needTool(s, 'rod')) return send(ws, { t: 'err', text: '낚싯대가 있어야 낚시해요 · 작업대에서 재료로 만들어요' });
         const x = m.x | 0, y = m.y | 0, e = world.s.tiles[tileIdx(x, y)];
         if (!nextTo(s, x, y, 1.8) || !(tileAt(x, y) === TT.WATER || (e && (e.k === 'water' || e.canal)))) return send(ws, { t: 'err', text: '물을 바라보고 던져요' });
         const day = gameDayKey(); s.acc.fished = s.acc.fished && s.acc.fished.day === day ? s.acc.fished : { day, n: 0 };
@@ -928,7 +920,7 @@ wss.on('connection', (ws) => {
       }
       case 'plant': case 'fert': case 'harvest': { const G = MPRules.GARDEN; // 농사: 씨앗 심기(여러 칸) · 비료 주기 · 수확
         const n = world.nationOfPlayer(s.token); if (!n) return send(ws, { t: 'err', text: '나라가 있어야 농사지을 수 있어요' });
-        if (!needTool(s, 'shovel')) return send(ws, { t: 'err', text: '삽이 있어야 심고 거둘 수 있어요 · 하늘 치유의 샘(백신·도구 상점)에서 사요' });
+        if (!needTool(s, 'shovel')) return send(ws, { t: 'err', text: '삽이 있어야 심고 거둘 수 있어요 · 작업대에서 재료로 만들어요' });
         n.items = normItems(n.items);
         const list = (Array.isArray(m.tiles) ? m.tiles.slice(0, 9) : [[m.x, m.y]]).map((q) => [q[0] | 0, q[1] | 0]);
         const B = BUILD_BY[String(m.id || '')];
@@ -1407,7 +1399,7 @@ function breakCrystal(tid, A) {
 }
 setInterval(() => { const c = world.s.chp; if (!c) return; for (const k of Object.keys(c)) { const max = crystalMax(+k); c[k] += NUM.crystal.regenPerH / 60; if (!world.ownerOf(+k) || c[k] >= max) { delete c[k]; sendChp(+k); } else if (Math.round(c[k]) % 5 === 0) sendChp(+k); } dirty = true; }, 60e3); // 수정은 1시간에 20씩 회복
 function broadcastOwners() {
-  const msg = JSON.stringify({ t: 'owners', owners: world.s.owner, nations: pubNations(), battles: world.publicBattles(), mines: world.s.mines, gone: Object.keys(world.s.gone).map(Number), riftNext: null, erosion: world.s.erosion });
+  const msg = JSON.stringify({ t: 'owners', owners: world.s.owner, nations: pubNations(), battles: world.publicBattles(), mines: world.s.mines, gone: Object.keys(world.s.gone).map(Number) });
   for (const o of online.values()) if (o.ws.readyState === 1) o.ws.send(msg);
 }
 function sendViews(nids) {
@@ -1427,9 +1419,8 @@ function notifyNation(nid, text) {
 setInterval(() => {
   for (const o of online.values()) if (o.acc.jailUntil && !jailed(o.acc)) { o.acc.jailUntil = 0; dirty = true; placeAt(o, capitalPos(o.acc, o.token) || { x: 20 * 32, y: 20 * 32, scene: 'ground', room: null }); send(o.ws, { t: 'released', text: '감옥에서 풀려났어요. 수도로 돌아왔어요' }); sendMeta(o); }
 }, 5000);
-// 시계가 다음 시간대로 넘어갈 때: 점심·밤 → 전투 처리, 아침 → 멸망 선포·균열 예고·균열 웨이브
+// 멸망 선포일: 공지만 한다 (12/8 대개편: 균열·침식·백신 없앰. 마지막 날 레이드 예고용)
 const doomDay = () => state.doomDay || 5;
-const waveDay = (k) => doomDay() + 2 * k - 1; // 선포 다음 날부터 이틀마다 (기본 6·8·10·12·14일차)
 function curWeather() { return state.weather === 'rain' || state.weather === 'clear' ? state.weather : weatherOf(Date.now()); }
 let lastWeather = null, contractSeq = 0; const contracts = new Map(); // 동맹 계약서 (서명 기다리는 중)
 setInterval(() => { const w = curWeather(); if (w !== lastWeather) { lastWeather = w; const msg = JSON.stringify(clockMsg()); for (const o of online.values()) if (o.ws.readyState === 1) o.ws.send(msg); } }, 20e3); // 날씨가 바뀌면 알림 // 관리자가 정하면 그 날씨
@@ -1460,22 +1451,11 @@ const myFrags = (acc) => Object.keys(acc.frags || {}).map(Number);
 const boardPub = () => (state.board || []).map(({ tok, nat, ...r }) => r);
 function broadcastBoard() { const msg = JSON.stringify({ t: 'board', posts: boardPub() }); for (const o of online.values()) if (o.ws.readyState === 1) o.ws.send(msg); }
 function skyNow() { const k = state.sky; if (!k) return null; return { h: ((k.h + (Date.now() - k.at) / 3600e3 * (k.speed || 0)) % 24 + 24) % 24, speed: k.speed || 0 }; } // 관리자가 정한 하늘 시간 (보기용 · 배속)
-function clockMsg() { const c = gameClock(); return { t: 'clock', sky: skyNow(), manual: !!c.manual, frags: fragList(), day: c.day, slot: c.slot, weather: curWeather(), doomDay: doomDay(), lastDay: LAST_DAY, riftNext: null, gone: Object.keys(world.s.gone).map(Number), erosion: world.s.erosion }; }
+function clockMsg() { const c = gameClock(); return { t: 'clock', sky: skyNow(), manual: !!c.manual, frags: fragList(), day: c.day, slot: c.slot, weather: curWeather(), doomDay: doomDay(), lastDay: LAST_DAY, gone: Object.keys(world.s.gone).map(Number) }; }
 function onEnter(c) {
   // (예전 영역전 13시·22시 전투 처리는 없앰 → 수정 공격으로 바뀜)
-  // 멸망 선포: 선포일 점심. 다음 날 아침부터 균열이 매일 영역마다 10%씩 침식
-  if (c.slot === 'lunch' && c.day === doomDay()) broadcastNotice(`⚡ 신들이 선포했다: ${LAST_DAY}일차(12/28), 이 세계는 멸망한다. 내일 아침부터 균열이 땅을 갉아먹는다. 나라의 절반이 침식되면 나라가 무너진다.`);
-  if (c.slot === 'morning' && c.day > doomDay()) doErode();
-}
-function doErode() {
-  const r = world.erode();
-  dirty = true; broadcastOwners();
-  for (const f of r.fallen) {
-    broadcastNotice(`🌀 균열이 ${f.name}을(를) 삼켰다 (침식 ${f.pct}%)`);
-    for (const key of f.members) { const o = [...online.values()].find((x) => x.token === key); if (o) { send(o.ws, { t: 'left', text: `🌀 ${f.name}이(가) 균열에 무너졌어요. 이제 유랑민이에요` }); sendMeta(o); } }
-  }
-  for (const o of online.values()) { const n = world.nationOfPlayer(o.token); if (n) send(o.ws, { t: 'ok', text: `🌀 균열이 번졌어요 · 우리 나라 침식 ${world.nationErosion(n.id)}% (${NUM.erodeFall}%면 멸망 · 백신으로 영역 하나를 0%로)` }); }
-  console.log(`[균열] 침식 +${NUM.erodeStep}%, 무너진 나라 ${r.fallen.length}`);
+  // 멸망 선포: 선포일 점심에 공지만 (마지막 날 몬스터 레이드 예고)
+  if (c.slot === 'lunch' && c.day === doomDay()) broadcastNotice(`⚡ 신들이 선포했다: ${LAST_DAY}일차(12/28), 세계의 균열이 열리고 몬스터가 쏟아져 나온다. 그날까지 나라를 키우고 지킬 준비를 하라.`);
 }
 function broadcastNotice(text) { state.notice = { text, ts: Date.now() }; dirty = true; const msg = JSON.stringify({ t: 'notice', notice: state.notice }); for (const o of online.values()) if (o.ws.readyState === 1) o.ws.send(msg); }
 function tickClock() {
@@ -1533,7 +1513,7 @@ function adminStatus() {
   })).sort((a, b) => a.dead - b.dead || b.territories - a.territories);
   const coupons = Object.entries(state.coupons).map(([code, c]) => ({ code, r: c.r, memo: c.memo || '', at: c.at, used: c.used || null }));
   return {
-    ok: true, now: Date.now(), bgm: state.settings.bgm || 'peace', bgmFiles: state.bgmFiles || [], kstDay: kstDay(), clock: gameClock(), clockMode: (state.clock || {}).mode || 'auto', doomDay: doomDay(), riftNext: world.s.riftNext, goneCount: Object.keys(world.s.gone).length, waveDays: [1, 2, 3, 4, 5].map(waveDay), uptimeSec: Math.round((Date.now() - BOOT_AT) / 1000), storage: store ? store.kind : '없음',
+    ok: true, now: Date.now(), bgm: state.settings.bgm || 'peace', bgmFiles: state.bgmFiles || [], kstDay: kstDay(), clock: gameClock(), clockMode: (state.clock || {}).mode || 'auto', doomDay: doomDay(), goneCount: Object.keys(world.s.gone).length, uptimeSec: Math.round((Date.now() - BOOT_AT) / 1000), storage: store ? store.kind : '없음',
     online: online.size, accounts: Object.keys(state.accounts).length, nations, battles: world.s.battles.length, night: world.s.night,
     lastResolved: state.lastResolved || null, testMode: testMode(), envTestMode: ENV_TEST_MODE, rosterLogin: rosterOn(), mailOn: mailOn(), mailFrom: MAIL_FROM, rosterCount: Object.keys(state.roster || {}).length, settings: state.settings, foundingOpen: foundingOpen(),
     foundingLastDay: FOUNDING_LAST_DAY, puzzles: bank().length, puzzleFile: path.basename(PUZZLE_FILE), samplePuzzlesOnly: SAMPLE_FILE && !state.puzzles.length, notice: state.notice || null, coupons,

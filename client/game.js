@@ -22,8 +22,7 @@
   // 날짜 미리보기: 주소 끝 #day1 ~ #day15 (기본 1일차). [ ] 키로도 바꿀 수 있다.
   // 날짜: 온라인이면 서버의 게임 시계(setClock), 미리보기면 주소 끝 #day1~#day15
   let DAY = (() => { const m = /^#day(\d{1,2})$/.exec(location.hash); return Math.max(1, Math.min(15, m ? +m[1] : 1)); })();
-  const WAVE_DAY = { 1: 6, 2: 8, 3: 10, 4: 12, 5: 14 };   // 균열 웨이브가 무너지는 날 (미리보기용)
-  let CLOCK_MANUAL = false, ROOM_NIGHT = false, MY_ADMIN = false; let SLOT = 'lunch', DOOM_DAY = 5, LAST_DAY = 15, RIFT_NEXT = null;
+  let CLOCK_MANUAL = false, ROOM_NIGHT = false, MY_ADMIN = false; let SLOT = 'lunch', DOOM_DAY = 5, LAST_DAY = 15;
   let DOOM = DAY >= 5;                                     // 멸망 선포 뒤
   const phaseOf = (d) => d <= 2 ? '건국기' : d <= 4 ? '확장기' : d <= 14 ? '멸망기' : '최종 결전';
   let PHASE = phaseOf(DAY);
@@ -66,11 +65,6 @@
   }
   // ---- 영지: 설치물(바닥·방벽), 우리 덫, 저장소 자리
   let TILES = {};                 // 칸 번호 -> { k: 'floor'|'wall', n: 나라 }
-  let RIFT_SET = new Set();       // (예전) 다음 균열에 무너질 영토
-  let EROSION = {}, erosionSig = ''; // 영역별 균열 침식 % (매일 아침 +10%, 수도 제외)
-  function setErosion(e) { if (!e) return; const sig = JSON.stringify(e); if (sig === erosionSig) return; erosionSig = sig; EROSION = e; invalidateChunks(); mapSig = ''; }
-  // 침식된 칸: 영역 침식 %만큼 칸이 보라색으로 오염 (칸마다 정해진 순서로 번짐)
-  const corruptAt = (x, y, o) => { const e = EROSION[o] | 0; return e > 0 && hash(x, y, 77) * 100 < e; };
   let BATTLES = [];               // 선포된 전투 (모두에게 보임): { id, target, att, def, f: [[x,y]×3] }
   function applyMines(mines) { for (const n of nodes) { const o = mines && mines[n.id]; n.tx = o ? o[0] : n.dx; n.ty = o ? o[1] : n.dy; if (o) clearTrees(o[0], o[1], 1); } }
   let MY_TRAPS = new Set();       // 우리 나라 덫 (다른 나라엔 안 보임)
@@ -158,7 +152,7 @@
     terrs = [null];
     gone = new Uint8Array(data.territories.length + 2);
     const NM = MPRules.nameAll(data.territories);
-    for (const t of data.territories) { terrs[t.id] = t; t.name = NM[t.id]; if (!window.MP_ONLINE && t.rift && WAVE_DAY[t.rift] <= DAY) gone[t.id] = 1; }
+    for (const t of data.territories) { terrs[t.id] = t; t.name = NM[t.id]; }
     solid = new Uint8Array(W * H);
     noTree = new Uint8Array(W * H);
     for (const t of data.territories) if (t.portal) t.portal = MPRules.portalSpot(Object.assign({}, t, { portal: null }), tileAt); // 포털 기본 자리: 비석 옆
@@ -742,7 +736,7 @@
         const x = x0 + tx, y = y0 + ty, px = tx * TILE, py = ty * TILE;
         const t = tileAt(x, y), h = hash(x, y);
         const og = terrAt(x, y);
-        if (og > 0 && (gone[og] || corruptAt(x, y, og))) { // 균열에 삼켜진(침식된) 칸: 보라색으로 오염된 바닥 + 빛나는 금 + 독웅덩이
+        if (og > 0 && gone[og]) { // (예전) 균열에 삼켜진 칸: 보라색으로 오염된 바닥 + 빛나는 금 + 독웅덩이
           g.fillStyle = ['#2a1040', '#321450', '#26103c', '#2e1248'][(h * 4) | 0]; g.fillRect(px, py, TILE, TILE);
           for (let k = 0; k < 6; k++) { const hh = hash(x * 7 + k, y * 3, 51); g.fillStyle = hh > 0.5 ? '#3d1860' : '#1e0b30'; g.fillRect(px + ((hh * 16) | 0) * 2, py + ((hash(x, y * 5 + k, 52) * 16) | 0) * 2, 4, 2); }
           if (h < 0.22) { // 갈라진 금 (자홍색으로 빛남)
@@ -750,7 +744,7 @@
             for (let k = 0; k < 7; k++) { g.fillRect(cx, cy, 2, 4); cx += ((hash(x, y, 60 + k) * 3) | 0) * 2 - 2; cy += 4; }
             g.fillStyle = 'rgba(255,140,255,0.6)'; g.fillRect(px + 4 + ((h * 97) % 1) * 24 | 0, py + 2, 1, 4);
           } else if (h < 0.32) { g.fillStyle = '#16061f'; g.fillRect(px + 6, py + 12, 20, 10); g.fillRect(px + 9, py + 10, 14, 14); g.fillStyle = '#7a2bb8'; g.fillRect(px + 10, py + 13, 6, 2); } // 독웅덩이
-          const alive = (a, b) => { const q = terrAt(a, b); return q >= 0 && !gone[q] && !corruptAt(a, b, q) && tileAt(a, b) !== T.VOID; };
+          const alive = (a, b) => { const q = terrAt(a, b); return q >= 0 && !gone[q] && tileAt(a, b) !== T.VOID; };
           for (const [ax, ay, rx, ry, rw, rh] of [[x, y - 1, 0, 0, TILE, 6], [x, y + 1, 0, TILE - 6, TILE, 6], [x - 1, y, 0, 0, 6, TILE], [x + 1, y, TILE - 6, 0, 6, TILE]]) if (alive(ax, ay)) { g.fillStyle = '#9b3fd8'; g.fillRect(px + rx, py + ry, rw, rh); g.fillStyle = '#e48cff'; g.fillRect(px + rx + (rw === 6 && rx ? 4 : 0), py + ry + (rh === 6 && ry ? 4 : 0), rw === 6 ? 2 : rw, rh === 6 ? 2 : rh); }
           continue;
         }
@@ -1147,9 +1141,9 @@
   }
   // ------------------------------------------------------------ NPC 말 걸기 (대화창) · 천상 상점 · 영역전 규칙서
   const NPCS = {
-    priest: { name: '신의 사제 루미엘', ch: 'Monk', color: '#6b4fb3', lines: ['어서 오세요, 하늘 신전에.', '신탁 제단에 신들의 말씀이 내려와요. 멸망이 선포되면 균열이 어디를 삼킬지 알려 주지요.', '땅으로 내려가려면 남쪽 구름 문으로 가세요. 올라온 수도로 돌아가요.'] },
+    priest: { name: '신의 사제 루미엘', ch: 'Monk', color: '#6b4fb3', lines: ['어서 오세요, 하늘 신전에.', '신탁 제단에 신들의 말씀이 내려와요. 마지막 날 무엇이 오는지 알려 주지요.', '땅으로 내려가려면 남쪽 구름 문으로 가세요. 올라온 수도로 돌아가요.'] },
     build: { name: '건축 천사 아라엘', ch: 'Woman', color: '#3d5fb8', shop: 'build', lines: ['어서 와요! 천상·숲·겨울·돌 테마로 바닥·벽·기둥·장식이 있어요.', '테마는 모양만 달라요. 효과는 종류마다 똑같아요!', '산 물건은 나라 저장소로 바로 가요. 설치 모드(G)로 우리 땅에 놓아요.', '벽과 기둥은 내구도가 100이에요. 적이 때리면 조금씩 닳아요.'] },
-    vaccine: { name: '치유 천사 세라', ch: 'Princess', color: '#d64f86', shop: 'vaccine', lines: ['균열이 무서운가요? 백신 하나면 영토 하나를 지킬 수 있어요.', '곡괭이·낚싯대·삽 같은 작업 도구도 여기서 팔아요. 한 번 사면 계속 써요!', '백신은 많이 살수록 비싸져요. 꼭 필요한 만큼만!'] },
+    vaccine: { name: '치유 천사 세라', ch: 'Princess', color: '#d64f86', lines: ['어서 와요. 이 샘물은 지친 마음을 쉬게 해 줘요.', '도구는 이제 직접 만들어요. 가방에서 나뭇가지와 돌로 만들 수 있어요!', '마지막 날 균열이 열리면 몬스터가 쏟아져 나온대요. 그날을 위해 준비해 두세요.'] },
     seed: { name: '정원 천사 플로라', ch: 'Villager2', color: '#3fa37a', shop: 'seed', lines: ['어서 와요! 밭·수로·씨앗·비료가 있어요.', '우리 땅에 밭을 갈고(설치 모드 농사 탭) 그 위에 서서 씨앗을 심어요.', '수로 2칸 안은 20% 빨리 자라고, 비료를 주면 남은 시간이 절반!', '다 자라면 E로 수확해서 저한테 팔아요.', '낚시로 잡은 물고기도 사요! 비 오는 날엔 귀한 물고기가 잘 잡힌대요.'] },
     smith: { name: '대장장이 천사 볼트', ch: 'Knight', color: '#c8503c', shop: 'weapon', from: 3, lines: ['날 선 무기 있습니다! 무기는 직접 사야 해요 · 내 코인(개인 지갑)으로.', '산 무기는 바로 들어요. 여기서 언제든 바꿔 들 수 있어요.', '무기가 없으면 맨주먹이에요. J로 공격, 꾹 누르면 차징!'], closed: ['영역전이 시작되는 3일차에 문을 엽니다.', '그때 날 선 무기를 잔뜩 가져올게요!'] },
     stylist: { name: '꾸미기 천사 루나', ch: 'Noble', color: '#b07ae6', shop: 'hat', lines: ['어머, 모자 하나 써 볼래요? 머리 장식은 내 코인(개인 지갑)으로 사요.', '내 코인은 물고기를 팔거나(100%), 작물을 팔면(20%) 모여요.', '산 모자는 꾸미기 창에서 언제든 바꿔 쓸 수 있어요!'] },
@@ -1225,14 +1219,13 @@
   function renderShop() {
     const me = (myView && myView.me) || (SHOP_KIND === 'hat' || SHOP_KIND === 'weapon' ? { coin: 0, items: {} } : null); if (!me) return;
     const P = MPRules.NUM.price;
-    const tabs = SHOP_KIND === 'build' ? [['heaven', '☁ 천상'], ['forest', '🌲 숲'], ['winter', '❄ 겨울'], ['stone', '🪨 돌'], ['trap', '🪤 덫']] : SHOP_KIND === 'seed' ? [['buy', '🌱 씨앗·밭'], ['sell', '🧺 작물·물고기 팔기']] : SHOP_KIND === 'vaccine' ? [['vaccine', '💉 백신'], ['tools', '🛠 작업 도구']] : [];
-    if (SHOP_KIND === 'vaccine' && SHOP_TAB !== 'tools') SHOP_TAB = 'vaccine';
+    const tabs = SHOP_KIND === 'build' ? [['heaven', '☁ 천상'], ['forest', '🌲 숲'], ['winter', '❄ 겨울'], ['stone', '🪨 돌'], ['trap', '🪤 덫']] : SHOP_KIND === 'seed' ? [['buy', '🌱 씨앗·밭'], ['sell', '🧺 작물·물고기 팔기']] : [];
     if (SHOP_KIND === 'seed' && SHOP_TAB !== 'sell') SHOP_TAB = 'buy';
     if (SHOP_KIND === 'build' && !tabs.some(([k]) => k === SHOP_TAB)) SHOP_TAB = 'heaven';
     $('shopTabs').hidden = !tabs.length;
     $('shopTabs').innerHTML = tabs.map(([k, l]) => `<button type="button" data-tab="${k}" aria-pressed="${k === SHOP_TAB}">${l}</button>`).join('');
     for (const b of $('shopTabs').querySelectorAll('[data-tab]')) b.onclick = () => { SHOP_TAB = b.dataset.tab; renderShop(); };
-    $('shopCoin').innerHTML = SHOP_KIND === 'hat' || SHOP_KIND === 'weapon' || (SHOP_KIND === 'vaccine' && SHOP_TAB === 'tools') || (SHOP_KIND === 'seed' && SHOP_TAB === 'sell') ? `👛 내 코인 <b>${MY_PCOIN.toLocaleString()}</b> <small>· 개인 지갑 (물고기·작물을 팔아서 모아요)</small>` : (SHOP_KIND === 'build' ? `📦 우리 저장소 · 목재 <b>${me.wood || 0}</b> · 돌 <b>${me.stone || 0}</b> · 광석 <b>${me.ore || 0}</b> <small>· 재료로 만들어 나라 저장소로 가요</small>` : `👛 내 코인 <b>${MY_PCOIN.toLocaleString()}</b> <small>· 산 물건은 나라 저장소로 가요</small>`);
+    $('shopCoin').innerHTML = SHOP_KIND === 'hat' || SHOP_KIND === 'weapon' || (SHOP_KIND === 'seed' && SHOP_TAB === 'sell') ? `👛 내 코인 <b>${MY_PCOIN.toLocaleString()}</b> <small>· 개인 지갑 (물고기·작물을 팔아서 모아요)</small>` : (SHOP_KIND === 'build' ? `📦 우리 저장소 · 목재 <b>${me.wood || 0}</b> · 돌 <b>${me.stone || 0}</b> · 광석 <b>${me.ore || 0}</b> <small>· 재료로 만들어 나라 저장소로 가요</small>` : `👛 내 코인 <b>${MY_PCOIN.toLocaleString()}</b> <small>· 산 물건은 나라 저장소로 가요</small>`);
     const card = (k, name, desc, price, counts, have) => `<div class="hvCard"><canvas data-ico="${k}" width="64" height="64"></canvas><div class="hvInfo"><b>${name}</b><small>${desc}</small>${have != null ? `<i>가진 것 ${have}개</i>` : ''}</div><div class="hvBuy"><span class="price">${typeof price === 'object' ? `🔨 ${MPRules.costText(price)}` : `<span class="coinIco"></span>${price.toLocaleString()} <small>내 코인</small>`}${counts ? '<small>/개</small>' : ''}</span><div>${(counts || [1]).map((c) => `<button type="button" data-buy="${k}" data-n="${c}" ${(typeof price === 'object' ? Object.entries(price).some(([m2, v]) => (me[m2] || 0) < v * c) : MY_PCOIN < price * c) ? 'disabled' : ''}>${counts ? c + '개' : typeof price === 'object' ? '만들기' : '사기'}</button>`).join('')}</div></div></div>`; // 건축물 = 저장소 재료로 만들기, 씨앗·백신 = 내 코인
     let html = '';
     const want = (k) => SHOP_TAB === 'all' || SHOP_TAB === k;
@@ -1244,8 +1237,6 @@
       html = `<div class="hvCard"><canvas data-wpn="fist" width="64" height="64"></canvas><div class="hvInfo"><b>맨주먹</b><small>무기를 안 들면 맨주먹 · 피해 ${MPRules.WEAPONS.fist.dmg.join('~')}</small>${bare ? '<i>✔ 지금 맨주먹</i>' : ''}</div><div class="hvBuy"><span class="price">무료</span><div><button type="button" data-equip="" ${bare ? 'disabled' : ''}>내려놓기</button></div></div></div>`
         + Object.entries(MPRules.WEAPONS).filter(([, W5]) => W5.price).map(([k, W5]) => { const own = MY_WEAPONS[k], on = MY_WEAPON === k && own; return `<div class="hvCard"><canvas data-wpn="${k}" width="64" height="64"></canvas><div class="hvInfo"><b>${W5.name}</b><small>피해 ${W5.dmg.join('~')} · ${wd(W5)} · ${(W5.cd / 1000).toFixed(1)}초마다${W5.boom ? ' · 폭발' : ''}</small>${on ? '<i>✔ 들고 있어요</i>' : own ? '<i>가지고 있어요</i>' : ''}</div><div class="hvBuy"><span class="price">👛 ${W5.price}</span><div>${own ? `<button type="button" data-equip="${k}" ${on ? 'disabled' : ''}>${on ? '듦' : '들기'}</button>` : `<button type="button" data-buywpn="${k}" ${MY_PCOIN < W5.price ? 'disabled' : ''}>사기</button>`}</div></div></div>`; }).join(''); }
     else if (SHOP_KIND === 'hat') html = Object.entries(HATS).map(([k, H]) => { const owned = MY_HATS[k], wearing = player.look.hat === k, price = MPRules.HAT_PRICE[k]; return `<div class="hvCard"><canvas data-hat-ico="${k}" width="64" height="64"></canvas><div class="hvInfo"><b>${H.name}</b><small>머리 위에 써요 · 다른 사람에게도 보여요</small>${owned ? `<i>${wearing ? '✔ 쓰고 있어요' : '✔ 가지고 있어요'}</i>` : ''}</div><div class="hvBuy"><span class="price">👛 ${price}</span><div>${owned ? `<button type="button" data-wear="${wearing ? '' : k}">${wearing ? '벗기' : '쓰기'}</button>` : `<button type="button" data-buyhat="${k}" ${MY_PCOIN < price ? 'disabled' : ''}>사기</button>`}</div></div></div>`; }).join('');
-    else if (SHOP_KIND === 'vaccine' && SHOP_TAB === 'tools') html = '<p class="stEmpty">🔨 도구는 이제 작업대에서 재료로 만들어요 · 상점가 오른쪽 아래 작업대, 또는 우리 저장소 옆</p>';
-    else if (SHOP_KIND === 'vaccine') html = card('vaccine', '백신', '균열에서 영토 하나를 지켜요 · 살수록 비싸져요', me.vaccinePrice, null, me.vaccine);
     else if (SHOP_TAB === 'buy') html = '<p class="stEmpty">밭·수로는 우리 저장소 옆 제작대에서 재료로 만들어요</p>' + [['fert', '심은 작물에 주면 남은 시간이 절반!', [1, 5]]].map(([id, d, c]) => card(id, BUILD_BY[id].name, d, BUILD_BY[id].price, c, me.items[id] || 0)).join('')
       + Object.entries(CROPS).map(([k, c]) => card('s_' + k, c.name + ' 씨앗', `${fmtLeft(c.min * 60e3)} · ${c.yield}개 수확 · 1개 ${c.sell}코인에 팔림`, c.seed, [1, 5, 9], me.items['s_' + k] || 0)).join('');
     else { const owned = MPRules.BUILD.filter((b) => b.cat === 'crop' && (b.fish ? MY_BAG[b.id] > 0 : me.items[b.id] > 0)); html = owned.length ? owned.map((b) => { const n2 = b.fish ? MY_BAG[b.id] : me.items[b.id]; return `<div class="hvCard"><canvas data-ico="${b.id}" width="64" height="64"></canvas><div class="hvInfo"><b>${b.name}</b><small>1개 ${b.sell}코인 · ${b.fish ? '내 가방 → <b>100% 내 코인</b>' : '나라 저장소 → 나라 80% · 나 20%'}</small><i>가진 것 ${n2}개</i></div><div class="hvBuy"><span class="price"><span class="coinIco"></span>${(b.sell * n2).toLocaleString()}<small> 전부</small></span><div><button type="button" data-sell="${b.id}" data-n="1">1개</button><button type="button" data-sell="${b.id}" data-n="${n2}">전부</button></div></div></div>`; }).join('') : '<div class="hvSoon"><p><b>팔 작물·물고기가 없어요</b><br>밭에서 키우거나 물가에서 낚시해 보세요!<br><small>작물: 나라 80% · 판 사람 20% · 물고기: 100% 내 코인</small></p></div>'; }
@@ -1716,7 +1707,7 @@
       { who: '여신', text: '이제는 말해야 할 것 같아요.' },
       { who: '여신', text: '이 세계는…… 곧 멸망해요.', shake: true, dark: true },
       { who: '여신', text: () => `${LAST_DAY}일차, 12월 ${13 + LAST_DAY}일. 하늘이 갈라지고, 땅이 모두 무너질 거예요.`, dark: true },
-      { who: '여신', text: '벌써 균열이 땅을 갉아먹기 시작했어요. 무너지는 땅을 막으려면 백신이 필요해요.' },
+      { who: '여신', text: '그날 세계 곳곳에 균열이 열리고, 몬스터가 쏟아져 나올 거예요. 나라마다 힘을 모아 막아야 해요.' },
       { who: '여신', text: '왜 이런 일이 생기는지는…… 저도 몰라요. 정말이에요.' },
       { who: '여신', text: '다만 세계 곳곳에 보랏빛 조각이 떨어지기 시작했어요. 무언가를 기억하고 있는 조각이에요.' },
       { who: '여신', text: '하루에 하나씩 떨어질 거예요. 조각을 모으면 진실을 알 수 있을지도 몰라요.' },
@@ -2223,14 +2214,14 @@
       ],
     },
     market: {
-      name: '천상 상점가', desc: '천사들이 여는 상점 · 건축 · 백신 · 씨앗', w: 30, h: 18, pos: [0, 1], crowd: 9,
+      name: '천상 상점가', desc: '천사들이 여는 상점 · 건축 · 씨앗', w: 30, h: 18, pos: [0, 1], crowd: 9,
       floor: 'marble_w', wall: true, carpets: [[1, 8, 28, 3]], trim: '#e7a33e',
-      emotes: ['방벽 몇 개 살까', '백신 비싸ㅠ', '씨앗은 언제 나와?', '천사님 예쁘다', '분수 반짝반짝', '우리 저장소 코인 얼마?'],
+      emotes: ['방벽 몇 개 살까', '도구 만들 줄 알아?', '씨앗은 언제 나와?', '천사님 예쁘다', '분수 반짝반짝', '우리 저장소 코인 얼마?'],
       doors: [{ side: 'E', at: 9, to: 'temple' }],
       props: [
         banner(3, 'blue'), banner(11, 'white'), banner(18, 'white'), banner(26, 'blue'),
         { x: 3, y: 4, w: 4, h: 2, npc: 'build', draw: (g, x, y) => pavilion(g, x, y, '#7fb2ff', '건축 상점', NPCS.build.ch) },
-        { x: 13, y: 4, w: 4, h: 2, npc: 'vaccine', draw: (g, x, y) => pavilion(g, x, y, '#ff9fc4', '치유의 샘 · 백신·도구', NPCS.vaccine.ch) },
+        { x: 13, y: 4, w: 4, h: 2, npc: 'vaccine', draw: (g, x, y) => pavilion(g, x, y, '#ff9fc4', '치유의 샘', NPCS.vaccine.ch) },
         { x: 23, y: 4, w: 4, h: 2, npc: 'seed', draw: (g, x, y) => pavilion(g, x, y, '#8fe0a8', '정원 상점 · 씨앗', NPCS.seed.ch) },
         { x: 13, y: 13, w: 4, h: 2, draw: lightFountain },
         { x: 23, y: 12, w: 4, h: 2, npc: 'smith', draw: (g, x, y) => { if (!MPRules.NUM.pvp.on) { pavilion(g, x, y, '#e0a65a', '🔨 작업대 · 만들기', NPCS.smith.ch); return; } const wOpen = DAY >= MPRules.NUM.weaponDay; pavilion(g, x, y, wOpen ? '#ff8a5a' : '#b8b0c0', wOpen ? '⚔ 무기 상점' : '무기 상점 · 3일차부터', NPCS.smith.ch); if (!wOpen) sign(g, x, y - 40, '준비 중'); } },
@@ -2947,8 +2938,6 @@
       if (own && myView && (myView.allies || []).some((a) => a.id === own)) chip('🤝 동맹', '#277a58');
       if (own) chip(myView && own === myView.me.id ? (home === t ? '우리 수도' : '우리 땅') : natName(own) + (nationsPub[own] && nationsPub[own].capital === t.id ? ' 수도' : ''), natColor(own));
       else chip('주인 없음 (중립)', null, true);
-      if (RIFT_SET.has(t.id)) chip(`🌀 ${RIFT_NEXT.day}일차 균열`, '#8a3fd0');
-      if (EROSION[t.id] > 0) chip(`🌀 침식 ${EROSION[t.id]}%`, '#8a3fd0');
       if (myView && (myView.incoming.some((b) => b.target === t.id) || myView.outgoing.some((b) => b.target === t.id))) chip(`⚔ ${nextFight()} 전투`, '#c22f53');
       if (t.capitalCandidate) chip('수도 후보 · 하늘 포털', '#c22f53');
     } else {
@@ -2965,7 +2954,7 @@
         if (sp.board && Math.hypot(sp.x - player.x, sp.y + 16 - player.y) < 90) best = sp.prop && sp.prop.desk === 'wander' ? { kind: 'desk', text: '등록 창구 이용하기' } : { kind: 'board', text: '게시판 읽기' };
         if (sp.prop && sp.prop.bail && ONLINE && MY_NID && Math.hypot(sp.x - player.x, sp.y + 20 - player.y) < 100) best = { kind: 'bail', text: '면회실 · 우리 팀원 보석금 내기' };
         if (sp.prop && sp.prop.npc && Math.hypot(sp.x - player.x, sp.y + 24 - player.y) < 96) best = { kind: 'npc', npc: sp.prop.npc, text: `${NPCS[sp.prop.npc].name}에게 말 걸기` };
-        if (sp.prop && sp.prop.shop && Math.hypot(sp.x - player.x, sp.y + 20 - player.y) < 100) best = ONLINE ? { kind: 'shop', text: sp.prop.shop === 'build' ? '바닥·방벽·덫 사기' : '백신 사기' } : sp.prop.shop === 'vaccine' ? { kind: 'vaccine', text: `백신 사기 · 코인 ${vaccinePrice().toLocaleString()}` } : null;
+        if (sp.prop && sp.prop.shop && Math.hypot(sp.x - player.x, sp.y + 20 - player.y) < 100) best = ONLINE ? { kind: 'shop', text: sp.prop.shop === 'build' ? '바닥·방벽·덫 사기' : '물건 보기' } : sp.prop.shop === 'vaccine' ? { kind: 'vaccine', text: `백신 사기 · 코인 ${vaccinePrice().toLocaleString()}` } : null;
       }
     } else {
       const tx = player.x / TILE, ty = player.y / TILE;
@@ -3175,7 +3164,7 @@
     const sa = $('storeArt'), sg = sa.getContext('2d'); sg.imageSmoothingEnabled = false; const grd = sg.createLinearGradient(0, 0, 0, 120); grd.addColorStop(0, '#bfe6ff'); grd.addColorStop(1, '#e9f7d8'); sg.fillStyle = grd; sg.fillRect(0, 0, 120, 120);
     const key = STORE_ART[(nationsPub[MY_NID] && nationsPub[MY_NID].storeLv) | 0], im = ART['x_' + key]; if (im) { const k = Math.min(100 / im.width, 90 / im.height); sg.drawImage(im, 60 - im.width * k / 2, 110 - im.height * k, im.width * k, im.height * k); }
     $('storeName').textContent = `${natName(MY_NID)} 저장소`;
-    $('storeRes').innerHTML = [['army', '병력', me.army], ['wood', '목재', me.wood], ['stone', '돌', me.stone], ['ore', '광석', me.ore], ['vaccine', '백신', me.vaccine]].map(([k, l, v]) => `<div class="stR"><canvas data-res="${k}" width="56" height="56"></canvas><span>${l}</span><b>${(v || 0).toLocaleString()}</b></div>`).join('');
+    $('storeRes').innerHTML = [['army', '병력', me.army], ['wood', '목재', me.wood], ['stone', '돌', me.stone], ['ore', '광석', me.ore]].map(([k, l, v]) => `<div class="stR"><canvas data-res="${k}" width="56" height="56"></canvas><span>${l}</span><b>${(v || 0).toLocaleString()}</b></div>`).join('');
     for (const c of $('storeRes').querySelectorAll('[data-res]')) resIcon(c, c.dataset.res);
     const TABS = [['all', '전체'], ['build', '건축 자재'], ['farm', '농사'], ['crop', '작물·물고기']];
     const inTab = (b) => STORE_TAB === 'all' || (STORE_TAB === 'build' ? ['floor', 'wall', 'deco', 'trap', 'bridge'].includes(b.cat) : STORE_TAB === 'farm' ? FARM_CATS.has(b.cat) : b.cat === 'crop');
@@ -3243,8 +3232,7 @@
     else if (near.kind === 'desk') { $('wanderMsg').textContent = '나라가 없다면 여기서 등록하세요.'; renderWander(); $('wanderBox').hidden = false; }
     else if (near.kind === 'board') {
       if (!DOOM) toast('[공지] 신들은 아직 침묵하고 있다.');
-      else if (ONLINE) toast(RIFT_NEXT ? `[신탁] ${RIFT_NEXT.day}일차 아침, 균열이 ${RIFT_NEXT.terrs.length}곳을 삼킨다. 나라 창(B)에서 백신을 써라.` : '[신탁] 다음 균열을 기다리는 중…');
-      else toast(`[신탁] 다음 균열이 다가온다… ${TYPES[DAY % 6]} 지방을 조심하라.`);
+      else toast(`[신탁] ${LAST_DAY}일차(12/${13 + LAST_DAY}), 균열이 열리고 몬스터가 쏟아진다. 나라를 키우고 지킬 준비를 하라.`);
     }
   }
 
@@ -3286,7 +3274,6 @@
         c3 = [rgb[0] * k * mix + add, rgb[1] * k * mix + add, rgb[2] * k * mix + add];
         const r = x + 1 < W ? terr[i + 1] : o, dn = y + 1 < H ? terr[i + W] : o;
         if ((r !== o && r !== 65535 && r !== 0) || (dn !== o && dn !== 65535 && dn !== 0)) c3 = [255, 255, 255];
-        else if (RIFT_SET.has(o) && ((x + y) % 4 === 0)) c3 = [150, 60, 220]; // 다음 균열 예고 (보라 빗금)
         if (mine) { // 우리 나라 바깥 경계 2칸: 바깥은 밝은 테두리, 안쪽은 우리 색
           const notMine = (xx, yy) => { if (xx < 0 || yy < 0 || xx >= W || yy >= H) return false; const q = terr[yy * W + xx]; return q !== 65535 && q > 0 && q !== o && ownerOf(q) !== MY_NID; };
           if (notMine(x + 1, y) || notMine(x - 1, y) || notMine(x, y + 1) || notMine(x, y - 1) || notMine(x + 1, y + 1) || notMine(x - 1, y - 1) || notMine(x + 1, y - 1) || notMine(x - 1, y + 1)) c3 = [255, 211, 77];
@@ -3555,7 +3542,7 @@
       case 'bgm': SND.setFiles(m.files); BGM_CUR = m.cur && m.cur.startsWith('f:') ? 'f:/bgm/' + m.cur.slice(2) : (m.cur || 'peace'); if (titleDone && !TITLE.on && !OP.on) SND.bgm(BGM_CUR); break;
       case 'emote': { const r = m.id === myId ? player : remotes.get(m.id); if (r) { r.emote = m.text; r.emoteT = 3; } break; }
       case 'wander': wanderList = m.list || []; renderWander(); break;
-      case 'owners': setErosion(m.erosion); if ('riftNext' in m) { RIFT_NEXT = m.riftNext; RIFT_SET = new Set(RIFT_NEXT ? RIFT_NEXT.terrs : []); } if (m.gone) setGone(m.gone); if (m.battles) BATTLES = m.battles; if (m.mines) applyMines(m.mines); applyWorld(m.owners, m.nations); if (!$('found').hidden && foundSel !== undefined && !document.querySelector('#found [data-step=found]').hidden) drawFoundMap(); break;
+      case 'owners': if (m.gone) setGone(m.gone); if (m.battles) BATTLES = m.battles; if (m.mines) applyMines(m.mines); applyWorld(m.owners, m.nations); if (!$('found').hidden && foundSel !== undefined && !document.querySelector('#found [data-step=found]').hidden) drawFoundMap(); break;
       case 'joined': chatLog = m.chat || []; renderChat(); afterFounded(m.founded); break;
       case 'view': applyWorld(null, null, m.view); break;
       case 'night': applyWorld(null, null, m.view); showNight(m.reports || []); break;
@@ -3837,7 +3824,7 @@
     for (const n of Object.values(nationsPub)) if (!n.dead && terrs[n.capital]) for (const [sx, sy] of (n.stores && n.stores.length ? n.stores : [n.store || MPRules.storageSpot(terrs[n.capital], tileAt)])) { STORE_AT.set(sy * W + sx, n.id); clearTrees(sx, sy, 1); } // 저장소 입구 (여러 개일 수 있음)
     if (myView && terrs[myView.me.capital]) { home = terrs[myView.me.capital]; player.tag = myView.me.color; }
     // 땅 주인·나라 색·우리 나라가 바뀐 경우에만 지도를 다시 그린다 (자원만 바뀌면 그대로)
-    const sig = MY_NID + '|' + JSON.stringify(owners) + '|' + (RIFT_NEXT ? RIFT_NEXT.wave + ':' + RIFT_NEXT.terrs.length : '') + '|' + Object.values(nationsPub).map((q) => q.id + q.color + (q.dead ? 'x' : '')).join();
+    const sig = MY_NID + '|' + JSON.stringify(owners) + '|' + Object.values(nationsPub).map((q) => q.id + q.color + (q.dead ? 'x' : '')).join();
     if (sig !== mapSig) { mapSig = sig; invalidateChunks(); buildMapImage(); }
     lastTerr = null; renderInv();
     if (!$('war').hidden) renderWar();
@@ -4135,12 +4122,6 @@
       h += `<div class="plan"><div class="row"><span>초대 코드</span><b class="code">${esc(me.code || '')}</b></div><p class="msg">팀원에게 이 코드를 알려 주면 [초대 코드로 들어가기]로 우리 나라에 들어와요.</p></div>`;
       h += `<h3>국민 (${me.members}${DAY < 3 ? ` / ${MPRules.NUM.maxMembersEarly}` : ''})</h3>` + (me.memberList || []).map((m) => `<div class="row"><span>${m.king ? '👑 ' : ''}${esc(m.name)}${m.me ? ' (나)' : ''}</span><span>${king && !m.king ? `<button data-king="${m.idx}">왕 넘기기</button> <button data-kick="${m.idx}">내보내기</button>` : ''}</span></div>`).join('');
       h += `<div class="row"><span class="msg">나라를 나가면 유랑민이 되고 24시간 동안 다른 나라에 가입할 수 없어요${king && me.members > 1 ? ' · 왕은 먼저 왕을 넘겨야 해요' : ''}</span><button id="btnLeave">나라 나가기</button></div>`;
-      if (DOOM) { // 균열: 영역마다 매일 아침 +10%, 나라 전체 50%면 멸망, 백신은 영역 하나를 0%로
-        const mineE = Object.keys(owners).filter((k) => owners[k] === me.id).map(Number).sort((a, b) => (EROSION[b] | 0) - (EROSION[a] | 0));
-        const pct = me.erosion || 0;
-        h += `<div class="plan"><h3>🌀 균열 침식 · 우리 나라 ${pct}%</h3><div class="ebar"><i style="width:${Math.min(100, pct * 2)}%"></i></div><p class="msg">매일 아침 영역마다 ${MPRules.NUM.erodeStep}%씩 침식돼요 (수도는 안전). 나라 전체가 <b>${MPRules.NUM.erodeFall}%</b>가 되면 나라가 무너져요. 백신 ${me.vaccine}개 · 백신은 영역 하나를 0%로 되돌려요. 다른 나라 땅을 빼앗으면 침식률이 내려가요.</p>` +
-          mineE.map((tid) => `<div class="row"><span>${esc(terrLabel(tid))} · ${tid === me.capital ? '수도 (안전)' : `침식 ${EROSION[tid] | 0}%`}</span>${tid !== me.capital && (EROSION[tid] | 0) > 0 ? `<button data-vax="${tid}" ${me.vaccine > 0 ? '' : 'disabled'}>백신 쓰기</button>` : ''}</div>`).join('') + '</div>';
-      }
       /* 병영(종족)은 영역전과 함께 없앰 */
       h += `<h3>나라 정보</h3><div class="msg">수도 ${esc(terrLabel(me.capital))} · 영토 ${me.territories}곳 · 병력 ${me.army} · 목재 ${me.wood || 0} · 돌 ${me.stone || 0} · 광석 ${me.ore || 0} · 행동력 ${me.actions}</div>`;
     }
@@ -4199,7 +4180,6 @@
     for (const b of box.querySelectorAll('[data-kick]')) b.onclick = () => { if (confirm('이 팀원을 내보낼까요? 그 사람은 24시간 동안 다른 나라에 가입할 수 없어요.')) warAction('kick', { idx: +b.dataset.kick }); };
     if ($('btnLeave')) $('btnLeave').onclick = () => { if (confirm(me.members <= 1 ? '혼자 남은 나라예요. 나가면 나라가 해체되고 영토는 주인 없는 땅이 돼요. 나갈까요?' : '나라를 나갈까요? 24시간 동안 다른 나라에 가입할 수 없어요.')) warAction('leave', {}); };
     for (const b of box.querySelectorAll('[data-tgt]')) b.onclick = () => { warTarget = +b.dataset.tgt; renderWar(); };
-    for (const b of box.querySelectorAll('[data-vax]')) b.onclick = () => warAction('vaccinate', { terr: +b.dataset.vax });
     for (const b of box.querySelectorAll('[data-intel]')) b.onclick = () => warAction('intel', { battle: +b.dataset.intel });
     for (const b of box.querySelectorAll('[data-race]')) b.onclick = () => warAction('setRace', { race: b.dataset.race });
     for (const b of box.querySelectorAll('[data-cap]')) b.onclick = () => { if (confirm(`${terrLabel(+b.dataset.cap)}(으)로 천도할까요? ${MPRules.costText(MPRules.NUM.capitalMoveCost)}이 들고 하루 동안 다시 못 옮겨요.`)) warAction('moveCapital', { terr: +b.dataset.cap }); };
@@ -4759,10 +4739,6 @@
       for (let ty = ty0; ty <= ty1; ty++) for (let tx = tx0; tx <= tx1; tx++) { const q = terrAt(tx, ty); if (!(q > 0 && gone[q])) continue; const hh = hash(tx, ty, 77); if (hh > 0.14) continue; const k = (now2 * (0.3 + hh * 2) + hh * 9) % 1; ctx.globalAlpha = 0.8 * (1 - k); ctx.fillStyle = hh < 0.05 ? '#ff9cff' : '#b45cf0'; ctx.fillRect(tx * TILE + 8 + Math.sin(now2 * 2 + hh * 20) * 6, ty * TILE + 28 - k * 46, 4, 4); }
       ctx.globalAlpha = 1;
     }
-    if (RIFT_SET.size) { // 다음 균열 예고 땅: 보라색으로 일렁임
-      const a = 0.16 + Math.sin(performance.now() / 300) * 0.06;
-      for (let ty = ty0; ty <= ty1; ty++) for (let tx = tx0; tx <= tx1; tx++) if (RIFT_SET.has(terrAt(tx, ty))) { ctx.fillStyle = `rgba(150,60,230,${a})`; ctx.fillRect(tx * TILE, ty * TILE, TILE, TILE); if ((tx * 7 + ty * 3) % 11 === 0) { ctx.fillStyle = 'rgba(40,10,80,0.55)'; ctx.fillRect(tx * TILE + 6, ty * TILE + 14, 18, 3); ctx.fillRect(tx * TILE + 14, ty * TILE + 8, 3, 14); } }
-    }
     // 전선: 공격받는 영토 국경 중 A·B·C 세 곳을 빨갛게 + 깃발
     for (const b of BATTLES) if (b.f) b.f.forEach(([fx, fy], k) => {
       if (fx * TILE < x0 - 200 || fx * TILE > x1 + 200 || fy * TILE < y0 - 200 || fy * TILE > y1 + 200) return;
@@ -4825,9 +4801,7 @@
     if (c.weather && c.weather !== WEATHER) { WEATHER = c.weather; whereDirty = true; if (WEATHER === 'rain' && !TITLE.on) toast('🌧 비가 내리기 시작했어요 (30분쯤) · 물고기 입질이 빨라지고 귀한 물고기가 잘 잡혀요'); }
     DAY = c.day; SLOT = EDIT.on && EDIT.slot ? EDIT.slot : c.slot; DOOM_DAY = c.doomDay || 5; LAST_DAY = c.lastDay || 15; PHASE = phaseOf(DAY);
     DOOM = DAY > DOOM_DAY || (DAY === DOOM_DAY && SLOT !== 'morning'); // 선포일 점심부터
-    if ('riftNext' in c) { RIFT_NEXT = c.riftNext; RIFT_SET = new Set(RIFT_NEXT ? RIFT_NEXT.terrs : []); }
     if (c.gone) setGone(c.gone);
-    setErosion(c.erosion);
     if (dayChanged) { mined.clear(); }
     setupDoomCard(); drawSunMoon();
     if (DOOM) maybeDoomPopup();
@@ -5574,8 +5548,7 @@
     if (ONLINE) { $('loadingText').textContent = '내 자리로 가는 중…'; $('loadingSub').textContent = '서버에 접속하고 있어요'; setTimeout(hideLoading, 12000); startOnline(); }
     else { needFound = true; hideLoading(); }
     if (ONLINE && /[?&]edit=1/.test(location.search)) setTimeout(startEditor, 1200);
-    if (DAY === 5) setTimeout(() => toast('신들이 선포했다: 12월 28일, 이 세계는 끝난다.'), 600);
-    else if (DOOM) { const n = terrs.filter((t) => t && gone[t.id]).length; if (n) setTimeout(() => toast(`균열이 영토 ${n}곳을 삼켰다`), 600); }
+    if (DAY === 5) setTimeout(() => toast('신들이 선포했다: 12월 28일, 균열이 열리고 몬스터가 쏟아진다.'), 600);
     requestAnimationFrame((n) => { last = n; frame(n); });
   }).catch((err) => {
     $('loadingText').textContent = '지도를 불러오지 못했어요'; console.error('init', err && err.stack);
