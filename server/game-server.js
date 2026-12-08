@@ -183,7 +183,7 @@ world.s.battles = []; // 옛 영역전(선전포고) 기록은 더 이상 안 �
 const MPRules = require('../client/rules.js');
 const { sameAnswer, NUM, treeKind, storageSpot, mineSpot, T: TT, BUILD_BY, normItems, tileItem, CROPS, FISH, weatherOf, TOOLS } = MPRules;
 // ---- 칸 가방 (12/8 대개편): acc.inv = { s: 가방 18칸, h: 도구칸 6칸, hand: 든 칸 0~6 } · 예전 acc.bag(개수)·acc.tools(있음)는 처음 접속 때 옮김
-const HOLD_STRICT = false; // true: 도구는 손에 들어야 씀 (R/F 화면이 생기면 켬) · false: 가방 어디에 있어도 씀
+const HOLD_STRICT = true; // true: 도구는 손에 들어야 씀 (R = 손에 든 것 쓰기) · false: 가방 어디에 있어도 씀
 const INV_OK = new WeakSet(); // 이번 실행에서 모양을 이미 맞춘 가방
 function ensureInv(acc) {
   if (acc.inv && INV_OK.has(acc.inv)) return acc.inv;
@@ -201,6 +201,21 @@ function wearTool(s, k) {
   if (q.dur <= 0) { const inv = s.acc.inv; for (const arr of [inv.h, inv.s]) { const i = arr.indexOf(q); if (i >= 0) arr[i] = null; } send(s.ws, { t: 'ok', text: `💥 ${MPRules.TOOL_ITEMS[q.id].name}이(가) 부서졌어요` }); }
   sendInv(s);
 }
+// ---- 상자 창 (보자기·상자·쓰레기통 공통): 왼쪽 = 상자 칸, 오른쪽 = 내 가방. 서버가 한 번에 옮김
+// id: 'L숫자' = 땅에 떨어진 보자기 (나중에 'C숫자' = 상자)
+function boxGet(id) {
+  id = String(id || ''); if (id[0] === 'L') { const L = LOOT.get(+id.slice(1)); return L && L.k === 'bundle' ? { id, kind: 'bundle', name: `${L.who || ''} 보자기`, slots: L.slots, x: L.x, y: L.y, scene: 'ground', L } : null; }
+  return null;
+}
+const boxNear = (s, B) => B && s.scene === B.scene && s.x != null && Math.hypot(B.x - s.x, B.y - s.y) < 80 && !((s.deadUntil || 0) > now());
+function boxSend(B) { // 이 상자를 열어 둔 모두에게 새 모습
+  const empty = !B.slots.some(Boolean);
+  for (const o of online.values()) if (o.box === B.id) send(o.ws, empty && B.kind === 'bundle' ? { t: 'boxClose', id: B.id } : { t: 'box', id: B.id, kind: B.kind, name: B.name, slots: B.slots });
+  if (B.kind === 'bundle') { if (empty) { LOOT.delete(B.L.id); for (const o of online.values()) { if (o.box === B.id) o.box = null; if (o.scene === 'ground') send(o.ws, { t: 'lootGone', id: B.L.id }); } } else { const msg = JSON.stringify({ t: 'loot', l: B.L }); for (const o of online.values()) if (o.scene === 'ground' && o.ws.readyState === 1) o.ws.send(msg); } }
+  dirty = true;
+}
+// 한 칸을 다른 칸 묶음으로 옮기기 (도구는 내구도째). 못 옮긴 건 원래 칸에 남김
+function slotTo(arr, i, dstArrs, n) { const q = arr[i]; if (!q) return 0; n = n == null ? q.n : Math.max(1, Math.min(q.n, n | 0)); const left = MPRules.slotsAdd(dstArrs, q.id, n, q.dur), moved = n - left; q.n -= moved; if (q.n <= 0) arr[i] = null; return moved; }
 // 땅에 떨어진 물건 (1시간 뒤 사라짐 · 아무나 주움). bundle = 보자기 (여러 칸)
 function dropLoot(x, y, item, scene) {
   if (scene && scene !== 'ground') return null; const id = ++lootSeq;
@@ -1204,6 +1219,18 @@ wss.on('connection', (ws) => {
         const D = s.dir === -1 ? -1 : 1; dropLoot(s.x + D * 18, s.y + 10, { k: q.id, n, dur: q.dur, by: s.id }, 'ground');
         q.n -= n; if (q.n <= 0) A[i] = null; dirty = true; sendInv(s); stat(s.acc, 'drop'); break;
       }
+      case 'boxOpen': { const B = boxGet(m.id); if (!boxNear(s, B)) return send(ws, { t: 'err', text: '너무 멀어요' }); s.box = B.id; send(ws, { t: 'box', id: B.id, kind: B.kind, name: B.name, slots: B.slots }); sendInv(s); break; }
+      case 'boxShut': { s.box = null; break; }
+      case 'boxMove': case 'boxAll': case 'boxSort': { // 상자 ↔ 내 가방
+        const B = boxGet(m.id); if (!B || s.box !== B.id || !boxNear(s, B)) return send(ws, { t: 'boxClose', id: m.id });
+        const inv = ensureInv(s.acc); let moved = 0;
+        if (m.t === 'boxSort') MPRules.slotSort(B.slots);
+        else if (m.t === 'boxAll') { if (m.dir === 'in') { for (let i = 0; i < inv.s.length; i++) moved += slotTo(inv.s, i, [B.slots]); } else for (let i = 0; i < B.slots.length; i++) moved += slotTo(B.slots, i, [inv.s, inv.h]); } // 모두 넣기는 가방 18칸만 (도구칸은 그대로)
+        else { const from = m.from === 'box' ? B.slots : m.from === 'h' ? inv.h : inv.s, fi = m.i | 0; if (fi < 0 || fi >= from.length) return;
+          moved = slotTo(from, fi, m.from === 'box' ? [inv.s, inv.h] : [B.slots], m.n == null ? null : m.n | 0); }
+        if (m.t !== 'boxSort' && !moved) send(ws, { t: 'err', text: m.t === 'boxAll' && m.dir !== 'in' || m.from === 'box' ? '가방이 꽉 찼어요' : '상자가 꽉 찼어요' });
+        sendInv(s); boxSend(B); break;
+      }
       case 'pickLoot': { // 떨어진 물건 줍기 (내 가방) · 보자기는 들어가는 만큼만, 남은 건 그대로
         const L = LOOT.get(m.id | 0); if (!L || s.scene !== 'ground' || s.x == null || Math.hypot(L.x - s.x, L.y - s.y) > 56 || (s.deadUntil || 0) > now()) return;
         const inv = ensureInv(s.acc), nm = (k) => (MPRules.TOOL_ITEMS[k] || MPRules.MATS[k] || BUILD_BY[k] || MPRules.RECIPE_BY[k] || { name: '물건' }).name;
@@ -1714,6 +1741,11 @@ async function adminOp(m) {
       dirty = true;
       for (const o of online.values()) if (o.token === ent[0]) { send(o.ws, { t: 'skills', skills: acc.skills || {}, slots: acc.slots || [null, null], text: acc.admin ? '🛠 관리자 계정이 켜졌어요 · 마법·도구 전부, 마나·쿨타임·재료 제한 없음' : '관리자 계정이 꺼졌어요' }); send(o.ws, invMsg(acc)); send(o.ws, { t: 'admin', on: acc.admin }); }
       return { ok: true, name: acc.name, admin: acc.admin }; }
+    case 'bundleAt': { // 관리자: 그 사람 발밑에 보물 보자기 떨어뜨리기 (행사 선물 · 시험용). items = [{ k, n }]
+      const ent = Object.entries(state.accounts).find(([, a]) => a && a.name === String(m.name || '')); if (!ent) return { ok: false, err: '그 이름의 사람이 없어요' };
+      const o = [...online.values()].find((x) => x.token === ent[0]); if (!o || o.scene !== 'ground' || o.x == null) return { ok: false, err: '그 사람이 땅에 접속해 있어야 해요' };
+      const slots = Array(18).fill(null); for (const q of (Array.isArray(m.items) ? m.items : []).slice(0, 18)) { const k = String(q.k || ''); if (!/^(m_|ms_|fi_|f_|t_)\w+$/.test(k)) continue; MPRules.slotsAdd([slots], k, Math.max(1, Math.min(999, q.n | 0))); }
+      const L = dropLoot(o.x, o.y + 20, { k: 'bundle', slots, who: '보물' }, 'ground'); return { ok: true, id: L && L.id }; }
     case 'giveBag': { // 관리자: 이름으로 찾은 사람 가방에 물건 넣기 (재료·마법석 시험용)
       const name = String(m.name || ''), k = String(m.k || ''), n = Math.max(1, Math.min(999, m.n | 0)); if (!/^(m_|ms_|fi_|f_|t_)\w+$/.test(k)) return { ok: false, err: '물건 이름이 이상해요' };
       const ent = Object.entries(state.accounts).find(([, a]) => a && a.name === name); if (!ent) return { ok: false, err: '그 이름의 사람이 없어요' };

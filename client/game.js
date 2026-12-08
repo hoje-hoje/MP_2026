@@ -1659,15 +1659,15 @@
     if (m.id === myId) { PV.hp = m.hp; player.hp = m.hp; if (m.respawn) { PV.deadUntil = 0; player.downUntil = 0; PV.invUntil = performance.now() + MPRules.NUM.pvp.invMs; player.invUntil = PV.invUntil; $('dead').hidden = true; loadPfxW().then(() => wfx('respawn-beam', player.x, player.y)); toast('수도에서 다시 일어났어요 · 3초 동안 무적'); } return; }
     const r = remotes.get(m.id); if (!r) return; r.hp = m.hp; if (m.hp >= HPMAX) { if (r.downUntil) wfx('respawn-beam', r.x, r.y); r.downUntil = 0; }
   }
-  // 떨어진 물고기
+  // 땅에 떨어진 물건 (1시간 뒤 사라짐) · 보자기
   const LOOTS = new Map(); const lootAsked = new Map();
   function drawLoots(g, t) {
     for (const L of LOOTS.values()) {
       const bob = Math.sin(t * 3 + L.id) * 3; g.fillStyle = 'rgba(0,0,0,0.25)'; ell(g, L.x, L.y + 4, 12, 4);
-      const B = BUILD_BY[L.k]; if (B && B.fish) drawFish(g, L.x, L.y - 8 + bob, B.fish, 2);
+      if (L.k === 'bundle') g.drawImage(BUNDLE_CV, L.x - 14, L.y - 22 + bob, 28, 24); else { const B = BUILD_BY[L.k]; if (B && B.fish) drawFish(g, L.x, L.y - 8 + bob, B.fish, 2); else g.drawImage(lootArt(L.k), L.x - 14, L.y - 26 + bob, 28, 28); }
       if (L.n > 1) { g.font = `700 11px ${PFONT}`; g.textAlign = 'center'; g.lineWidth = 3; g.strokeStyle = '#2b2340'; g.strokeText('×' + L.n, L.x + 14, L.y - 14 + bob); g.fillStyle = '#fff'; g.fillText('×' + L.n, L.x + 14, L.y - 14 + bob); }
       if (Math.sin(t * 5 + L.id) > 0.7) { g.fillStyle = '#fff6c8'; g.fillRect(L.x - 12, L.y - 20 + bob, 2, 2); }
-      if (player.scene === 'ground' && !amDead() && Math.hypot(L.x - player.x, L.y - player.y) < 40 && (performance.now() - (lootAsked.get(L.id) || 0)) > 1200) { lootAsked.set(L.id, performance.now()); ws.send(JSON.stringify({ t: 'pickLoot', id: L.id })); }
+      // (예전) 밟으면 자동으로 줍기 → 이제 빈손 R로 줍는다
     }
   }
   let shakeT = 0;
@@ -1679,7 +1679,7 @@
   function setFrags(list) {
     const before = new Set(FRAGS.map((f) => f.i)); FRAGS = list || [];
     const fresh = FRAGS.filter((f) => !before.has(f.i) && !MY_FRAGS.has(f.i) && f.day === DAY);
-    if (before.size && fresh.length && !TITLE.on) toast(`✨ 오늘의 멸망 조각이 ${((terrs[f0(fresh).tid] || {}).name || "어딘가")} 근처에 떨어졌어요 · 지도(M)에 보라색 ◆`);
+    if (before.size && fresh.length && !TITLE.on) toast(`✨ 오늘의 멸망 조각이 ${((terrs[f0(fresh).tid] || {}).name || "어딘가")} 근처에 떨어졌어요 · 지도(N)에 보라색 ◆`);
   }
   const f0 = (a) => a[0];
   function drawFrag(g, X, Y, t, i) { // 빛기둥 + 떠다니는 보랏빛 조각
@@ -1919,7 +1919,6 @@
   // ------------------------------------------------------------ 내 가방 · 거래 (메이플식)
   let MY_BAG = {};
   let MY_INV = MPRules.newInv(); // 칸 가방 (서버가 보내 줌): s 가방 18칸 · h 도구칸 6칸 · hand 든 칸
-  function onInv() { /* 칸 가방 화면 (R/F/M 묶음에서 그림) */ }
   function matIcon(g, k, W2, H2) { // 재료 그림 (2px 도트)
     const s2 = Math.max(2, Math.floor(W2 / 24)), R = (c, x, y, w, h) => { g.fillStyle = c; g.fillRect(W2 / 2 + x * s2, H2 / 2 + y * s2, w * s2, h * s2); };
     const ui = k === 'm_stone' ? UIIMG.mat_stone : k === 'm_ore' ? UIIMG.mat_ore : k === 'm_wood' ? UIIMG.mat_log : k === 'm_flower' ? UIIMG.mat_flower : null; // 사용자 그림 (돌·광석)
@@ -2849,25 +2848,29 @@
     const k = e.key.toLowerCase();
     keys.add(k);
     if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' '].includes(k)) e.preventDefault();
-    if (k === 'm') toggleMap();
-    if ((k === 'r' || k === 'f') && !e.repeat && !TITLE.on && !document.querySelector('.modalbox:not([hidden])')) castSkill(k === 'r' ? 0 : 1);
+    if (k === 'n') toggleMap();
+    if (k === 'm' && !e.repeat) pressM();
+    if (k === 'r' && !e.repeat) pressR();
+    if (k === 'f' && !e.repeat && !TITLE.on && !OP.on && !modalOpen()) setHand(hand() + 1);
+    if (k === 'c' && !e.repeat) pressC();
     if (k === 'k' && !TITLE.on) { if ($('skillBox').hidden) openSkills(); else closeSkills(); }
-    if (k === 'i' && !TITLE.on) { if ($('profile').hidden) openProfile('bag'); else closeProfile(); }
+    if ((k === 'i' || k === 'tab') && !TITLE.on && !OP.on) { e.preventDefault(); if ($('invBox').hidden) { if (!modalOpen()) openInv(); } else closeInv(); }
     if (k === 'b') toggleWar();
     if (k === 't') { if (player.carry) toast('훔친 걸 들고 있으면 순간이동할 수 없어요'); else goHome(); }
     if ((k === 'e' || k === ' ') && !$('talk').hidden) { e.preventDefault(); if (!e.repeat) talkNext(); return; }
     if ((k === 'e' || k === ' ') && FISHING.on) { e.preventDefault(); if (!e.repeat) fishPress(); return; } // 낚시 중: E(스페이스)로 당기기
-    if (k === 'e' && !e.repeat && !document.querySelector('.modalbox:not([hidden]), #closet:not([hidden])')) pressE(); // 창이 열려 있으면 E 무시 (상점 연 뒤 대화창이 또 뜨던 버그)
+    if (k === 'e' && !e.repeat && !modalOpen()) { if (near && near.kind === 'altar') pressE(); else if (near && !R_KINDS.has(near.kind) && near.kind !== 'info') toast('말 걸기·열기는 이제 M이에요 · E는 비석 던전 입구 (12/17부터)'); } // E = 비석 (던전은 나중에)
     if (MQ.on && k >= '1' && k <= '4') { if (!e.repeat) answerQuiz(+k - 1); return; }
     if (k === 'j' && !e.repeat) atkDown();
     if (k === 'q' && !e.repeat && MPRules.NUM.pvp.on && player.scene === 'ground' && !document.querySelector('.modalbox:not([hidden])')) swapWeapon();
     if (k === 'g' && ONLINE) setBuild(!build.on);
-    if (k >= '1' && k <= '8') emote(+k - 1);
+    if (/^Digit[0-6]$/.test(e.code) && !e.shiftKey && !TITLE.on && !OP.on && !modalOpen()) setHand(+e.code.slice(5));
+    if (e.shiftKey && /^Digit[1-8]$/.test(e.code)) emote(+e.code.slice(5) - 1);
     if (k === 'enter' && ONLINE) { e.preventDefault(); $('chatIn').focus(); }
     if ((k === '[' || k === ']') && !ONLINE) { location.hash = 'day' + Math.max(1, Math.min(15, DAY + (k === ']' ? 1 : -1))); }
-    if (k === 'escape') { if (BP.open) { BP.closed = true; BP.open = false; $('boardPanel').hidden = true; } $('fragBook').hidden = true; $('pmenu').hidden = true; $('barracks').hidden = true; $('bagBox').hidden = true; closeTalk(); $('rulebook').hidden = true; $('bigmap').hidden = true; $('closet').hidden = true; $('coupon').hidden = true; $('wanderBox').hidden = true; $('war').hidden = true; $('puzzle').hidden = true; $('reinBox').hidden = true; $('bailBox').hidden = true; $('warCast').hidden = true; $('storeBox').hidden = true; $('shopBox').hidden = true; if (build.on) setBuild(false); }
+    if (k === 'escape') { if (BP.open) { BP.closed = true; BP.open = false; $('boardPanel').hidden = true; } $('fragBook').hidden = true; $('pmenu').hidden = true; $('barracks').hidden = true; $('bagBox').hidden = true; if (!$('invBox').hidden) closeInv(); closeTalk(); $('rulebook').hidden = true; $('bigmap').hidden = true; $('closet').hidden = true; $('coupon').hidden = true; $('wanderBox').hidden = true; $('war').hidden = true; $('puzzle').hidden = true; $('reinBox').hidden = true; $('bailBox').hidden = true; $('warCast').hidden = true; $('storeBox').hidden = true; $('shopBox').hidden = true; if (build.on) setBuild(false); }
   });
-  addEventListener('keyup', (e) => { const k = e.key.toLowerCase(); keys.delete(k); if (k === 'e') releaseE(); if (k === 'j') atkUp(); });
+  addEventListener('keyup', (e) => { const k = e.key.toLowerCase(); keys.delete(k); if (k === 'e') releaseE(); if (k === 'r') releaseR(); if (k === 'j') atkUp(); });
   $('sk0').addEventListener('pointerdown', (e) => { e.preventDefault(); castSkill(0); }); $('sk1').addEventListener('pointerdown', (e) => { e.preventDefault(); castSkill(1); });
   $('btnSkill').addEventListener('click', openSkills); $('skillClose').addEventListener('click', closeSkills);
   $('craftClose').addEventListener('click', () => { $('craftBox').hidden = true; }); $('storeCraft').addEventListener('click', () => { $('storeBox').hidden = true; openCraft(); });
@@ -2876,14 +2879,16 @@
   for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) $('atkBtn').addEventListener(ev, atkUp);
   $('swapBtn').addEventListener('pointerdown', (e) => { e.preventDefault(); swapWeapon(); });
   // 패드·폰: 화면 아래 안내를 누르면 E (꾹 누르기도 됨)
-  $('prompt').addEventListener('pointerdown', (e) => { e.preventDefault(); pressE(); });
-  for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) $('prompt').addEventListener(ev, releaseE);
+  $('prompt').addEventListener('pointerdown', (e) => { e.preventDefault(); if (keyOf(near) === 'R') pressR(); else pressM(); });
+  for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) $('prompt').addEventListener(ev, releaseR);
   addEventListener('blur', () => keys.clear());
   // 확대·축소는 지도만 (브라우저 화면 확대 대신): 휠, Ctrl+휠(터치패드 핀치), Ctrl +/−/0, 두 손가락 핀치, ＋/－ 버튼
   const setZoom = (z) => { if (!EDIT_MODE) return; zoom = Math.max(0.5, Math.min(1.8, z)); }; // 화면 확대·축소 막음 (배율 고정) — 관리자 맵 고치기만 허용
+  let wheelT = 0;
   addEventListener('wheel', (e) => {
     const onMap = e.target === canvas;
     if (!onMap && !e.ctrlKey) return; // 창 안 스크롤은 그대로
+    if (!EDIT_MODE && !e.ctrlKey) { e.preventDefault(); const t = performance.now(); if (t - (wheelT || 0) > 110 && Math.abs(e.deltaY) > 2) { wheelT = t; setHand(hand() + (e.deltaY > 0 ? 1 : -1)); } return; } // 휠 = 도구 바꾸기
     e.preventDefault(); setZoom(zoom * (e.deltaY < 0 ? 1.1 : 0.9));
   }, { passive: false });
   addEventListener('keydown', (e) => {
@@ -2948,6 +2953,160 @@
     }
   }
 
+  // ------------------------------------------------------------ 칸 가방 · 도구칸 · R/F/M (12/8 대개편)
+  // R = 손에 든 것 쓰기 (빈손 = 줍기) · F = 도구칸 0→1→…→6→0 · M = 말 걸기·열기 (없으면 가방) · E = 비석 던전 (나중)
+  const TOOL_IMG = { t_axe: 'stone_axe', t_axe2: 'iron_axe', t_pick: 'stone_pick', t_pick2: 'iron_pick', t_shovel: 'stone_shovel', t_shovel2: 'iron_shovel', t_hoe: 'stone_hoe', t_hoe2: 'iron_hoe', t_rod: 'rod_wood', t_rod2: 'rod_wood' };
+  const TOOL_IM = {};
+  for (const [id, f] of Object.entries(TOOL_IMG)) { const im = new Image(); im.onload = () => { TOOL_IM[id] = im; for (const b of document.querySelectorAll('#hotbar [data-hb]')) b.dataset.sig = ''; renderHotbar(); }; im.src = `assets/tools/${f}.png`; }
+  const TOOL_USE = { axe: '나무 앞에서 R', pick: '바위·산·금광 앞에서 R', shovel: '밭 앞에서 R (나중에 땅 파기)', hoe: '우리 땅 풀밭 앞에서 R', rod: '물을 바라보고 R', staff: 'R로 마법', can: '밭·묘목 앞에서 R' };
+  const itemName = (id) => (MPRules.TOOL_ITEMS[id] || {}).name || persName(id);
+  function slotIcon(cv, id) {
+    const T = MPRules.TOOL_ITEMS[id]; if (!T) { persIcon(cv, id); return; }
+    const g = cv.getContext('2d'), W2 = cv.width, H2 = cv.height; g.clearRect(0, 0, W2, H2); g.imageSmoothingEnabled = false;
+    const im = TOOL_IM[id] || (TOOL[T.tool] && TOOL[T.tool].cv); if (!im) return;
+    const k = Math.max(1, Math.floor(Math.min((W2 - 2) / im.width, (H2 - 2) / im.height)));
+    g.drawImage(im, Math.round((W2 - im.width * k) / 2), Math.round((H2 - im.height * k) / 2), im.width * k, im.height * k);
+    if (T.lv === 2 && T.tool === 'rod') { g.fillStyle = '#2b2340'; g.fillRect(W2 - 11, 3, 8, 8); g.fillStyle = '#c8ced8'; g.fillRect(W2 - 10, 4, 6, 6); } // 철 낚싯대 표시
+  }
+  function drawHandIcon(cv) { const g = cv.getContext('2d'), c = TOOL.fist.cv; g.clearRect(0, 0, cv.width, cv.height); g.imageSmoothingEnabled = false; const k = Math.max(1, Math.floor((cv.width - 8) / c.width)); g.drawImage(c, (cv.width - c.width * k) / 2, (cv.height - c.height * k) / 2, c.width * k, c.height * k); }
+  const hand = () => MY_INV.hand | 0;
+  const heldQ = () => (hand() > 0 ? MY_INV.h[hand() - 1] : null);
+  function heldKinds() { const q = heldQ(); return q && MPRules.TOOL_ITEMS[q.id] ? { [MPRules.TOOL_ITEMS[q.id].tool]: 1 } : {}; } // 손에 든 도구만 '가진 도구'로 셈
+  function handTip(t) { const el = $('hbTip'); if (!el) return; el.textContent = t; el.hidden = false; clearTimeout(handTip.tm); handTip.tm = setTimeout(() => { el.hidden = true; }, 1500); }
+  function setHand(i, quiet) {
+    i = ((i % 7) + 7) % 7; if (i === hand()) return; MY_INV.hand = i; MY_TOOLS = heldKinds(); renderHotbar(); lastPKey = '';
+    if (netOn) ws.send(JSON.stringify({ t: 'hand', i })); SND.play('ok');
+    if (!quiet) { const q = heldQ(); handTip(q ? `${itemName(q.id)}${q.dur != null ? ` · 내구도 ${q.dur}` : q.n > 1 ? ` ×${q.n}` : ''}` : i ? `${i}번 칸 · 비었어요` : '빈손 · R로 줍기'); }
+  }
+  function slotFill(b, q, sig) { // 칸 그리기 (도구칸·가방 공통): 그림 · 개수 · 내구도
+    if (b.dataset.sig === sig) return; b.dataset.sig = sig;
+    const cv = b.querySelector('canvas'); if (q) slotIcon(cv, q.id); else cv.getContext('2d').clearRect(0, 0, cv.width, cv.height);
+    b.querySelector('i').textContent = q && q.n > 1 ? q.n : '';
+    const T = q && MPRules.TOOL_ITEMS[q.id], bar = b.querySelector('b'); bar.hidden = !T;
+    if (T) { const p = Math.max(0, q.dur / T.dur); bar.style.setProperty('--d', (p * 100).toFixed(0) + '%'); bar.style.setProperty('--c', p > 0.5 ? '#5bd16a' : p > 0.2 ? '#ffd35a' : '#ff5d5d'); }
+    b.title = q ? `${itemName(q.id)}${q.n > 1 ? ` ×${q.n}` : ''}${T ? ` · 내구도 ${q.dur}/${T.dur}` : ''}` : '빈칸';
+  }
+  const qSig = (q) => (q ? q.id + ':' + q.n + ':' + (q.dur ?? '') : '-');
+  function renderHotbar() {
+    const hb = $('hotbar'); if (!hb) return;
+    if (!hb.querySelector('[data-hb]')) {
+      hb.innerHTML = '<span id="hbTip" hidden></span>' + Array.from({ length: 7 }, (_, i) => `<button type="button" class="hb" data-hb="${i}"><canvas width="32" height="32"></canvas><i></i><b hidden></b><kbd>${i}</kbd></button>`).join('');
+      for (const b of hb.querySelectorAll('[data-hb]')) b.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); setHand(+b.dataset.hb); });
+    }
+    hb.querySelectorAll('[data-hb]').forEach((b, i) => {
+      b.classList.toggle('on', i === hand());
+      if (i === 0) { if (b.dataset.sig !== 'hand') { b.dataset.sig = 'hand'; drawHandIcon(b.querySelector('canvas')); b.title = '빈손 (R = 줍기)'; } return; }
+      const q = MY_INV.h[i - 1]; slotFill(b, q, qSig(q));
+    });
+  }
+  function onInv() { MY_TOOLS = heldKinds(); renderHotbar(); if (!$('invBox').hidden) renderInvBox(); lastPKey = ''; }
+  // ---- R · M
+  const R_KINDS = new Set(['place', 'pickup', 'mine', 'chop', 'harvest', 'water', 'till', 'steal', 'sapling', 'repairB', 'plant', 'node', 'hitB', 'gather', 'fish', 'fillCan', 'fert', 'dig', 'arrest', 'loot']);
+  const keyOf = (n) => (!n ? '' : R_KINDS.has(n.kind) ? 'R' : 'M');
+  const modalOpen = () => !!document.querySelector('.modalbox:not([hidden]), #closet:not([hidden]), #found:not([hidden]), #warCast:not([hidden]), #puzzle:not([hidden])');
+  let rDown = false;
+  function pressR() {
+    if (TITLE.on || OP.on || amDead() || document.body.classList.contains('padEdit')) return;
+    if (!$('talk').hidden) { talkNext(); return; }
+    if (FISHING.on) { fishPress(); return; }
+    if (modalOpen()) return;
+    const q = heldQ();
+    if (near && (near.kind === 'loot' || near.kind === 'bundle')) { if (netOn) ws.send(JSON.stringify({ t: 'pickLoot', id: near.id })); return; }
+    if (q && q.id === 't_staff') { castSkill(0); return; }
+    if (near && R_KINDS.has(near.kind)) { rDown = true; pressE(); return; }
+    if (q && MPRules.TOOL_ITEMS[q.id]) toast(`${itemName(q.id)} · ${TOOL_USE[MPRules.TOOL_ITEMS[q.id].tool] || ''}`);
+    else if (!q) toast('빈손 · 떨어진 물건·풀·꽃 앞에서 R로 주워요 · F로 도구를 들어요');
+  }
+  function releaseR() { if (rDown) { rDown = false; releaseE(); } }
+  function pressM() {
+    if (TITLE.on || OP.on || amDead()) return;
+    if (!$('talk').hidden) { talkNext(); return; }
+    if (modalOpen()) return;
+    if (near && near.kind === 'bundle') { openBox('L' + near.id); return; }
+    if (near && !R_KINDS.has(near.kind) && near.kind !== 'info') { pressE(); return; }
+    openInv();
+  }
+  function pressC() { // 거래: 바로 옆 사람
+    if (TITLE.on || OP.on || amDead() || modalOpen()) return; const t = tradeNearby();
+    if (!t) { toast('바로 옆에 있는 사람과 거래해요'); return; } ws.send(JSON.stringify({ t: 'tradeAsk', id: t.id }));
+  }
+  // ---- 가방 창 (혼자) · 상자 창 (왼쪽 상자 + 오른쪽 내 가방)
+  const IV = { sel: null, box: null, amt: null };
+  function openInv() { IV.sel = null; IV.box = null; $('ivSide').hidden = true; $('ivTitle').textContent = '가방'; $('invBox').hidden = false; renderInvBox(); }
+  function closeInv() { $('invBox').hidden = true; $('ivAmt').hidden = true; IV.sel = null; if (IV.box && netOn) ws.send(JSON.stringify({ t: 'boxShut' })); IV.box = null; }
+  function openBox(id) { if (netOn) ws.send(JSON.stringify({ t: 'boxOpen', id })); }
+  function onBox(m) { IV.box = { id: m.id, kind: m.kind, name: m.name, slots: m.slots }; IV.sel = null; $('ivSide').hidden = false; $('ivBoxName').textContent = m.name || '상자'; $('ivTitle').textContent = m.kind === 'bundle' ? '보자기' : '상자'; $('invBox').hidden = false; renderInvBox(); }
+  function onBoxClose(id) { if (!IV.box || IV.box.id !== id) return; IV.box = null; $('ivSide').hidden = true; $('ivTitle').textContent = '가방'; renderInvBox(); }
+  function ivCells(el, arr, c, labels) {
+    if (el.childElementCount !== arr.length) {
+      el.innerHTML = arr.map((_, i) => `<button type="button" class="iv" data-c="${c}" data-i="${i}"><canvas width="32" height="32"></canvas><i></i><b hidden></b>${labels ? `<kbd>${i + 1}</kbd>` : ''}</button>`).join('');
+      for (const b of el.querySelectorAll('.iv')) ivPress(b);
+    }
+    el.querySelectorAll('.iv').forEach((b, i) => { const q = arr[i]; slotFill(b, q, qSig(q)); b.classList.toggle('sel', !!IV.sel && IV.sel.c === c && IV.sel.i === i); b.classList.toggle('held', c === 'h' && hand() === i + 1); });
+  }
+  function renderInvBox() {
+    $('ivCoin').innerHTML = `👛 내 코인 <b>${MY_PCOIN.toLocaleString()}</b>`;
+    ivCells($('ivBag'), MY_INV.s, 's'); ivCells($('ivHot'), MY_INV.h, 'h', true);
+    if (IV.box) ivCells($('ivBoxGrid'), IV.box.slots, 'box');
+    const sq = IV.sel && slotArr(IV.sel.c)[IV.sel.i];
+    $('ivDrop').disabled = !(sq && IV.sel.c !== 'box');
+    $('ivNote').textContent = IV.box ? '누르면 반대쪽으로 한 칸 통째로 · 꾹 누르면 개수 고르기' : sq ? `${itemName(sq.id)}${IV.sel.n ? ` ${IV.sel.n}개` : ''} 고름 → 옮길 칸을 누르거나 [버리기]` : '칸을 누르고 → 옮길 칸을 누르세요 · 꾹 누르면 개수 고르기 · 도구칸에 넣은 것만 손에 들 수 있어요';
+  }
+  const slotArr = (c) => (c === 'box' ? (IV.box ? IV.box.slots : []) : c === 'h' ? MY_INV.h : MY_INV.s);
+  function ivPress(b) { // 짧게 = 고르기·옮기기, 꾹(0.45초) = 개수 고르기
+    let tm = 0, long = false;
+    b.addEventListener('pointerdown', (e) => { e.preventDefault(); long = false; clearTimeout(tm); tm = setTimeout(() => { long = true; ivLong(b.dataset.c, +b.dataset.i); }, 450); });
+    for (const ev of ['pointerleave', 'pointercancel']) b.addEventListener(ev, () => clearTimeout(tm));
+    b.addEventListener('pointerup', (e) => { e.preventDefault(); clearTimeout(tm); if (!long) ivTap(b.dataset.c, +b.dataset.i); });
+    b.addEventListener('contextmenu', (e) => e.preventDefault());
+  }
+  function ivSend(o) { if (netOn) ws.send(JSON.stringify(o)); }
+  function ivTap(c, i, n) {
+    const q = slotArr(c)[i];
+    if (IV.box) { // 상자 창: 반대쪽으로 바로
+      if (!q) return; if (c === 'box') ivSend({ t: 'boxMove', id: IV.box.id, from: 'box', i, n }); else ivSend({ t: 'boxMove', id: IV.box.id, from: c, i, n }); return;
+    }
+    if (!IV.sel) { if (q) { IV.sel = { c, i, n }; renderInvBox(); } return; }
+    const S = IV.sel; IV.sel = null;
+    if (S.c !== c || S.i !== i) ivSend({ t: 'invMove', a: { c: S.c, i: S.i }, b: { c, i }, n: S.n });
+    renderInvBox();
+  }
+  function ivLong(c, i) {
+    const q = slotArr(c)[i]; if (!q || q.n < 2) { ivTap(c, i); return; }
+    IV.amt = { c, i }; $('ivAmtName').textContent = `${itemName(q.id)} 몇 개?`; const r = $('ivAmtN'); r.max = q.n; r.value = Math.ceil(q.n / 2); $('ivAmtV').textContent = r.value; $('ivAmt').hidden = false; SND.play('ok');
+  }
+  $('ivAmtN').addEventListener('input', () => { $('ivAmtV').textContent = $('ivAmtN').value; });
+  $('ivAmtNo').addEventListener('click', () => { $('ivAmt').hidden = true; IV.amt = null; });
+  $('ivAmtOk').addEventListener('click', () => { const A = IV.amt; $('ivAmt').hidden = true; IV.amt = null; if (!A) return; const n = +$('ivAmtN').value;
+    if (IV.box) ivTap(A.c, A.i, n); else { IV.sel = { c: A.c, i: A.i, n }; renderInvBox(); } });
+  $('ivClose').addEventListener('click', closeInv);
+  $('ivSort').addEventListener('click', () => { IV.sel = null; ivSend({ t: 'invSort' }); });
+  $('ivDrop').addEventListener('click', () => { const S = IV.sel; if (!S || S.c === 'box') return; IV.sel = null; ivSend({ t: 'drop', c: S.c, i: S.i, n: S.n }); });
+  $('ivCraft').addEventListener('click', () => { closeInv(); openCraft(); });
+  $('ivProfile').addEventListener('click', () => { closeInv(); openProfile('look'); });
+  $('ivAllIn').addEventListener('click', () => IV.box && ivSend({ t: 'boxAll', id: IV.box.id, dir: 'in' }));
+  $('ivAllOut').addEventListener('click', () => IV.box && ivSend({ t: 'boxAll', id: IV.box.id, dir: 'out' }));
+  $('ivBoxSort').addEventListener('click', () => IV.box && ivSend({ t: 'boxSort', id: IV.box.id }));
+  $('invBox').addEventListener('pointerdown', (e) => { if (e.target === $('invBox')) closeInv(); });
+  // ---- 패드 버튼: R(꾹 = 계속) · F(짧게 = 다음, 꾹 = 동그라미 메뉴) · M · C · E
+  $('padR').addEventListener('pointerdown', (e) => { e.preventDefault(); pressR(); });
+  for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) $('padR').addEventListener(ev, releaseR);
+  $('padM').addEventListener('pointerdown', (e) => { e.preventDefault(); pressM(); });
+  $('padC').addEventListener('pointerdown', (e) => { e.preventDefault(); pressC(); });
+  $('padE').addEventListener('pointerdown', (e) => { e.preventDefault(); toast('비석 던전은 4일차(12/17)부터 열려요'); });
+  { const RAD = { on: false, tm: 0, sel: 0, x0: 0, y0: 0 };
+    const showRadial = () => { RAD.on = true; RAD.sel = hand(); const el = $('radial'); el.innerHTML = Array.from({ length: 7 }, (_, i) => { const a = -Math.PI / 2 + i * Math.PI * 2 / 7; return `<div class="rs" data-r="${i}" style="left:${Math.cos(a) * 96}px;top:${Math.sin(a) * 96}px"><canvas width="32" height="32"></canvas></div>`; }).join('');
+      el.querySelectorAll('.rs').forEach((d, i) => { const cv = d.querySelector('canvas'); if (!i) drawHandIcon(cv); else if (MY_INV.h[i - 1]) slotIcon(cv, MY_INV.h[i - 1].id); d.classList.toggle('on', i === RAD.sel); }); el.hidden = false; SND.play('ok'); };
+    $('padF').addEventListener('pointerdown', (e) => { e.preventDefault(); $('padF').setPointerCapture(e.pointerId); RAD.x0 = e.clientX; RAD.y0 = e.clientY; clearTimeout(RAD.tm); RAD.tm = setTimeout(showRadial, 350); });
+    $('padF').addEventListener('pointermove', (e) => { if (!RAD.on) return; const dx = e.clientX - RAD.x0, dy = e.clientY - RAD.y0; if (Math.hypot(dx, dy) < 24) return; let a = Math.atan2(dy, dx) + Math.PI / 2; if (a < 0) a += Math.PI * 2; RAD.sel = Math.round(a / (Math.PI * 2 / 7)) % 7; $('radial').querySelectorAll('.rs').forEach((d, i) => d.classList.toggle('on', i === RAD.sel)); });
+    const up = () => { clearTimeout(RAD.tm); if (RAD.on) { RAD.on = false; $('radial').hidden = true; setHand(RAD.sel); } else setHand(hand() + 1); };
+    $('padF').addEventListener('pointerup', (e) => { e.preventDefault(); up(); });
+    $('padF').addEventListener('pointercancel', () => { clearTimeout(RAD.tm); RAD.on = false; $('radial').hidden = true; });
+  }
+  // 땅에 떨어진 물건 그림 (캐시)
+  const LOOT_ART = new Map();
+  function lootArt(id) { if (LOOT_ART.has(id)) return LOOT_ART.get(id); const c = document.createElement('canvas'); c.width = c.height = 32; slotIcon(c, id); if (!MPRules.TOOL_ITEMS[id] || TOOL_IM[id]) LOOT_ART.set(id, c); return c; }
+  const BUNDLE_CV = pxRows(['......KK......', '.....KppK.....', '....KpPPpK....', '...KKKppKKK...', '..KpppKKpppK..', '.KpPPppppPPpK.', 'KpPPPpppppPPpK', 'KppPppPPppPppK', 'KpppppPPpppppK', 'KppppppppppppK', '.KppppppppppK.', '..KKKKKKKKKK..'], { K: '#2b2340', p: '#c2486a', P: '#ff8fb0' });
   let near = null, lastPKey = '';   // { kind: 'portal'|'altar'|'board', t, text }
   function updatePrompt() {
     let best = null;
@@ -2985,10 +3144,12 @@
     if (!best && player.scene === 'ground' && ONLINE) best = groundAction();
     { const fr = fragNearby(); if (fr) best = fr; } // 멸망 조각이 제일 먼저
     if (!best || best.kind === 'info') { const kn = kingNearby(); if (kn) best = kn; } // 다른 나라 왕 옆: 동맹 계약 (거래는 사람을 클릭해서)
+    if (player.scene === 'ground' && ONLINE) { let L0 = null, d0 = 50; for (const L of LOOTS.values()) { const d = Math.hypot(L.x - player.x, L.y - player.y); if (d < d0) { d0 = d; L0 = L; } } // 떨어진 물건이 제일 먼저 (빈손 R = 줍기)
+      if (L0) best = L0.k === 'bundle' ? { kind: 'bundle', id: L0.id, text: `${L0.who ? L0.who + '의 ' : ''}보자기 열기 · R = 모두 줍기` } : { kind: 'loot', id: L0.id, text: `${itemName(L0.k)}${L0.n > 1 ? ` ×${L0.n}` : ''} 줍기` }; }
     const key = best ? best.kind + best.text : '';
     if (key !== lastPKey) { lastPKey = key; // (설치 모드를 꺼도 안내가 남던 버그: 마지막으로 보여 준 글자와 비교)
       $('prompt').hidden = !best;
-      if (best) $('promptText').textContent = best.text;
+      if (best) { $('promptText').textContent = best.text.replace(/\s*\(E\)/g, '').replace(/· E /g, '· ').replace(/E 꾹/g, 'R 꾹'); $('promptKey').textContent = keyOf(best); }
     }
     near = best;
   }
@@ -3185,7 +3346,7 @@
   if (store('mp2026.chatTuck')) setTimeout(() => setChatTuck(true), 0);
   $('ruleClose').addEventListener('click', () => { $('rulebook').hidden = true; });
   contractPad();
-  $('btnBag').addEventListener('click', () => openProfile('bag')); $('pfClose').addEventListener('click', () => closeProfile()); for (const b of document.querySelectorAll('#pfTabs [data-pf]')) b.addEventListener('click', () => openProfile(b.dataset.pf)); $('bagClose').addEventListener('click', () => { $('bagBox').hidden = true; });
+  $('btnBag').addEventListener('click', () => openInv()); $('pfClose').addEventListener('click', () => closeProfile()); for (const b of document.querySelectorAll('#pfTabs [data-pf]')) b.addEventListener('click', () => openProfile(b.dataset.pf)); $('bagClose').addEventListener('click', () => { $('bagBox').hidden = true; });
   $('bagGive').addEventListener('click', () => { const n = parseInt($('bagGiveN').value, 10) || 0; if (n > 0 && confirm(`내 코인 ${n}을(를) 나라에 기부할까요? (돌려받을 수 없어요)`)) ws.send(JSON.stringify({ t: 'donate', n })); });
   $('trqYes').addEventListener('click', () => { ws.send(JSON.stringify({ t: 'tradeAnswer', from: +$('tradeReq').dataset.from, yes: true })); $('tradeReq').hidden = true; });
   $('trqNo').addEventListener('click', () => { ws.send(JSON.stringify({ t: 'tradeAnswer', from: +$('tradeReq').dataset.from, yes: false })); $('tradeReq').hidden = true; });
@@ -3496,7 +3657,7 @@
         if (m.picked) { PICKED.clear(); const t0 = Date.now(); for (const i of m.picked) PICKED.set(i, t0); } // 뜯긴 풀·꽃
         if (m.bgm) { SND.setFiles(m.bgm.files); BGM_CUR = m.bgm.cur && m.bgm.cur.startsWith('f:') ? 'f:/bgm/' + m.bgm.cur.slice(2) : (m.bgm.cur || 'peace'); }
         if (m.name) { player.name = m.name; nameSet = !!m.nameSet; renamesLeft = m.renamesLeft; tagW.clear(); renderNameBox(); }
-        player.carry = m.carry || null; player.look.red = m.red | 0; jailUntil = m.jailUntil || 0; MY_TOOLS = m.tools || {}; if (m.inv) MY_INV = m.inv; MY_CAN = m.can ?? MPRules.GARDEN.canMax; CHP.clear(); for (const [k, v] of Object.entries(m.chp || {})) CHP.set(+k, v); MY_JOB = m.job || null; PV.hp = m.hp ?? HPMAX; player.hp = PV.hp; loadPfxW(); /* 전투 이펙트 미리 불러 둠 (첫 공격부터 보이게) */ MY_FRAGS = new Set(m.myFrags || []); MY_SIDE = m.side || null; FRAGS = m.frags || []; LOOTS.clear(); for (const L of m.loot || []) LOOTS.set(L.id, L); MY_PCOIN = m.pcoin | 0; MY_HATS = m.hats || {}; MY_BAG = m.bag || {}; if (player.look.hat && !MY_HATS[player.look.hat]) player.look.hat = ''; renderInv();
+        player.carry = m.carry || null; player.look.red = m.red | 0; jailUntil = m.jailUntil || 0; MY_TOOLS = m.tools || {}; if (m.inv) MY_INV = m.inv; setTimeout(onInv, 0); MY_CAN = m.can ?? MPRules.GARDEN.canMax; CHP.clear(); for (const [k, v] of Object.entries(m.chp || {})) CHP.set(+k, v); MY_JOB = m.job || null; PV.hp = m.hp ?? HPMAX; player.hp = PV.hp; loadPfxW(); /* 전투 이펙트 미리 불러 둠 (첫 공격부터 보이게) */ MY_FRAGS = new Set(m.myFrags || []); MY_SIDE = m.side || null; FRAGS = m.frags || []; LOOTS.clear(); for (const L of m.loot || []) LOOTS.set(L.id, L); MY_PCOIN = m.pcoin | 0; MY_HATS = m.hats || {}; MY_BAG = m.bag || {}; if (player.look.hat && !MY_HATS[player.look.hat]) player.look.hat = ''; renderInv();
         setTimeout(() => { if ((MY_BAG.ms_root_0 | 0) > 0 && !(MY_SKILLS.root > 0)) toast('✨ 가방에 깨달음의 마법석이 있어요 · 오른쪽 아래 작은 마법석 버튼(K)을 눌러 가운데 칸에 끼워 보세요'); }, 4000); // 첫 마법 안내
         if (m.roomEdits) for (const [id, e] of Object.entries(m.roomEdits)) applyRoomEdit(id, e);
         if (m.groundEdits) { GFLOOR.clear(); GWALL.clear(); GCLEAR.clear(); GPROPS.clear(); applyGroundEdit({ set: m.groundEdits.floor, walls: m.groundEdits.walls, clear: m.groundEdits.clear, props: m.groundEdits.props }); invalidateChunks(); mapSig = ''; }
@@ -3626,6 +3787,8 @@
       case 'dead': onDead(m); break;
       case 'hp': onHp(m); break;
       case 'loot': LOOTS.set(m.l.id, m.l); break;
+      case 'box': onBox(m); break;
+      case 'boxClose': onBoxClose(m.id); break;
       case 'lootGone': LOOTS.delete(m.id); break;
       case 'act': { const r = remotes.get(m.id); if (r) { r.act = m.a; r.fx = m.fx; r.fy = m.fy; } break; }
       case 'warp': { const p = m.pos; if (p.scene === 'sky' && ROOMS[p.room]) { player.scene = 'sky'; player.room = ROOMS[p.room]; if (build.on) setBuild(false); } else { player.scene = 'ground'; player.room = null; } player.x = p.x; player.y = p.y; step.on = false; hold.on = false; fadeT = 0.35; lastTerr = null; break; }
@@ -4458,7 +4621,8 @@
       if (deep) DROWN.msg = `⚠ ${Math.max(1, Math.ceil(3 - DROWN.t))}!`; else if (dp >= 3.4 && !isLand(Math.floor(player.x / TILE), Math.floor(player.y / TILE))) DROWN.msg = '🌊 깊어요';
       if (DROWN.t > 3 && performance.now() - DROWN.sent > 4000) { DROWN.sent = performance.now(); if (netOn) ws.send(JSON.stringify({ t: 'drown' })); } }
     tickBoard(); tickQuiz(); tickWelcome(); tickWar3();
-    { const sp = document.body.classList.contains('padEdit') || (ONLINE && netOn && player.scene === 'ground' && !TITLE.on && !OP.on && !document.querySelector('.modalbox:not([hidden])')); if ($('skillPad').hidden === sp) $('skillPad').hidden = !sp; if (sp) for (const i of [0, 1]) { const left = SKCD[i] - performance.now(); $('sk' + i).querySelector('.cd').style.setProperty('--p', left > 0 ? (left / SKCDLEN[i] * 100).toFixed(1) + '%' : '0%'); } } // 마법 2칸 버튼 + 쿨타임
+    { const hbOn = ONLINE && netOn && !TITLE.on && !OP.on && $('loading').hidden; if ($('hotbar').hidden === hbOn) { $('hotbar').hidden = !hbOn; if (hbOn) renderHotbar(); } const apOn = hbOn && IS_TOUCH && !modalOpen() && $('talk').hidden; if ($('actPad').hidden === apOn) $('actPad').hidden = !apOn; if (apOn) { const tn = !!tradeNearby(); if ($('padC').hidden === tn) $('padC').hidden = !tn; } } // 도구칸 · 패드 R/F/M/C 버튼
+    { const sp = false && (document.body.classList.contains('padEdit') || (ONLINE && netOn && player.scene === 'ground' && !TITLE.on && !OP.on && !document.querySelector('.modalbox:not([hidden])'))); if ($('skillPad').hidden === sp) $('skillPad').hidden = !sp; if (sp) for (const i of [0, 1]) { const left = SKCD[i] - performance.now(); $('sk' + i).querySelector('.cd').style.setProperty('--p', left > 0 ? (left / SKCDLEN[i] * 100).toFixed(1) + '%' : '0%'); } } // 마법 2칸 버튼 + 쿨타임
     { const showStick = IS_TOUCH && !TITLE.on && !OP.on && !document.querySelector('.modalbox:not([hidden])') && $('talk').hidden; if (stickEl.hidden === showStick) { stickEl.hidden = !showStick; if (!showStick && stick.on) { stick.on = false; stick.vx = stick.vy = 0; } } } // 고정 조이스틱
     { const show = MPRules.NUM.pvp.on && ONLINE && player.scene === 'ground' && (matchMedia('(any-pointer: coarse)').matches || navigator.maxTouchPoints > 0) && !TITLE.on; if ($('atkBtn').hidden === show) { $('atkBtn').hidden = !show; $('swapBtn').hidden = !show; } if (show && swapIcon.w !== myWeapon()) { swapIcon.w = myWeapon(); swapIcon(); } } // 패드·폰: 동그라미 공격·무기 교체 버튼
     { const a = curAct(); if (a !== lastAct) { lastAct = a; if (netOn) ws.send(JSON.stringify({ t: 'act', a, fx: FISHING.x | 0, fy: FISHING.y | 0 })); } } // 도구를 주변에 알림
@@ -4478,7 +4642,7 @@
       $('skyTimer').hidden = !(sky && player.room.id === 'jail' && jailUntil > Date.now()) || EDIT.on; // 감옥 남은 시간만
       if (sky && player.room.id === 'jail' && jailUntil > Date.now()) { const l = Math.max(0, Math.ceil((jailUntil - Date.now()) / 1000)); $('skyTimer').firstChild.textContent = '감옥 '; $('skyLeft').textContent = `${Math.floor(l / 60)}:${String(l % 60).padStart(2, '0')}`; $('skyTimer').classList.remove('warn'); }
       else if (sky) { $('skyTimer').firstChild.textContent = '하늘 체류 '; const l = Math.max(0, Math.ceil(player.skyLeft)); $('skyLeft').textContent = `${Math.floor(l / 60)}:${String(l % 60).padStart(2, '0')}`; $('skyTimer').classList.toggle('warn', l <= 60); }
-      $('miniCapT').textContent = player.scene === 'sky' ? (canTp() ? 'Shift+클릭 순간이동' : '하늘 지도') : '누르면 큰 지도 (M)';
+      $('miniCapT').textContent = player.scene === 'sky' ? (canTp() ? 'Shift+클릭 순간이동' : '하늘 지도') : '누르면 큰 지도 (N)';
       updateWhere(); updatePrompt(); drawMini(); if (!$('bigmap').hidden) drawBig();
       { const hp = Math.max(0, PV.hp | 0), mp = manaNow(); $('hpFill').style.width = (hp / HPMAX * 100) + '%'; $('hpTxt').textContent = `${hp} / ${HPMAX}`; $('mpFill').style.width = (mp / MANA.max * 100) + '%'; $('mpTxt').textContent = `${Math.floor(mp)} / ${MANA.max}`; $('vitals').hidden = TITLE.on; } // 왼쪽 위 하트·마나
     }
@@ -4492,7 +4656,7 @@
   addEventListener('keydown', (e) => { if (e.target && e.target.tagName === 'INPUT') return; const k = e.key.toLowerCase(); if (DIRS[k]) { lastDirKey = k; if (!e.repeat) queuedDir = DIRS[k]; } });
   const DIRS = { arrowleft: [-1, 0], a: [-1, 0], arrowright: [1, 0], d: [1, 0], arrowup: [0, -1], w: [0, -1], arrowdown: [0, 1], s: [0, 1] };
   // 시작 화면·로딩·건국 창·퍼즐·옷장 같은 창이 열려 있으면 캐릭터가 움직이지 않음
-  const BLOCK_MOVE = ['warCast', 'title', 'opening', 'loading', 'found', 'puzzle', 'closet', 'coupon', 'doomPop', 'battle', 'reinBox', 'bailBox'];
+  const BLOCK_MOVE = ['warCast', 'title', 'opening', 'loading', 'found', 'puzzle', 'closet', 'coupon', 'doomPop', 'battle', 'reinBox', 'bailBox', 'invBox'];
   const moveLocked = () => BLOCK_MOVE.some((id) => { const el = $(id); return el && !el.hidden; });
   function wantDir() {
     if (moveLocked() || amDead()) { queuedDir = null; return null; }

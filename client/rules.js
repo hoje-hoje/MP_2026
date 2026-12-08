@@ -954,12 +954,13 @@
   function invCounts(inv) { const o = {}; for (const q of [...inv.h, ...inv.s]) if (q) o[q.id] = (o[q.id] || 0) + q.n; return o; } // 개수만 (예전 가방 모양)
   function invRoom(inv, id) { const mx = stackMax(id); let r = 0; for (const q of [...inv.s, ...inv.h]) r += !q ? mx : q.id === id && !isTool(id) ? mx - q.n : 0; return r; } // 더 넣을 수 있는 개수
   // 넣기: 같은 물건 칸 채우기 → 빈 가방 칸 → 빈 도구칸. 못 넣은 개수를 돌려줌
-  function invAdd(inv, id, n, dur) {
+  function slotsAdd(arrs, id, n, dur) { // 여러 칸 묶음(가방·상자)에 넣기. 못 넣은 개수를 돌려줌
     n = n | 0; if (n <= 0) return 0; const mx = stackMax(id);
-    if (!isTool(id)) for (const arr of [inv.s, inv.h]) for (const q of arr) { if (n <= 0) break; if (q && q.id === id && q.n < mx) { const k = Math.min(n, mx - q.n); q.n += k; n -= k; } }
-    for (const arr of [inv.s, inv.h]) for (let i = 0; i < arr.length && n > 0; i++) if (!arr[i]) { const k = Math.min(n, mx); arr[i] = isTool(id) ? { id, n: 1, dur: dur ?? TOOL_ITEMS[id].dur } : { id, n: k }; n -= k; }
+    if (!isTool(id)) for (const arr of arrs) for (const q of arr) { if (n <= 0) break; if (q && q.id === id && q.n < mx) { const k = Math.min(n, mx - q.n); q.n += k; n -= k; } }
+    for (const arr of arrs) for (let i = 0; i < arr.length && n > 0; i++) if (!arr[i]) { const k = Math.min(n, mx); arr[i] = isTool(id) ? { id, n: 1, dur: dur ?? TOOL_ITEMS[id].dur } : { id, n: k }; n -= k; }
     return n;
   }
+  const invAdd = (inv, id, n, dur) => slotsAdd([inv.s, inv.h], id, n, dur);
   // 빼기: 가방 칸부터 (도구칸에 든 건 나중에). 모자라면 아무것도 안 빼고 false
   function invTake(inv, id, n) {
     n = n | 0; if (n <= 0) return true; if (invCount(inv, id) < n) return false;
@@ -989,5 +990,5 @@
   // 예전 가방(개수)·도구(있음/없음) → 새 칸 가방. 넘치는 건 버림 (행사 전에 전체 초기화하니까)
   function invFromOld(bag, tools) { const inv = newInv(); for (const k of Object.keys(tools || {})) if (tools[k] && OLD_TOOL[k]) invAdd(inv, OLD_TOOL[k], 1); for (const [k, v] of Object.entries(bag || {})) if (v > 0) invAdd(inv, k, v); return inv; }
 
-  return { INV, TOOL_ITEMS, OLD_TOOL, isTool, stackMax, newInv, normInv, invCount, invCounts, invRoom, invAdd, invTake, invTakeMany, slotMove, slotSort, heldSlot, heldTool, invFromOld, MAGIC_COMBAT, MAGIC_PFX, MAGIC_PAL, GARDEN, LIGHT_OF, FISH_W0, applyTune, magicCost, fishOdds, applyRecipes, normGrid, lastRegen, stillPicked, SDK, GRID_KEY, BUILD_RECIPE, matchGrid, gridKey, STATS, statsOf, MANA, MAGIC, MAGIC_BASE, MAGIC_HIDDEN, MAGIC_EL, MAGIC_TIER, magicEl, stoneKey, stoneName, hiddenOpen, magicPre, canLearn, RECIPES, RECIPE_BY, MATS, MAT_NAME, costOf, costText, plantKind, STORY, WEAPONS, JOBS, HAT_PRICE, TOOLS, weatherOf, FISH, COLORS, CROPS, BUILD, BUILD_BY, THEMES, normItems, tileItem, World, NUM, RACES, FRONTS, notorietyTier, notorietyBadge, frontName, terrName, nameAll, genSudoku, checkSudoku, genSlide, checkSlide, slideNext, minPerFront, okMin, portalSpot, teamColor, emptyState, sameAnswer, hash, treeKind, storageSpot, mineSpot, T };
+  return { INV, TOOL_ITEMS, OLD_TOOL, isTool, stackMax, newInv, normInv, invCount, invCounts, invRoom, invAdd, slotsAdd, invTake, invTakeMany, slotMove, slotSort, heldSlot, heldTool, invFromOld, MAGIC_COMBAT, MAGIC_PFX, MAGIC_PAL, GARDEN, LIGHT_OF, FISH_W0, applyTune, magicCost, fishOdds, applyRecipes, normGrid, lastRegen, stillPicked, SDK, GRID_KEY, BUILD_RECIPE, matchGrid, gridKey, STATS, statsOf, MANA, MAGIC, MAGIC_BASE, MAGIC_HIDDEN, MAGIC_EL, MAGIC_TIER, magicEl, stoneKey, stoneName, hiddenOpen, magicPre, canLearn, RECIPES, RECIPE_BY, MATS, MAT_NAME, costOf, costText, plantKind, STORY, WEAPONS, JOBS, HAT_PRICE, TOOLS, weatherOf, FISH, COLORS, CROPS, BUILD, BUILD_BY, THEMES, normItems, tileItem, World, NUM, RACES, FRONTS, notorietyTier, notorietyBadge, frontName, terrName, nameAll, genSudoku, checkSudoku, genSlide, checkSlide, slideNext, minPerFront, okMin, portalSpot, teamColor, emptyState, sameAnswer, hash, treeKind, storageSpot, mineSpot, T };
 });
