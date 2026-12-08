@@ -110,20 +110,29 @@
   function hash(x, y, s = 0) { let h = (x * 374761393 + y * 668265263 + s * 2147483647) | 0; h = (h ^ (h >>> 13)) * 1274126177 | 0; return ((h ^ (h >>> 16)) >>> 0) / 4294967296; }
   // 나무가 있는 칸인지 (지형 값만 보고 정해짐 → 서버와 화면이 같은 결과)
   // 채집 재료 (내 가방 'm_…'). shared: 나라 저장소에 넣으면 쓰이는 이름 (건축 재료)
-  const MATS = { m_wood: { name: '목재', shared: 'wood' }, m_stone: { name: '돌', shared: 'stone' }, m_ore: { name: '광석', shared: 'ore' }, m_fiber: { name: '풀' }, m_flower: { name: '꽃' }, m_hide: { name: '가죽' }, m_sapling: { name: '묘목' } };
+  const MATS = { m_stick: { name: '나뭇가지' }, m_stone: { name: '돌', shared: 'stone' }, m_fiber: { name: '잡초' }, m_thread: { name: '풀실' }, m_wood: { name: '목재', shared: 'wood' }, m_ore: { name: '철', shared: 'ore' }, m_flower: { name: '꽃' }, m_hide: { name: '가죽' }, m_sapling: { name: '묘목' } };
   // 땅에 난 풀·꽃 (화면에 그려지는 소품과 같은 규칙) → 채집하면 재료
   // 건축물은 나라 저장소 재료로 (나라 코인 없음). 씨앗·비료는 내 코인으로 사서 나라 저장소에
-  const MAT_NAME = { wood: '목재', stone: '돌', ore: '광석' };
+  const MAT_NAME = { wood: '목재', stone: '돌', ore: '철' };
   function costOf(b) { if (!b) return null; if (b.cat === 'seed' || b.cat === 'fert') return null;
     return { floor: b.theme === 'forest' ? { wood: 1 } : { stone: 1 }, wall: b.theme === 'forest' ? { wood: 3 } : { stone: 3 }, deco: { wood: 2 }, trap: { ore: 1, wood: 1 }, bridge: b.theme === 'stone' ? { stone: 3 } : { wood: 3 }, farm: { wood: 1 }, water: { stone: 2 } }[b.cat] || { wood: 2 }; }
   const costText = (c, n = 1) => Object.entries(c).map(([k, v]) => `${MAT_NAME[k]} ${v * n}`).join(' + ');
   // 작업대 만들기 목록 (재료는 내 가방). tool: 도구가 생김 / 나머지: 내 가방에 물건
   const RECIPES = [
-    { id: 'axe', cat: 'tool', name: '나무도끼', tool: 'axe', mats: { m_wood: 3, m_stone: 2 }, desc: '나무를 빨리 베고 목재를 2개씩' },
-    { id: 'pick', cat: 'tool', name: '곡괭이', tool: 'pick', mats: { m_wood: 2, m_stone: 3 }, desc: '산·금광 캐기' },
-    { id: 'rod', cat: 'tool', name: '낚싯대', tool: 'rod', mats: { m_wood: 3, m_fiber: 3 }, desc: '물가에서 낚시' },
-    { id: 'shovel', cat: 'tool', name: '삽', tool: 'shovel', mats: { m_wood: 2, m_stone: 1 }, desc: '작물 수확' },
-    { id: 'hoe', cat: 'tool', name: '괭이', tool: 'hoe', mats: { m_wood: 2, m_stone: 2 }, desc: '우리 땅 풀밭을 꾹 눌러 경작지로 일궈요' },
+    // 도구 (12/8 대개편): 어디서나 가방의 🔨 만들기로. 돌 도구 내구도 20 · 철 도구 40 (돌 자리에 철) · 지팡이 10
+    { id: 'r_stick', cat: 'tool', name: '나뭇가지', out: 'm_stick', give: 4, desc: '목재 1개 → 나뭇가지 4개' },
+    { id: 'r_thread', cat: 'tool', name: '풀실', out: 'm_thread', desc: '제작칸 아무 곳에 잡초 1개 → 풀실 1개' },
+    { id: 't_axe', cat: 'tool', name: '돌 도끼', tool: 'axe', desc: '나무를 빨리 베고 목재를 많이 · 내구도 20' },
+    { id: 't_pick', cat: 'tool', name: '돌 곡괭이', tool: 'pick', desc: '산 캐기 (돌 · 가끔 철) · 내구도 20' },
+    { id: 't_shovel', cat: 'tool', name: '돌 삽', tool: 'shovel', desc: '작물 수확 · 내구도 20' },
+    { id: 't_hoe', cat: 'tool', name: '돌 괭이', tool: 'hoe', desc: '우리 땅 풀밭을 경작지로 · 내구도 20' },
+    { id: 't_rod', cat: 'tool', name: '낚싯대', tool: 'rod', desc: '물가에서 낚시 · 내구도 20' },
+    { id: 't_axe2', cat: 'tool', name: '철 도끼', tool: 'axe', desc: '내구도 40' },
+    { id: 't_pick2', cat: 'tool', name: '철 곡괭이', tool: 'pick', desc: '내구도 40' },
+    { id: 't_shovel2', cat: 'tool', name: '철 삽', tool: 'shovel', desc: '내구도 40' },
+    { id: 't_hoe2', cat: 'tool', name: '철 괭이', tool: 'hoe', desc: '내구도 40' },
+    { id: 't_rod2', cat: 'tool', name: '철 낚싯대', tool: 'rod', desc: '내구도 40' },
+    { id: 't_staff', cat: 'tool', name: '지팡이', tool: 'staff', desc: '들고 R → 마법 · 내구도 10' },
     { id: 'can', cat: 'tool', name: '물뿌리개', tool: 'can', mats: { m_stone: 4, m_ore: 1 }, desc: '밭·묘목에 물 주기 (한 번 = 남은 시간 30% 줄어요) · 물가에서 채워요' },
     { id: 'f_torch', cat: 'light', name: '횃불', mats: { m_wood: 1, m_fiber: 1 }, give: 2, desc: '밤에 들고 다니면 주변이 밝아요 (빛 시스템 때 켜짐)' },
     { id: 'f_campfire', cat: 'light', name: '모닥불', mats: { m_wood: 4, m_stone: 2 }, desc: '놓으면 둘레가 밝아요' },
@@ -184,10 +193,12 @@
       const st = EL_STAT[M.el] || []; for (const s of st) o[s] += add / Math.sqrt(st.length); }
     o.mag += n * 0.15; for (const k in o) o[k] = Math.min(10, Math.round(o[k] * 10) / 10); return o; }
   // ---------------------------------------------------------- 제작대 (마크처럼 3×3 조합법)
-  // 글자 = 재료: W 목재 · S 돌 · O 광석 · F 풀 · L 꽃 · H 가죽 · '.' 빈칸. 모양 그대로 놓아야 해요 (칸 안 어디든 위치는 상관없음)
-  const GRID_KEY = { W: 'm_wood', S: 'm_stone', O: 'm_ore', F: 'm_fiber', L: 'm_flower', H: 'm_hide' };
+  // 글자 = 재료: W 목재 · S 돌 · O 철 · F 잡초 · L 꽃 · H 가죽 · K 나뭇가지 · T 풀실 · '.' 빈칸. 모양 그대로 놓아야 해요 (칸 안 어디든 위치는 상관없음)
+  const GRID_KEY = { W: 'm_wood', S: 'm_stone', O: 'm_ore', F: 'm_fiber', L: 'm_flower', H: 'm_hide', K: 'm_stick', T: 'm_thread' };
   const GRIDS = { // 도구·빛·가구 (만든 건 내 가방 / 도구)
-    axe: ['SS', 'SW', '.W'], pick: ['SSS', '.W.', '.W.'], shovel: ['S', 'W', 'W'], hoe: ['SS', '.W', '.W'], can: ['S.S', 'SOS'], rod: ['..W', '.WF', 'W.F'],
+    r_stick: ['W'], r_thread: ['F'],
+    t_axe: ['SS', 'SK', '.K'], t_pick: ['SSS', '.K.', '.K.'], t_shovel: ['S', 'K', 'K'], t_hoe: ['SS', '.K', '.K'], t_rod: ['..K', '.KT', 'K.T'],
+    t_axe2: ['OO', 'OK', '.K'], t_pick2: ['OOO', '.K.', '.K.'], t_shovel2: ['O', 'K', 'K'], t_hoe2: ['OO', '.K', '.K'], t_rod2: ['..O', '.KT', 'K.T'], t_staff: ['OLO', '.K.', '.O.'], can: ['S.S', 'SOS'],
     f_torch: ['F', 'W'], f_campfire: ['.W.', 'WSW'], f_lamp: ['O', 'W', 'W'],
     f_chair: ['W..', 'WWW', 'W.W'], f_table: ['WWW', 'W.W'], f_chest: ['WWW', 'W.W', 'WWW'], f_fence: ['WFW'], f_sign: ['WWW', '.W.'], f_pot: ['SLS', '.S.'], f_rug: ['LFL', 'FFF'],
   };
@@ -210,7 +221,7 @@
     for (let y = y0; y <= y1; y++) { let r = ''; for (let x = x0; x <= x1; x++) { const c = cells[y * 3 + x]; r += c ? (inv[c] || '?') : '.'; } rows.push(r); } return rows.join('/'); }
   const GRID_INDEX = {}; for (const r of RECIPES) if (r.grid) { const k = r.grid.join('/'); if (GRID_INDEX[k]) throw new Error('조합법 겹침: ' + r.id + ' / ' + GRID_INDEX[k].id); GRID_INDEX[k] = r; r.grid0 = r.grid.slice(); r.give0 = r.give || 1; }
   // 관리자가 고친 조합법 (서버 저장 → 모두에게): { 조합법id: { grid: ['WW', ...], give } }. 틀리거나 겹치면 그 조합법만 원래대로
-  function normGrid(g) { if (!Array.isArray(g)) return null; let rows = g.map((r) => String(r || '').toUpperCase().slice(0, 3).replace(/[^WSOFLH.]/g, '.')).slice(0, 3); const W = Math.max(...rows.map((r) => r.length)); rows = rows.map((r) => r.padEnd(W, '.'));
+  function normGrid(g) { if (!Array.isArray(g)) return null; let rows = g.map((r) => String(r || '').toUpperCase().slice(0, 3).replace(/[^WSOFLHKT.]/g, '.')).slice(0, 3); const W = Math.max(...rows.map((r) => r.length)); rows = rows.map((r) => r.padEnd(W, '.'));
     while (rows.length && /^\.*$/.test(rows[0])) rows.shift(); while (rows.length && /^\.*$/.test(rows[rows.length - 1])) rows.pop(); if (!rows.length) return null;
     while (rows.every((r) => r[0] === '.')) rows = rows.map((r) => r.slice(1)); while (rows.every((r) => r[r.length - 1] === '.')) rows = rows.map((r) => r.slice(0, -1)); return rows; }
   function applyRecipes(over) { const bad = [], mine = []; for (const k of Object.keys(GRID_INDEX)) delete GRID_INDEX[k];
@@ -227,6 +238,23 @@
   function lastRegen(t = Date.now()) { const k = new Date(t + 9 * 3600e3); return Date.UTC(k.getUTCFullYear(), k.getUTCMonth(), k.getUTCDate(), k.getUTCHours() >= 12 ? 12 : 0) - 9 * 3600e3; }
   const stillPicked = (pt, t = Date.now()) => pt != null && pt >= lastRegen(t);
   const RECIPE_BY = Object.fromEntries(RECIPES.map((r) => [r.id, r]));
+  // 바닥 재료 (맨손으로 시작): 숲 바닥 나뭇가지 · 산 옆 돌멩이 · 풀밭 잡초. 아무 손으로나 R로 줍고, 주운 칸은 10분 뒤 다시 생김
+  // tAt(x, y) = 그쪽(서버·화면)의 지형 값. 나무·풀·꽃 자리에는 없음
+  const BIT_MIN = 10;
+  const BITS = { twig: { mat: 'm_stick', name: '나뭇가지' }, pebble: { mat: 'm_stone', name: '돌멩이' }, weed: { mat: 'm_fiber', name: '잡초' } };
+  function groundBit(tAt, x, y) {
+    const t = tAt(x, y); if (t !== T.GRASS && t !== T.FOREST && t !== T.SAND) return null;
+    if (treeKind(t, x, y)) return null; const h7 = hash(x, y, 7);
+    if (t === T.GRASS && h7 < 0.023) return null; if (t === T.FOREST && h7 >= 0.26 && h7 < 0.29) return null; // 풀·꽃·버섯·그루터기 자리
+    const h = hash(x, y, 23);
+    if (h < 0.2 && (tAt(x + 1, y) === T.MOUNTAIN || tAt(x - 1, y) === T.MOUNTAIN || tAt(x, y + 1) === T.MOUNTAIN || tAt(x, y - 1) === T.MOUNTAIN)) return 'pebble';
+    if (t === T.FOREST) return h < 0.025 ? 'twig' : h < 0.029 ? 'weed' : h < 0.031 ? 'pebble' : null;
+    if (t === T.GRASS) return h < 0.002 ? 'twig' : h < 0.008 ? 'weed' : h < 0.011 ? 'pebble' : null;
+    return h < 0.005 ? 'pebble' : null; // 모래
+  }
+  const bitGone = (pt, t = Date.now()) => pt != null && t - pt < BIT_MIN * 60e3;
+  // 산 캐기: 산은 안 없어지고 여러 번 캘 수 있음. 한 번 캐면 그 칸은 3분 쉼 (금 간 모습)
+  const MINE_REST = 3 * 60e3, MINE_ORE = 0.15;
   function plantKind(t, x, y) {
     if (t !== T.GRASS) return null; const h = hash(x, y, 7);
     if (h >= 0.004 && h < 0.010) return { k: 'bush', mat: 'm_fiber', n: 2, name: '덤불' };
@@ -990,5 +1018,5 @@
   // 예전 가방(개수)·도구(있음/없음) → 새 칸 가방. 넘치는 건 버림 (행사 전에 전체 초기화하니까)
   function invFromOld(bag, tools) { const inv = newInv(); for (const k of Object.keys(tools || {})) if (tools[k] && OLD_TOOL[k]) invAdd(inv, OLD_TOOL[k], 1); for (const [k, v] of Object.entries(bag || {})) if (v > 0) invAdd(inv, k, v); return inv; }
 
-  return { INV, TOOL_ITEMS, OLD_TOOL, isTool, stackMax, newInv, normInv, invCount, invCounts, invRoom, invAdd, slotsAdd, invTake, invTakeMany, slotMove, slotSort, heldSlot, heldTool, invFromOld, MAGIC_COMBAT, MAGIC_PFX, MAGIC_PAL, GARDEN, LIGHT_OF, FISH_W0, applyTune, magicCost, fishOdds, applyRecipes, normGrid, lastRegen, stillPicked, SDK, GRID_KEY, BUILD_RECIPE, matchGrid, gridKey, STATS, statsOf, MANA, MAGIC, MAGIC_BASE, MAGIC_HIDDEN, MAGIC_EL, MAGIC_TIER, magicEl, stoneKey, stoneName, hiddenOpen, magicPre, canLearn, RECIPES, RECIPE_BY, MATS, MAT_NAME, costOf, costText, plantKind, STORY, WEAPONS, JOBS, HAT_PRICE, TOOLS, weatherOf, FISH, COLORS, CROPS, BUILD, BUILD_BY, THEMES, normItems, tileItem, World, NUM, RACES, FRONTS, notorietyTier, notorietyBadge, frontName, terrName, nameAll, genSudoku, checkSudoku, genSlide, checkSlide, slideNext, minPerFront, okMin, portalSpot, teamColor, emptyState, sameAnswer, hash, treeKind, storageSpot, mineSpot, T };
+  return { BITS, BIT_MIN, groundBit, bitGone, MINE_REST, MINE_ORE, INV, TOOL_ITEMS, OLD_TOOL, isTool, stackMax, newInv, normInv, invCount, invCounts, invRoom, invAdd, slotsAdd, invTake, invTakeMany, slotMove, slotSort, heldSlot, heldTool, invFromOld, MAGIC_COMBAT, MAGIC_PFX, MAGIC_PAL, GARDEN, LIGHT_OF, FISH_W0, applyTune, magicCost, fishOdds, applyRecipes, normGrid, lastRegen, stillPicked, SDK, GRID_KEY, BUILD_RECIPE, matchGrid, gridKey, STATS, statsOf, MANA, MAGIC, MAGIC_BASE, MAGIC_HIDDEN, MAGIC_EL, MAGIC_TIER, magicEl, stoneKey, stoneName, hiddenOpen, magicPre, canLearn, RECIPES, RECIPE_BY, MATS, MAT_NAME, costOf, costText, plantKind, STORY, WEAPONS, JOBS, HAT_PRICE, TOOLS, weatherOf, FISH, COLORS, CROPS, BUILD, BUILD_BY, THEMES, normItems, tileItem, World, NUM, RACES, FRONTS, notorietyTier, notorietyBadge, frontName, terrName, nameAll, genSudoku, checkSudoku, genSlide, checkSlide, slideNext, minPerFront, okMin, portalSpot, teamColor, emptyState, sameAnswer, hash, treeKind, storageSpot, mineSpot, T };
 });

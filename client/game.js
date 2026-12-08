@@ -596,6 +596,27 @@
   // 칸이 바뀌면 그 칸이 들어 있는 청크만 바로 다시 그린다 (깜빡임 없게)
   const staleChunks = new Map();
   const PICKED = new Map(); const pickedNow = (i) => MPRules.stillPicked(PICKED.get(i)); let REGEN_AT = MPRules.lastRegen(); setInterval(() => { const r = MPRules.lastRegen(); if (r !== REGEN_AT) { REGEN_AT = r; PICKED.clear(); invalidateChunks(); if (player.scene === 'ground' && !TITLE.on) toast('🌿 풀과 꽃이 다시 자랐어요'); } }, 30000); // 뜯은 풀·꽃 (다시 자랄 때까지 안 보임)
+  // 바닥 재료 (나뭇가지·돌멩이·잡초): 주운 칸 → 시각 (10분 뒤 다시 생김) · 캔 산 칸 → 시각 (3분 쉼, 금 간 모습)
+  const BIT_AT = new Map(), ROCK_AT = new Map(); const bitGoneC = (i) => MPRules.bitGone(BIT_AT.get(i));
+  function bitPicked(i, at, quiet) { BIT_AT.set(i, at); if (!quiet) dirtyTile(i); setTimeout(() => { if (!bitGoneC(i)) dirtyTile(i); }, Math.max(0, at + MPRules.BIT_MIN * 60e3 - Date.now()) + 800); }
+  const BIT_CV = (() => { // 16칸 안쪽 도트 그림 + 테두리 #2b2340 자동
+    const art = { twig: ['..........d.', '.........dm.', '........dh..', '.......dh...', '...d..dh....', '....ddh.....', '....dh......', '...dh.......', '..dh........', '.dh.........'],
+      pebble: ['.....ll.....', '....llgg....', '....ggggd...', '.ll..dddd...', 'lggd........', '.ddd........'],
+      weed: ['....g.....', '.g..g..g..', '.gg.g.gg..', '..gLgLg...', '..gggggg..', '.ddgggdd..'],
+      thread: ['...llll...', '..lmllml..', '.lmllmllm.', '.llmllmll.', '.lmllmllm.', '..lmllml..', '...llll.mm', '.........m'],
+      sapling: ['.gg...gg.', 'gLgg.gLgg', '.ggg.ggg.', '...gdg...', '....d....', '....d....', '.bbbbbbb.'] };
+    const col = { d: '#7a4e24', m: '#9a6a35', h: '#c98c4a', l: '#d4d0e0', g: '#9a96aa', L: '#a8e888' }, wcol = { g: '#5fbf5a', d: '#2f7a3a', L: '#a8e888', b: '#7a4e24' }, tcol = { l: '#e4ecb0', m: '#a8b060' }, out = {};
+    for (const [k, rows] of Object.entries(art)) { const w = rows[0].length + 2, h = rows.length + 2, c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d');
+      const at = (x, y) => (rows[y - 1] || '')[x - 1] || '.';
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const ch = at(x, y); if (ch !== '.') { g.fillStyle = (k === 'weed' || k === 'sapling' ? wcol : k === 'thread' ? tcol : k === 'pebble' && ch === 'd' ? { d: '#6d6880' } : col)[ch] || col[ch]; g.fillRect(x, y, 1, 1); }
+        else if ([[1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, b]) => at(x + a, y + b) !== '.')) { g.fillStyle = '#2b2340'; g.fillRect(x, y, 1, 1); } }
+      out[k] = c; }
+    return out; })();
+  function drawBit(g, k, px, py, x, y) { const c = BIT_CV[k]; if (!c) return; const ox = Math.round((hash(x, y, 29) - 0.5) * 10), oy = Math.round((hash(x, y, 31) - 0.5) * 6); g.drawImage(c, px + 16 - c.width + ox, py + 28 - c.height * 2 + oy, c.width * 2, c.height * 2); }
+  function drawRocks(g) { const t0 = Date.now(); for (const [i, at] of ROCK_AT) { const left = MPRules.MINE_REST - (t0 - at); if (left <= 0) { ROCK_AT.delete(i); continue; } // 금 간 바위 (3분 쉼)
+      const x = (i % W) * TILE, y = Math.floor(i / W) * TILE; g.globalAlpha = Math.min(1, left / 20000) * 0.85; g.fillStyle = '#2b2340';
+      for (const [a, b, w2, h2] of [[15, 6, 2, 6], [13, 11, 2, 5], [16, 13, 2, 4], [11, 15, 2, 4], [18, 16, 4, 2], [9, 18, 2, 4], [21, 17, 2, 5]]) g.fillRect(x + a, y + b, w2, h2);
+      g.fillStyle = 'rgba(255,255,255,.35)'; g.fillRect(x + 17, y + 7, 1, 5); g.globalAlpha = 1; } }
   function dirtyTile(i) {
     const x = i % W, y = Math.floor(i / W), keys = new Set();
     for (const dx of [-1, 0, 1]) for (const dy of [-1, 0, 1]) keys.add(Math.floor((x + dx * 3) / CHUNK) + ',' + Math.floor((y + dy * 3) / CHUNK));
@@ -838,6 +859,7 @@
           else if (h < 0.019) pix(g, 'mushroom', px + 16, py + 30);
           else if (h < 0.023) pix(g, 'fern', px + 16, py + 30);
         } else if (t === T.MOUNTAIN && h < 0.16 && (x + y) % 2 === 0) spr(g, 'stone', px + 16, py + 30);
+        if (t !== T.MOUNTAIN && ONLINE && !TILES[y * W + x]) { const b = MPRules.groundBit(tileAt, x, y); if (b && !bitGoneC(y * W + x)) drawBit(g, b, px, py, x, y); } // 바닥 재료
       }
     }
     c.seaFull = deepN === CHUNK * CHUNK; return c;
@@ -1225,7 +1247,7 @@
     $('shopTabs').hidden = !tabs.length;
     $('shopTabs').innerHTML = tabs.map(([k, l]) => `<button type="button" data-tab="${k}" aria-pressed="${k === SHOP_TAB}">${l}</button>`).join('');
     for (const b of $('shopTabs').querySelectorAll('[data-tab]')) b.onclick = () => { SHOP_TAB = b.dataset.tab; renderShop(); };
-    $('shopCoin').innerHTML = SHOP_KIND === 'hat' || SHOP_KIND === 'weapon' || (SHOP_KIND === 'seed' && SHOP_TAB === 'sell') ? `👛 내 코인 <b>${MY_PCOIN.toLocaleString()}</b> <small>· 개인 지갑 (물고기·작물을 팔아서 모아요)</small>` : (SHOP_KIND === 'build' ? `📦 우리 저장소 · 목재 <b>${me.wood || 0}</b> · 돌 <b>${me.stone || 0}</b> · 광석 <b>${me.ore || 0}</b> <small>· 재료로 만들어 나라 저장소로 가요</small>` : `👛 내 코인 <b>${MY_PCOIN.toLocaleString()}</b> <small>· 산 물건은 나라 저장소로 가요</small>`);
+    $('shopCoin').innerHTML = SHOP_KIND === 'hat' || SHOP_KIND === 'weapon' || (SHOP_KIND === 'seed' && SHOP_TAB === 'sell') ? `👛 내 코인 <b>${MY_PCOIN.toLocaleString()}</b> <small>· 개인 지갑 (물고기·작물을 팔아서 모아요)</small>` : (SHOP_KIND === 'build' ? `📦 우리 저장소 · 목재 <b>${me.wood || 0}</b> · 돌 <b>${me.stone || 0}</b> · 철 <b>${me.ore || 0}</b> <small>· 재료로 만들어 나라 저장소로 가요</small>` : `👛 내 코인 <b>${MY_PCOIN.toLocaleString()}</b> <small>· 산 물건은 나라 저장소로 가요</small>`);
     const card = (k, name, desc, price, counts, have) => `<div class="hvCard"><canvas data-ico="${k}" width="64" height="64"></canvas><div class="hvInfo"><b>${name}</b><small>${desc}</small>${have != null ? `<i>가진 것 ${have}개</i>` : ''}</div><div class="hvBuy"><span class="price">${typeof price === 'object' ? `🔨 ${MPRules.costText(price)}` : `<span class="coinIco"></span>${price.toLocaleString()} <small>내 코인</small>`}${counts ? '<small>/개</small>' : ''}</span><div>${(counts || [1]).map((c) => `<button type="button" data-buy="${k}" data-n="${c}" ${(typeof price === 'object' ? Object.entries(price).some(([m2, v]) => (me[m2] || 0) < v * c) : MY_PCOIN < price * c) ? 'disabled' : ''}>${counts ? c + '개' : typeof price === 'object' ? '만들기' : '사기'}</button>`).join('')}</div></div></div>`; // 건축물 = 저장소 재료로 만들기, 씨앗·백신 = 내 코인
     let html = '';
     const want = (k) => SHOP_TAB === 'all' || SHOP_TAB === k;
@@ -1921,13 +1943,14 @@
   let MY_INV = MPRules.newInv(); // 칸 가방 (서버가 보내 줌): s 가방 18칸 · h 도구칸 6칸 · hand 든 칸
   function matIcon(g, k, W2, H2) { // 재료 그림 (2px 도트)
     const s2 = Math.max(2, Math.floor(W2 / 24)), R = (c, x, y, w, h) => { g.fillStyle = c; g.fillRect(W2 / 2 + x * s2, H2 / 2 + y * s2, w * s2, h * s2); };
-    const ui = k === 'm_stone' ? UIIMG.mat_stone : k === 'm_ore' ? UIIMG.mat_ore : k === 'm_wood' ? UIIMG.mat_log : k === 'm_flower' ? UIIMG.mat_flower : null; // 사용자 그림 (돌·광석)
+    const ui = k === 'm_stone' ? UIIMG.mat_stone : k === 'm_ore' ? UIIMG.mat_ore : k === 'm_wood' ? UIIMG.mat_log : k === 'm_flower' ? UIIMG.mat_flower : null; // 사용자 그림 (돌·철)
     if (ui && ui.complete && ui.naturalWidth) { const kk = Math.min(W2 * 0.8 / ui.naturalWidth, H2 * 0.8 / ui.naturalHeight); g.drawImage(ui, (W2 - ui.naturalWidth * kk) / 2, (H2 - ui.naturalHeight * kk) / 2, ui.naturalWidth * kk, ui.naturalHeight * kk); return; }
     if (k === 'm_wood') { R('#2b2340', -8, -4, 16, 9); R('#9a6a35', -7, -3, 14, 7); R('#c98c4a', -7, -3, 14, 2); R('#e8c38a', 5, -3, 2, 7); R('#7a4e24', -4, 1, 6, 1); }
     else if (k === 'm_stone') { R('#2b2340', -7, -5, 14, 11); R('#8f8aa0', -6, -4, 12, 9); R('#b9b4c8', -6, -4, 8, 3); R('#6d6880', 1, 2, 5, 2); }
     else if (k === 'm_ore') { R('#2b2340', -7, -5, 14, 11); R('#6d6880', -6, -4, 12, 9); R('#ffd84d', -4, -2, 3, 3); R('#7fd0ff', 2, 0, 3, 3); R('#ffd84d', 0, -4, 2, 2); }
     else if (k === 'm_fiber') { for (const [x, h] of [[-5, 9], [-2, 12], [1, 10], [4, 8]]) { R('#2b4a2e', x, 6 - h, 2, h); R('#5fbf5a', x, 6 - h, 1, h - 1); } }
     else if (k === 'm_flower') { R('#3f8f3a', -1, 0, 2, 7); R('#2b2340', -5, -7, 10, 9); R('#ff7aa8', -4, -6, 8, 7); R('#ffe066', -1, -3, 2, 2); }
+    else if (k === 'm_stick' || k === 'm_thread' || k === 'm_sapling') { const c = BIT_CV[k === 'm_stick' ? 'twig' : k.slice(2)], kk = Math.max(1, Math.floor(Math.min(W2 * 0.8 / c.width, H2 * 0.8 / c.height))); g.drawImage(c, (W2 - c.width * kk) / 2, (H2 - c.height * kk) / 2, c.width * kk, c.height * kk); }
     else if (k === 'm_hide') { R('#2b2340', -7, -6, 14, 12); R('#b07a48', -6, -5, 12, 10); R('#d9a46c', -6, -5, 12, 2); R('#8a5a30', -3, 0, 6, 3); }
   }
   function persIcon(cv, k) { // 개인 물건 그림: 물고기 · 모자 · 도구
@@ -2061,10 +2084,11 @@
   const CRAFT_TABS = [['build', '건축 자재'], ['tool', '도구'], ['deco', '빛·가구'], ['magic', '마법석']];
   const recOfTab = (t) => MPRules.RECIPES.filter((r) => (t === 'deco' ? r.cat === 'light' || r.cat === 'furniture' : r.cat === t) && r.grid);
   const cfPlaced = (k) => CRAFT.cells.filter((c) => c === k).length, cfFree = (k) => (MY_BAG[k] | 0) - cfPlaced(k);
-  const cfOwned = (r) => r.tool && MY_TOOLS[r.tool];
+  const cfOwned = () => false; // 도구도 이제 가방 물건 (여러 개 가질 수 있음)
   const cfTimes = (r) => Math.min(r.tool ? 1 : 20, ...Object.entries(r.mats).map(([k, v]) => Math.floor((MY_BAG[k] | 0) / v)));
   function recIcon(cv, r) { const g = cv.getContext('2d'); g.clearRect(0, 0, cv.width, cv.height); g.imageSmoothingEnabled = false; if (!r) return;
     if (r.cat === 'build') { itemIcon(cv, r.item); return; }
+    if (MPRules.TOOL_ITEMS[r.id]) { slotIcon(cv, r.id); return; } if (r.out) { persIcon(cv, r.out); return; }
     const T2 = r.tool && TOOL[r.tool]; if (T2) { const k = Math.max(1, Math.min((cv.width - 8) / T2.cv.width, (cv.height - 8) / T2.cv.height) | 0); g.save(); g.translate(cv.width / 2, cv.height / 2); g.rotate(T2.diag ? 0 : 0.5); g.drawImage(T2.cv, -T2.cv.width * k / 2, -T2.cv.height * k / 2, T2.cv.width * k, T2.cv.height * k); g.restore(); return; }
     g.save(); g.scale(cv.width / 64, cv.height / 64); craftIcon(g, r.id); g.restore(); }
   function cfFill(r, force) { CRAFT.cells = Array(9).fill(null); CRAFT.ghost = r; if (!r) return; // 조합법을 누르면: 재료가 있으면 칸에 놓고, 없으면 흐린 모양만
@@ -2091,12 +2115,12 @@
     // 결과
     const r = MPRules.matchGrid(CRAFT.cells), can = r && !cfOwned(r) && !(r.cat === 'build' && !MY_NID), out = $('cfOut');
     out.classList.toggle('ok', !!can); recIcon(out.querySelector('canvas'), r); out.querySelector('i').textContent = r && r.give > 1 ? r.give : '';
-    $('cfName').textContent = r ? `${r.name}${r.give > 1 ? ` ×${r.give}` : ''} → ${r.cat === 'build' ? '우리 저장소' : r.tool ? '내 도구' : '내 가방'}${cfOwned(r) ? ' (이미 있어요)' : ''}` : (CRAFT.cells.some(Boolean) ? '맞는 조합법이 없어요' : '재료를 칸에 놓아 보세요');
+    $('cfName').textContent = r ? `${r.name}${r.give > 1 ? ` ×${r.give}` : ''} → ${r.cat === 'build' ? '우리 저장소' : '내 가방'}${cfOwned(r) ? ' (이미 있어요)' : ''}` : (CRAFT.cells.some(Boolean) ? '맞는 조합법이 없어요' : '재료를 칸에 놓아 보세요');
     $('cfMake').disabled = !can; $('cfMax').disabled = !can || cfTimes(r) < 2; $('cfMax').textContent = can && cfTimes(r) > 1 ? `최대로 (${cfTimes(r)}번)` : '최대로';
     // 내 재료
     $('craftMats').innerHTML = Object.keys(MPRules.MATS).map((k) => `<button type="button" class="cfMat${cfFree(k) <= 0 ? ' zero' : ''}" data-mat="${k}" aria-pressed="${CRAFT.brush === k}" title="${mname(k)}"><canvas width="48" height="48"></canvas><i>${Math.max(0, cfFree(k))}</i></button>`).join('');
     for (const b of $('craftMats').querySelectorAll('[data-mat]')) { persIcon(b.querySelector('canvas'), b.dataset.mat); b.onclick = () => { CRAFT.brush = CRAFT.brush === b.dataset.mat ? null : b.dataset.mat; openCraft(); }; }
-    $('cfNote').textContent = CRAFT.tab === 'build' ? (MY_NID ? '건축 자재는 우리 저장소로 들어가요 · 저장소 옆 제작대에서 만들고, 설치 모드(G)에서 꺼내 놓아요' : '건축 자재는 나라가 있어야 만들 수 있어요') : '도구·빛·가구는 내 가방으로 들어가요';
+    $('cfNote').textContent = CRAFT.tab === 'build' ? (MY_NID ? '건축 자재는 우리 저장소로 들어가요 · 저장소 옆 제작대에서 만들고, 설치 모드(G)에서 꺼내 놓아요' : '건축 자재는 나라가 있어야 만들 수 있어요') : CRAFT.tab === 'tool' ? '도구·나뭇가지·풀실은 어디서나 만들어요 (가방 → 🔨 만들기) · 돌 도구 내구도 20 · 철 도구 40' : '빛·가구는 작업대에서 만들어요 · 내 가방으로 들어가요';
     $('craftBox').hidden = false;
   }
   function cfMake(times) { const r = MPRules.matchGrid(CRAFT.cells); if (!r || !netOn) return; CRAFT.after = r; ws.send(JSON.stringify({ t: 'craft', id: r.id, n: times })); SND.play('coin'); }
@@ -3001,7 +3025,7 @@
   }
   function onInv() { MY_TOOLS = heldKinds(); renderHotbar(); if (!$('invBox').hidden) renderInvBox(); lastPKey = ''; }
   // ---- R · M
-  const R_KINDS = new Set(['place', 'pickup', 'mine', 'chop', 'harvest', 'water', 'till', 'steal', 'sapling', 'repairB', 'plant', 'node', 'hitB', 'gather', 'fish', 'fillCan', 'fert', 'dig', 'arrest', 'loot']);
+  const R_KINDS = new Set(['place', 'pickup', 'mine', 'chop', 'harvest', 'water', 'till', 'steal', 'sapling', 'repairB', 'plant', 'node', 'hitB', 'gather', 'fish', 'fillCan', 'fert', 'dig', 'arrest', 'loot', 'bit']);
   const keyOf = (n) => (!n ? '' : R_KINDS.has(n.kind) ? 'R' : 'M');
   const modalOpen = () => !!document.querySelector('.modalbox:not([hidden]), #closet:not([hidden]), #found:not([hidden]), #warCast:not([hidden]), #puzzle:not([hidden])');
   let rDown = false;
@@ -3012,6 +3036,7 @@
     if (modalOpen()) return;
     const q = heldQ();
     if (near && (near.kind === 'loot' || near.kind === 'bundle')) { if (netOn) ws.send(JSON.stringify({ t: 'pickLoot', id: near.id })); return; }
+    if (near && near.kind === 'bit') { if (netOn) ws.send(JSON.stringify({ t: 'bit', x: near.x, y: near.y })); SND.play('place'); return; }
     if (q && q.id === 't_staff') { castSkill(0); return; }
     if (near && R_KINDS.has(near.kind)) { rDown = true; pressE(); return; }
     if (q && MPRules.TOOL_ITEMS[q.id]) toast(`${itemName(q.id)} · ${TOOL_USE[MPRules.TOOL_ITEMS[q.id].tool] || ''}`);
@@ -3082,7 +3107,7 @@
   $('ivClose').addEventListener('click', closeInv);
   $('ivSort').addEventListener('click', () => { IV.sel = null; ivSend({ t: 'invSort' }); });
   $('ivDrop').addEventListener('click', () => { const S = IV.sel; if (!S || S.c === 'box') return; IV.sel = null; ivSend({ t: 'drop', c: S.c, i: S.i, n: S.n }); });
-  $('ivCraft').addEventListener('click', () => { closeInv(); openCraft(); });
+  $('ivCraft').addEventListener('click', () => { closeInv(); if (CRAFT.tab === 'build' || CRAFT.tab === 'magic') { CRAFT.tab = 'tool'; cfFill(null); } openCraft(); }); // 가방에서: 도구 탭 (어디서나 만듦)
   $('ivProfile').addEventListener('click', () => { closeInv(); openProfile('look'); });
   $('ivAllIn').addEventListener('click', () => IV.box && ivSend({ t: 'boxAll', id: IV.box.id, dir: 'in' }));
   $('ivAllOut').addEventListener('click', () => IV.box && ivSend({ t: 'boxAll', id: IV.box.id, dir: 'out' }));
@@ -3233,12 +3258,13 @@
     }
     { const fe = TILES[fy * W + fx], wet = (tileAt(fx, fy) === T.WATER && !(fe && fe.k === 'bridge')) || (fe && fe.k === 'water'); if (wet && ONLINE && !build.on && MY_TOOLS.can && MY_CAN < MPRules.GARDEN.canMax && !MY_ADMIN) return { kind: 'fillCan', x: fx, y: fy, text: `💧 물뿌리개 채우기 (E) · 지금 ${MY_CAN}/${MPRules.GARDEN.canMax}` }; }
     { const fe = TILES[fy * W + fx], wet = (tileAt(fx, fy) === T.WATER && !(fe && fe.k === 'bridge')) || (fe && fe.k === 'water') || (GFLOOR.size && isWater(GFLOOR.get(fy * W + fx))); if (wet && MY_NID && !build.on) return !MY_TOOLS.rod ? { kind: 'info', text: '🎣 물 · ' + TOOL_HINT('rod') } : { kind: 'fish', x: fx, y: fy, text: `낚시하기 (E)${WEATHER === 'rain' ? ' · 🌧 비 보너스' : ''}` }; } // 물을 바라보면 낚시
+    if (ONLINE && !build.on) for (const [bx, by] of [[Math.floor(ptx), Math.floor(pty)], [fx, fy]]) { const bi = by * W + bx, b = !TILES[bi] && MPRules.groundBit(tileAt, bx, by); if (b && !bitGoneC(bi)) return { kind: 'bit', x: bx, y: by, text: `${MPRules.BITS[b].name} 줍기` }; } // 바닥 재료: R로 줍기
     if (treeAt(fx, fy) && ONLINE && !build.on) return MY_TOOLS.axe ? { kind: 'chop', x: fx, y: fy, hold: MPRules.NUM.chopSec * 1000, text: '🪓 나무 베기 · E 꾹 누르기 (목재 → 내 가방)' } : { kind: 'chop', x: fx, y: fy, hold: MPRules.NUM.chopHandSec * 1000, text: '✋ 맨손으로 나무 베기 · E 꾹 (도끼가 있으면 빨라요)' }; // 누구나 어디서든
     { const P = ONLINE && !build.on && !treeAt(fx, fy) && MPRules.plantKind(tileAt(fx, fy), fx, fy); if (P && !pickedNow(fy * W + fx)) return { kind: 'gather', x: fx, y: fy, hold: MPRules.NUM.gatherSec * 1000, text: `${P.mat === 'm_flower' ? '🌸 꽃 따기' : '🌿 ' + P.name + ' 뜯기'} · E 꾹` }; } // 풀·꽃 채집
     if (ONLINE && !build.on && !TILES[fy * W + fx] && !treeAt(fx, fy) && tileAt(fx, fy) === T.GRASS) { const ow = ownerOf(terrAt(fx, fy)), sap = (MY_BAG.m_sapling > 0 || MY_ADMIN) && (!ow || ow === MY_NID); // 빈 풀밭: 괭이질(꾹) · 묘목 심기(톡)
       if (MY_TOOLS.hoe && MY_NID && ow === MY_NID) return { kind: 'till', x: fx, y: fy, hold: MPRules.GARDEN.tillSec * 1000, alt: sap ? 'sapling' : null, text: sap ? `🟫 E 꾹 = 괭이로 일구기 · E 톡 = 🌱 묘목 심기 (${MY_BAG.m_sapling | 0})` : '🟫 괭이로 일구기 · E 꾹 (경작지가 돼요)' };
       if (sap) return { kind: 'sapling', x: fx, y: fy, text: `🌱 묘목 심기 (E) · 가진 묘목 ${MY_BAG.m_sapling | 0}` }; }
-    if (tileAt(fx, fy) === T.MOUNTAIN && ONLINE && !build.on) return !MY_TOOLS.pick ? { kind: 'info', text: '⛰ 산 · ' + TOOL_HINT('pick') } : { kind: 'dig', x: fx, y: fy, hold: MPRules.NUM.chopSec * 1000, text: '⛏ 산 캐기 · E 꾹 (돌 → 내 가방 · 길이 열려요)' };
+    if (tileAt(fx, fy) === T.MOUNTAIN && ONLINE && !build.on) return !MY_TOOLS.pick ? { kind: 'info', text: '⛰ 산 · ' + TOOL_HINT('pick') } : (MPRules.MINE_REST - (Date.now() - (ROCK_AT.get(fy * W + fx) || 0)) > 0 ? { kind: 'info', text: `⛰ 쉬는 바위 · ${Math.ceil((MPRules.MINE_REST - (Date.now() - ROCK_AT.get(fy * W + fx))) / 1000)}초 뒤 · 옆 칸을 캐 봐요` } : { kind: 'dig', x: fx, y: fy, hold: MPRules.NUM.chopSec * 1000, text: '⛏ 산 캐기 · R 꾹 (돌 2 · 가끔 철)' });
     if (e && e.k === 'wall' && e.n === MY_NID && MY_JOB === 'mechanic' && (e.hp ?? (e.max || MPRules.NUM.buildHp)) < (e.max || MPRules.NUM.buildHp)) return { kind: 'repairB', x: fx, y: fy, text: `🔧 ${(BUILD_BY[tileItem(e)] || {}).name || '벽'} 고치기 · E (꾹 = 계속) · 내구도 ${e.hp}/${e.max || MPRules.NUM.buildHp}` };
     if (e && e.k === 'wall' && e.n !== MY_NID) return { kind: 'hitB', x: fx, y: fy, text: `${natName(e.n)} ${(BUILD_BY[tileItem(e)] || {}).name || '벽'} 때리기 · E (꾹 = 계속) · 내구도 ${e.hp ?? MPRules.NUM.buildHp}/${MPRules.NUM.buildHp}` };
     return null;
@@ -3313,7 +3339,7 @@
   let STORE_TAB = 'all';
   function resIcon(cv, kind) { // 저장소 재료 그림 (직접 그림)
     const g = cv.getContext('2d'); g.imageSmoothingEnabled = false; g.clearRect(0, 0, cv.width, cv.height); g.save(); g.translate(cv.width / 2, cv.height / 2); g.scale(2, 2);
-    if (kind === 'stone' || kind === 'ore') { g.restore(); matIcon(g, 'm_' + kind, cv.width, cv.height); return; } // 저장소: 돌·광석
+    if (kind === 'stone' || kind === 'ore') { g.restore(); matIcon(g, 'm_' + kind, cv.width, cv.height); return; } // 저장소: 돌·철
     if (kind === 'wood') { g.restore(); matIcon(g, 'm_wood', cv.width, cv.height); return; } // 통나무 그림
     if (kind === 'army' && TOOL.sword && TOOL.sword.diag) { g.restore(); const c = TOOL.sword.cv, k = Math.floor(Math.min(cv.width * 0.8 / c.width, cv.height * 0.8 / c.height)) || 1; g.imageSmoothingEnabled = false; g.drawImage(c, Math.round((cv.width - c.width * k) / 2), Math.round((cv.height - c.height * k) / 2), c.width * k, c.height * k); return; } // 철검 그림
     if (kind === 'coin' && ART.x_coin) { g.drawImage(ART.x_coin, -10, -10, 20, 20); } /* 저장소: 받은 코인 그림 (멈춤) */ else if (kind === 'coin') { g.fillStyle = '#2b2340'; pxDisc(g, 0, 0, 10); g.fillStyle = '#b8862b'; pxDisc(g, 0, 0, 8); g.fillStyle = '#ffd84d'; pxDisc(g, -1, -1, 7); g.fillStyle = '#fff6c8'; g.fillRect(-4, -5, 4, 2); g.fillStyle = '#b8862b'; g.fillRect(-1, -4, 2, 8); }
@@ -3327,7 +3353,7 @@
     const sa = $('storeArt'), sg = sa.getContext('2d'); sg.imageSmoothingEnabled = false; const grd = sg.createLinearGradient(0, 0, 0, 120); grd.addColorStop(0, '#bfe6ff'); grd.addColorStop(1, '#e9f7d8'); sg.fillStyle = grd; sg.fillRect(0, 0, 120, 120);
     const key = STORE_ART[(nationsPub[MY_NID] && nationsPub[MY_NID].storeLv) | 0], im = ART['x_' + key]; if (im) { const k = Math.min(100 / im.width, 90 / im.height); sg.drawImage(im, 60 - im.width * k / 2, 110 - im.height * k, im.width * k, im.height * k); }
     $('storeName').textContent = `${natName(MY_NID)} 저장소`;
-    $('storeRes').innerHTML = [['army', '병력', me.army], ['wood', '목재', me.wood], ['stone', '돌', me.stone], ['ore', '광석', me.ore]].map(([k, l, v]) => `<div class="stR"><canvas data-res="${k}" width="56" height="56"></canvas><span>${l}</span><b>${(v || 0).toLocaleString()}</b></div>`).join('');
+    $('storeRes').innerHTML = [['army', '병력', me.army], ['wood', '목재', me.wood], ['stone', '돌', me.stone], ['ore', '철', me.ore]].map(([k, l, v]) => `<div class="stR"><canvas data-res="${k}" width="56" height="56"></canvas><span>${l}</span><b>${(v || 0).toLocaleString()}</b></div>`).join('');
     for (const c of $('storeRes').querySelectorAll('[data-res]')) resIcon(c, c.dataset.res);
     const TABS = [['all', '전체'], ['build', '건축 자재'], ['farm', '농사'], ['crop', '작물·물고기']];
     const inTab = (b) => STORE_TAB === 'all' || (STORE_TAB === 'build' ? ['floor', 'wall', 'deco', 'trap', 'bridge'].includes(b.cat) : STORE_TAB === 'farm' ? FARM_CATS.has(b.cat) : b.cat === 'crop');
@@ -3654,6 +3680,7 @@
       case 'welcome': {
         myId = m.id; netOn = true; store('mp2026.token', m.token); MY_ADMIN = !!m.admin; if (m.recipes) MPRules.applyRecipes(m.recipes); MPRules.applyTune(m.tune); window.MP_TUNE = m.tune; if (m.texts && window.MP_TX) MP_TX.set(m.texts); if (MY_ADMIN) setTimeout(() => toast('🛠 관리자 계정이에요 · 마법·도구 전부, 마나·쿨타임·재료 제한 없음'), 1500);
         MY_SKILLS = m.skills || {}; MY_SLOTS = m.slots || [null, null]; setTimeout(renderSkillPad, 500); if (m.mana != null) { MANA.v = m.mana; MANA.at = Date.now(); }
+        BIT_AT.clear(); ROCK_AT.clear(); { const t0 = Date.now(); for (const [i, age] of m.bits || []) bitPicked(i, t0 - age, true); for (const [i, age] of m.rest || []) ROCK_AT.set(i, t0 - age); if ((m.bits || []).length) invalidateChunks(); }
         if (m.picked) { PICKED.clear(); const t0 = Date.now(); for (const i of m.picked) PICKED.set(i, t0); } // 뜯긴 풀·꽃
         if (m.bgm) { SND.setFiles(m.bgm.files); BGM_CUR = m.bgm.cur && m.bgm.cur.startsWith('f:') ? 'f:/bgm/' + m.bgm.cur.slice(2) : (m.bgm.cur || 'peace'); }
         if (m.name) { player.name = m.name; nameSet = !!m.nameSet; renamesLeft = m.renamesLeft; tagW.clear(); renderNameBox(); }
@@ -3726,6 +3753,8 @@
       case 'frost': for (const i of m.list || []) FROST.set(i, performance.now() + Math.max(0, (m.until || 0) - Date.now())); break; // 얼음 마법: 나무에 서리
       case 'treeBack': for (const i of m.list || []) { noTree[i] = 0; dirtyTile(i); GROW.set(i, performance.now()); } break; // 자연 마법: 다시 자람 // 쓰러지는 그림은 나무가 사라지기 전에 기억
       case 'picked': PICKED.set(m.i, Date.now()); dirtyTile(m.i); SND.play('place'); break;
+      case 'bit': bitPicked(m.i, Date.now()); lastPKey = ''; break;
+      case 'rock': ROCK_AT.set(m.i, Date.now()); lastPKey = ''; SND.play('chop'); break;
       case 'dug': GCLEAR.add(m.i); invalidateChunks(); mapSig = ''; SND.play('chop'); break;
       case 'weapons': MY_WEAPONS = m.weapons || {}; MY_WEAPON = m.weapon || null; swapIcon.w = null; if (m.pcoin != null) { MY_PCOIN = m.pcoin; renderInv(); } if (m.text) toast(m.text); SND.play('coin'); if (!$('shopBox').hidden) renderShop(); break;
       case 'hitfx': HITFX.set(m.terr, performance.now() + 120); break;
@@ -4288,7 +4317,7 @@
       h += `<h3>국민 (${me.members}${DAY < 3 ? ` / ${MPRules.NUM.maxMembersEarly}` : ''})</h3>` + (me.memberList || []).map((m) => `<div class="row"><span>${m.king ? '👑 ' : ''}${esc(m.name)}${m.me ? ' (나)' : ''}</span><span>${king && !m.king ? `<button data-king="${m.idx}">왕 넘기기</button> <button data-kick="${m.idx}">내보내기</button>` : ''}</span></div>`).join('');
       h += `<div class="row"><span class="msg">나라를 나가면 유랑민이 되고 24시간 동안 다른 나라에 가입할 수 없어요${king && me.members > 1 ? ' · 왕은 먼저 왕을 넘겨야 해요' : ''}</span><button id="btnLeave">나라 나가기</button></div>`;
       /* 병영(종족)은 영역전과 함께 없앰 */
-      h += `<h3>나라 정보</h3><div class="msg">수도 ${esc(terrLabel(me.capital))} · 영토 ${me.territories}곳 · 병력 ${me.army} · 목재 ${me.wood || 0} · 돌 ${me.stone || 0} · 광석 ${me.ore || 0} · 행동력 ${me.actions}</div>`;
+      h += `<h3>나라 정보</h3><div class="msg">수도 ${esc(terrLabel(me.capital))} · 영토 ${me.territories}곳 · 병력 ${me.army} · 목재 ${me.wood || 0} · 돌 ${me.stone || 0} · 철 ${me.ore || 0} · 행동력 ${me.actions}</div>`;
     }
     if (warTab === 'capital') {
       // 천도: 왕이 코인을 내고 우리 영역 중 아무 곳으로 (전투 대기 중 불가, 하루에 한 번)
@@ -4931,7 +4960,7 @@
     for (const b of others('ground', null)) if (b.x > x0 && b.x < x1 && b.y > y0 && b.y < y1) list.push(b);
     for (const f of FRAGS) if (!MY_FRAGS.has(f.i) && f.x > x0 && f.x < x1 && f.y > y0 && f.y < y1) list.push({ x: f.x, y: f.y, draw: (g, X, Y) => drawFrag(g, X, Y, t, f.i) });
     list.push(player);
-    drawLoots(ctx, t);
+    drawLoots(ctx, t); if (player.scene === 'ground' && ROCK_AT.size) drawRocks(ctx);
     buildShadeMask(tx0, tx1, ty0, ty1);
     drawMarks(); // 마법 자국 (캐릭터 아래)
     GFX.drawGround(ctx); // 마법: 땅에 붙는 것 (그림자·마법진·장판)

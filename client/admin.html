@@ -171,7 +171,7 @@ main > .tabHide { display: none !important; }
   </section>
 
   <section class="card">
-    <h2>🔨 제작대 조합법 고치기 <span class="hint">칸을 누를 때마다 재료가 바뀌어요 (빈칸 → 목재 → 돌 → 광석 → 풀 → 꽃 → 가죽) · 저장하면 접속 중인 학생에게 바로 적용</span></h2>
+    <h2>🔨 제작대 조합법 고치기 <span class="hint">칸을 누를 때마다 재료가 바뀌어요 (빈칸 → 가지 → 목재 → 돌 → 철 → 잡초 → 풀실 → 꽃 → 가죽) · 저장하면 접속 중인 학생에게 바로 적용</span></h2>
     <div class="row"><button id="rcLoad" type="button">조합법 불러오기</button><select id="rcCat"><option value="build">건축 자재</option><option value="tool">도구</option><option value="light">빛</option><option value="furniture">가구</option></select><input id="rcFind" placeholder="이름 찾기" style="width:140px"><span class="muted" id="rcRes"></span></div>
     <div id="rcList" class="rcList"></div>
   </section>
@@ -396,7 +396,7 @@ main > .tabHide { display: none !important; }
   });
   document.addEventListener('input', (e) => { if (e.target.id === 'txFind') drawCands(); });
   // 제작대 조합법 고치기
-  let RC = [], RCK = {}; const RC_ORDER = ['.', 'W', 'S', 'O', 'F', 'L', 'H'], RC_NAME = { '.': '', W: '목재', S: '돌', O: '광석', F: '풀', L: '꽃', H: '가죽' }, RC_COL = { W: '#b07a42', S: '#8a8a96', O: '#c08a2a', F: '#4a9a3a', L: '#e070a0', H: '#a0623a' };
+  let RC = [], RCK = {}; const RC_ORDER = ['.', 'K', 'W', 'S', 'O', 'F', 'T', 'L', 'H'], RC_NAME = { '.': '', K: '가지', W: '목재', S: '돌', O: '철', F: '잡초', T: '풀실', L: '꽃', H: '가죽' }, RC_COL = { K: '#8a5a2b', W: '#b07a42', S: '#8a8a96', O: '#c08a2a', F: '#4a9a3a', T: '#d8e0a0', L: '#e070a0', H: '#a0623a' };
   const rcPad = (g) => { const rows = (g || []).map((r) => r.padEnd(3, '.')).concat(['...', '...', '...']).slice(0, 3); return rows.join('').split(''); };
   function drawRecipes() { const cat = $('rcCat').value, q = $('rcFind').value.trim(); const L = RC.filter((r) => r.cat === cat && (!q || r.name.includes(q)));
     $('rcList').innerHTML = L.map((r) => { const cells = RCK[r.id] || rcPad(r.grid); RCK[r.id] = cells; return `<div class="rcCard${r.changed ? ' ch' : ''}" data-rc="${r.id}"><b>${r.name}</b>${r.changed ? ' <small>(고침)</small>' : ''}<div class="rcGrid">${cells.map((c, i) => `<button type="button" class="${c === '.' ? 'e' : ''}" data-cell="${i}" style="${c !== '.' ? 'color:#fff;background:' + RC_COL[c] : ''}">${RC_NAME[c] || '·'}</button>`).join('')}</div><div class="rcRow">나오는 개수 <input type="number" min="1" max="20" value="${r.give}" style="width:56px" data-give><button type="button" data-save>저장</button><button type="button" data-reset>원래대로</button></div></div>`; }).join('') || '<p class="muted">없어요</p>'; }
