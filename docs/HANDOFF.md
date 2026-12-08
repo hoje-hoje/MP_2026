@@ -241,6 +241,7 @@ cd server && npm install && npm start   # http://localhost:8080
 | 문서 | 내용 |
 |---|---|
 | `REDESIGN.md` | **12/8 대개편** 정리·질문·제안 (그림: `redesign/`) |
+| `JOBS.md` | **12/8 대개편** 레벨·직업 8종 |
 | `DEPLOY.md` | 실행·배포 (Render + Atlas, Brevo) |
 | `GAME_DESIGN.md` | 옛 영역전 규칙서 포함 전체 기획 (영역전 부분은 지금 안 씀) |
 | `ROADMAP.md` | 11/13 아이디어 정리와 일정 (스토리·직업 등) |
