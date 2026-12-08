@@ -787,6 +787,51 @@ body:not(.building) #prompt { bottom: calc(10px + var(--chatH, 56px) + 10px + en
 @media (max-width: 720px) { .hb { width: 42px; height: 42px; } .hb canvas { width: 28px; height: 28px; } #prompt { bottom: calc(70px + env(safe-area-inset-bottom, 0px)); } }
 @media (any-pointer: coarse) { #prompt { bottom: calc(80px + env(safe-area-inset-bottom, 0px)); } }
   .warbody .row.meRow { background: rgba(255, 216, 77, 0.16); border-radius: 6px; }
+
+/* ==== 12/8 화면 손보기 (마지막에 둬서 위 규칙을 덮음) ==== */
+/* 채팅: 다시 가운데 아래 · 도구칸 줄 없앰 (F로 바꾸고, 든 도구는 캐릭터 손에 보임) */
+#hotbar { display: none !important; }
+#chat { left: 50% !important; transform: translateX(-50%) !important; bottom: calc(10px + env(safe-area-inset-bottom, 0px)) !important; width: min(560px, calc(100vw - 340px)) !important; }
+@media (any-pointer: coarse) { #chat { width: max(240px, min(460px, calc(100vw - 520px))) !important; bottom: calc(8px + env(safe-area-inset-bottom, 0px)) !important; } }
+@media (max-width: 760px) { #chat { width: calc(100vw - 24px) !important; } }
+@media (max-width: 760px) and (any-pointer: coarse) { #chat { bottom: calc(232px + env(safe-area-inset-bottom, 0px)) !important; } }
+body.chatTuck #chat { transform: translate(-50%, calc(100% + 30px)) !important; }
+/* 행동 안내: 네모 상자 없이, 캐릭터 머리 위에 빛나는 키 하나 + 아주 짧은 글 */
+#prompt { left: var(--px, 50%) !important; top: var(--py, 50%) !important; bottom: auto !important; right: auto !important; transform: translate(-50%, -100%) !important; padding: 0 !important; background: none !important; border: none !important; box-shadow: none !important; display: flex; flex-direction: column; align-items: center; gap: 3px; pointer-events: auto; z-index: 19; }
+#prompt[hidden] { display: none !important; }
+#prompt kbd { width: 30px; height: 30px; display: grid; place-items: center; padding: 0; font: 400 18px var(--font-display); color: #fff; background: rgba(255, 244, 214, 0.16); border: 2px solid rgba(255, 246, 220, 0.9); border-radius: 9px; text-shadow: 0 0 6px rgba(255, 236, 170, 0.95); animation: keyGlow 1.3s ease-in-out infinite; }
+#prompt.m kbd { border-color: rgba(214, 255, 220, 0.9); text-shadow: 0 0 6px rgba(170, 255, 190, 0.95); animation-name: keyGlowM; }
+#prompt.info kbd { display: none; }
+#prompt span { font: 700 11px var(--font-body); color: #fff; white-space: nowrap; text-shadow: 0 1px 2px rgba(0,0,0,0.85), 0 0 6px rgba(0,0,0,0.55); }
+#prompt span:empty { display: none; }
+@keyframes keyGlow { 0%, 100% { transform: translateY(0); box-shadow: 0 0 6px rgba(255, 210, 120, 0.65), 0 0 14px rgba(255, 180, 80, 0.3), inset 0 0 6px rgba(255, 236, 180, 0.35); } 50% { transform: translateY(-3px); box-shadow: 0 0 12px rgba(255, 222, 140, 1), 0 0 26px rgba(255, 190, 90, 0.65), inset 0 0 10px rgba(255, 244, 200, 0.6); } }
+@keyframes keyGlowM { 0%, 100% { transform: translateY(0); box-shadow: 0 0 6px rgba(130, 240, 160, 0.6), 0 0 14px rgba(90, 210, 130, 0.3), inset 0 0 6px rgba(200, 255, 210, 0.3); } 50% { transform: translateY(-3px); box-shadow: 0 0 12px rgba(150, 255, 180, 1), 0 0 26px rgba(90, 220, 140, 0.6), inset 0 0 10px rgba(210, 255, 220, 0.55); } }
+#handTip { left: var(--px, 50%); top: var(--py, 50%); transform: translate(-50%, -100%); font: 700 12px var(--font-body); color: #fff; white-space: nowrap; pointer-events: none; text-shadow: 0 1px 2px rgba(0,0,0,0.85), 0 0 6px rgba(0,0,0,0.5); z-index: 19; animation: tipUp 1.1s ease-out forwards; }
+#handTip[hidden] { display: none; }
+@keyframes tipUp { 0% { opacity: 0; margin-top: 6px; } 15% { opacity: 1; margin-top: 0; } 75% { opacity: 1; } 100% { opacity: 0; margin-top: -8px; } }
+/* 패드 버튼 · 조이스틱: 뒤가 비치는 유리 동그라미 + 글자 + 은은한 빛 */
+.pb { background: radial-gradient(circle at 50% 40%, rgba(255,255,255,0.10), rgba(255,255,255,0.03) 70%); border: 1.5px solid rgba(255,255,255,0.42); box-shadow: 0 0 10px rgba(255,255,255,0.10), inset 0 0 12px rgba(255,255,255,0.10); color: #fff; text-shadow: 0 0 8px var(--glow), 0 0 2px rgba(0,0,0,0.6); -webkit-backdrop-filter: blur(1.5px); backdrop-filter: blur(1.5px); transition: transform 0.08s, border-color 0.2s, opacity 0.2s; }
+.pb:active { transform: scale(0.93); box-shadow: 0 0 16px var(--glow), inset 0 0 18px rgba(255,255,255,0.22); }
+.pbR { --glow: rgba(255, 196, 120, 0.95); } .pbF { --glow: rgba(140, 210, 255, 0.95); } .pbM { --glow: rgba(150, 255, 180, 0.95); } .pbC { --glow: rgba(255, 230, 140, 0.95); font-size: 20px; } .pbE { --glow: rgba(220, 170, 255, 0.95); }
+.pb.dim { opacity: 0.38; }
+.pb.lit { border-color: rgba(255,255,255,0.95); background: radial-gradient(circle at 50% 40%, rgba(255,236,200,0.22), rgba(255,200,140,0.06) 70%); text-shadow: 0 0 10px var(--glow), 0 0 22px var(--glow), 0 0 2px rgba(0,0,0,0.5); animation: padGlow 1.2s ease-in-out infinite; }
+@keyframes padGlow { 0%, 100% { box-shadow: 0 0 10px var(--glow), 0 0 22px var(--glow), inset 0 0 12px rgba(255,255,255,0.18); } 50% { box-shadow: 0 0 18px var(--glow), 0 0 40px var(--glow), inset 0 0 20px rgba(255,255,255,0.32); } }
+#stick { border: 1.5px solid rgba(255,255,255,0.38) !important; background: radial-gradient(circle, rgba(255,255,255,0.05), rgba(255,255,255,0.10) 70%, rgba(255,255,255,0.03)) !important; box-shadow: 0 0 14px rgba(255,255,255,0.10), inset 0 0 18px rgba(255,255,255,0.08); -webkit-backdrop-filter: blur(1.5px); backdrop-filter: blur(1.5px); }
+#stick.on { border-color: rgba(255,255,255,0.7) !important; box-shadow: 0 0 18px rgba(170,220,255,0.35), inset 0 0 22px rgba(255,255,255,0.12); }
+#stick div { background: radial-gradient(circle at 45% 40%, rgba(255,255,255,0.55), rgba(255,255,255,0.22) 70%) !important; border: 1.5px solid rgba(255,255,255,0.75) !important; box-shadow: 0 0 12px rgba(255,255,255,0.45) !important; }
+/* 가방: 크기 고정 · 설명 없음 · 도트 그림은 정수배로만 */
+.ivGrid { grid-template-columns: repeat(6, 60px) !important; }
+.iv canvas { width: 48px !important; height: 48px !important; }
+@media (max-width: 520px), (max-height: 520px) { .ivGrid { grid-template-columns: repeat(6, 46px) !important; } .iv canvas { width: 32px !important; height: 32px !important; } }
+.ivCols h3 { margin: 10px 0 6px; }
+#ivClose { margin-left: auto; }
+.ivBtns { justify-content: flex-start; }
+.ivTrash { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; }
+.ivTrash:not(:disabled) { filter: hue-rotate(-28deg) saturate(1.5); animation: trashOn 1s ease-in-out infinite; }
+.ivTrash:disabled { opacity: 0.45; }
+@keyframes trashOn { 50% { filter: hue-rotate(-28deg) saturate(1.5) brightness(1.18); } }
+.trashIc { width: 14px; height: 16px; display: inline-block; background: linear-gradient(#fff, #fff) 2px 0 / 10px 2px no-repeat, linear-gradient(#fff, #fff) 5px -2px / 4px 3px no-repeat, linear-gradient(#fff, #fff) 1px 3px / 12px 2px no-repeat, linear-gradient(90deg, transparent 2px, #fff 2px, #fff 3px, transparent 3px, transparent 6px, #fff 6px, #fff 8px, transparent 8px, transparent 11px, #fff 11px, #fff 12px, transparent 12px) 0 6px / 14px 10px no-repeat; image-rendering: pixelated; }
+#wcText { font-size: clamp(22px, 3.4vw, 36px) !important; padding: 10px 26px !important; }
 </style>
 
 <canvas id="game" aria-label="MP 2026 세계 지도"></canvas>
@@ -835,9 +880,10 @@ body:not(.building) #prompt { bottom: calc(10px + var(--chatH, 56px) + 10px + en
 
 <div id="help" class="hud card">WASD·방향키 이동 · R 손에 든 것 쓰기 (빈손 = 줍기) · F·0~6·휠 도구 바꾸기 · M 말 걸기·열기 (없으면 가방) · I·Tab 가방 · N 지도 · C 거래 · Shift+1~8 감정표현</div>
 
-<div id="prompt" class="hud card" hidden><span id="promptText">제단</span><kbd id="promptKey">M</kbd></div>
+<div id="prompt" class="hud" hidden><kbd id="promptKey">R</kbd><span id="promptText"></span></div>
+<div id="handTip" class="hud" hidden></div>
 <div id="hotbar" class="hud" hidden></div>
-<div id="actPad" hidden><button id="padM" type="button" class="pb pbM" aria-label="M 말 걸기·가방">M</button><button id="padF" type="button" class="pb pbF" aria-label="F 도구 바꾸기 (꾹 = 동그라미 메뉴)">F</button><button id="padR" type="button" class="pb pbR" aria-label="R 손에 든 것 쓰기">R</button><button id="padC" type="button" class="pb pbC" hidden aria-label="C 거래">C</button><button id="padE" type="button" class="pb pbE" hidden aria-label="E 던전">E</button></div>
+<div id="actPad" hidden><button id="padM" type="button" class="pb pbM" aria-label="M 말 걸기·열기">M</button><button id="padF" type="button" class="pb pbF" aria-label="F 도구 바꾸기 (꾹 = 동그라미 메뉴)">F</button><button id="padR" type="button" class="pb pbR" aria-label="R 손에 든 것 쓰기">R</button><button id="padC" type="button" class="pb pbC" hidden aria-label="C 거래">C</button><button id="padE" type="button" class="pb pbE" hidden aria-label="E 던전">E</button></div>
 <div id="radial" hidden></div>
 <div id="toast" class="hud" hidden></div>
 <div id="zoneBanner" class="hud zb" hidden></div>
@@ -953,14 +999,13 @@ body:not(.building) #prompt { bottom: calc(10px + var(--chatH, 56px) + 10px + en
   <div class="bkWrap"><div class="bkLeft"><canvas id="bkPrev" width="340" height="260"></canvas><b id="bkName"></b><p id="bkDesc"></p><button id="bkPick" type="button">바꾸기</button></div><div class="bkCards" id="bkCards"></div></div>
 </div></div>
 <div id="invBox" class="modalbox" hidden><div class="ivPanel">
-  <div class="ivHead"><b id="ivTitle">가방</b><span class="ivCoin" id="ivCoin"></span><button id="ivClose" class="scrX" type="button" aria-label="닫기"></button></div>
+  <div class="ivHead"><b id="ivTitle">가방</b><button id="ivClose" class="scrX" type="button" aria-label="닫기"></button></div>
   <div class="ivCols">
     <section class="ivSide setCard" id="ivSide" hidden><h3 id="ivBoxName">보자기</h3><div class="ivGrid" id="ivBoxGrid"></div>
       <div class="ivBtns"><button id="ivAllOut" type="button">모두 꺼내기</button><button id="ivAllIn" type="button">모두 넣기</button><button id="ivBoxSort" type="button">정리</button></div></section>
-    <section class="ivMine setCard"><h3>가방 <small>18칸 · 한 칸에 30개 (도구는 1개)</small></h3><div class="ivGrid" id="ivBag"></div>
-      <h3>도구칸 <small>F·숫자키·휠로 바꾸기 · 0번 = 빈손</small></h3><div class="ivGrid ivHot" id="ivHot"></div>
-      <div class="ivBtns" id="ivMineBtns"><button id="ivSort" type="button">정리</button><button id="ivDrop" type="button" disabled>버리기</button><button id="ivCraft" type="button">🔨 만들기</button><button id="ivProfile" type="button">프로필·꾸미기</button></div>
-      <p class="ivNote" id="ivNote"></p></section>
+    <section class="ivMine setCard"><div class="ivGrid" id="ivBag"></div>
+      <h3>도구칸 <small>F</small></h3><div class="ivGrid ivHot" id="ivHot"></div>
+      <div class="ivBtns" id="ivMineBtns"><button id="ivSort" type="button">정리</button><button id="ivCraft" type="button">만들기</button><button id="ivProfile" type="button">꾸미기</button><button id="ivDrop" type="button" class="ivTrash" disabled title="버리기 (Q)" aria-label="버리기"><span class="trashIc" aria-hidden="true"></span>버리기</button></div></section>
   </div>
   <div class="ivAmt" id="ivAmt" hidden><span id="ivAmtName"></span><input id="ivAmtN" type="range" min="1" max="30" value="1"><output id="ivAmtV">1</output><button id="ivAmtOk" type="button" class="sOk">확인</button><button id="ivAmtNo" type="button" class="sNo">취소</button></div>
 </div></div>

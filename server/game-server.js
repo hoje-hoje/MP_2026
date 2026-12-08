@@ -491,7 +491,8 @@ const wss = new WebSocketServer({ server, path: '/ws', maxPayload: 65536 }); // 
 function send(ws, obj) { if (ws.readyState === 1) ws.send(JSON.stringify(obj)); }
 function meta(s) {
   const n = world.nationOfPlayer(s.token);
-  return { id: s.id, name: s.acc.name, team: s.acc.team, look: s.acc.look, nid: n ? n.id : null, king: !!(n && n.king === s.token), job: s.acc.job || null, weapon: weaponOf(s), teacher: !!s.acc.teacher, room: s.scene === 'sky' ? s.room : null, side: s.acc.side || null, carry: !!s.acc.carry, red: s.acc.arrestStack | 0, jailed: jailed(s.acc), badge: MPRules.notorietyBadge(s.acc.notoriety | 0), bad: s.acc.notoriety | 0 };
+  const inv0 = s.acc.inv, hq = inv0 && inv0.hand > 0 && inv0.h ? inv0.h[inv0.hand - 1] : null;
+  return { held: hq && MPRules.TOOL_ITEMS[hq.id] ? hq.id : null, id: s.id, name: s.acc.name, team: s.acc.team, look: s.acc.look, nid: n ? n.id : null, king: !!(n && n.king === s.token), job: s.acc.job || null, weapon: weaponOf(s), teacher: !!s.acc.teacher, room: s.scene === 'sky' ? s.room : null, side: s.acc.side || null, carry: !!s.acc.carry, red: s.acc.arrestStack | 0, jailed: jailed(s.acc), badge: MPRules.notorietyBadge(s.acc.notoriety | 0), bad: s.acc.notoriety | 0 };
 }
 // 체포 횟수 (하루 단위), 감옥
 function arrestsToday(acc) { return acc.arrests && acc.arrests.day === gameDayKey() ? acc.arrests.n : 0; }
@@ -832,18 +833,27 @@ wss.on('connection', (ws) => {
         send(ws, { t: 'ok', text: `🪵 목재 +${got}${sap ? ' · 🌱 묘목 +1' : ''} (내 가방)${axe ? '' : ' · 도끼가 있으면 더 빠르고 많이 얻어요'}` });
         break;
       }
-      case 'till': case 'water': case 'fillCan': case 'sapling': { // 텃밭: 괭이질 · 물 주기 · 물뿌리개 채우기 · 묘목 심기
+      case 'till': case 'water': case 'fillCan': case 'sapling': case 'hole': { // 텃밭: 괭이질 · 물 주기 · 물뿌리개 채우기 · 묘목 심기 · 삽으로 땅 파기
         const G = MPRules.GARDEN, x = m.x | 0, y = m.y | 0, i = tileIdx(x, y), e = world.s.tiles[i], ADM = !!s.acc.admin;
         if (!nextTo(s, x, y, 2.4)) return send(ws, { t: 'err', text: '너무 멀어요' });
         if (m.t === 'fillCan') { if (!needTool(s, 'can')) return; const wet = tileAt(x, y) === TT.WATER || (e && (e.k === 'water' || e.canal)); if (!wet) return send(ws, { t: 'err', text: '물가에서 채워요' }); s.acc.can = G.canMax; dirty = true; return send(ws, { t: 'can', n: s.acc.can, text: `💧 물뿌리개를 가득 채웠어요 (${G.canMax}번)` }); }
         const n = world.nationOfPlayer(s.token);
-        if (m.t === 'sapling') { // 묘목: 빈 풀밭에 심음 (다른 나라 땅은 안 됨)
+        if (m.t === 'hole') { // 삽: 빈 풀밭을 파서 구덩이 (묘목은 구덩이에만) · 구덩이에 다시 R = 메우기
+          if (!needTool(s, 'shovel')) return send(ws, { t: 'err', text: '삽을 손에 들어요' });
+          if (zoneOf(s) === 1 || zoneAt(x, y) === 1) return send(ws, { t: 'err', text: NO_GATHER });
+          if (now() - (s.lastTill || 0) < 450) return;
+          if (e && e.k === 'hole') { delete world.s.tiles[i]; s.lastTill = now(); dirty = true; sendTile(i); return; }
+          const own = world.ownerOf(terrAtTile(x, y)); if (own && (!n || own !== n.id)) return send(ws, { t: 'err', text: '다른 나라 땅이에요' });
+          if (e || tileAt(x, y) !== TT.GRASS || (treeHere(x, y) && !world.s.chopped[i])) return send(ws, { t: 'err', text: '빈 풀밭만 팔 수 있어요' });
+          s.lastTill = now(); world.s.tiles[i] = { k: 'hole', n: n ? n.id : null, at: Date.now() }; dirty = true; sendTile(i); wearTool(s, 'shovel'); stat(s.acc, 'dig'); return;
+        }
+        if (m.t === 'sapling') { // 묘목: 삽으로 판 구덩이에만 심음 (다른 나라 땅은 안 됨)
           const own = world.ownerOf(terrAtTile(x, y)); if (own && (!n || own !== n.id)) return send(ws, { t: 'err', text: '다른 나라 땅에는 못 심어요' });
-          if (e || tileAt(x, y) !== TT.GRASS || (treeHere(x, y) && !world.s.chopped[i])) return send(ws, { t: 'err', text: '빈 풀밭에만 심을 수 있어요' });
+          if (!e || e.k !== 'hole') return send(ws, { t: 'err', text: '삽으로 땅을 먼저 파요' });
           if (!ADM && !takeItems(s, { m_sapling: 1 })) return send(ws, { t: 'err', text: '묘목이 없어요 · 나무를 베면 가끔 나와요' });
           if (!ADM) sendInv(s);
           world.s.tiles[i] = { k: 'sapling', n: n ? n.id : null, tree: { at: Date.now(), d: Math.round(G.treeMin * 60e3 * (jobOf(s) === 'farmer' ? 0.5 : 1) / (+process.env.CROP_FAST || 1)) } };
-          dirty = true; sendTile(i); stat(s.acc, 'plant'); return send(ws, { t: 'ok', text: `🌱 묘목을 심었어요 · ${Math.round(world.s.tiles[i].tree.d / 60e3)}분 뒤 나무가 돼요 · 물을 주면 빨라져요` });
+          dirty = true; sendTile(i); stat(s.acc, 'plant'); return send(ws, { t: 'ok', text: `🌱 ${Math.round(world.s.tiles[i].tree.d / 60e3)}분 뒤 나무` });
         }
         if (!n && !(m.t === 'water' && e && e.k === 'sapling')) return send(ws, { t: 'err', text: '나라가 있어야 밭을 가꿀 수 있어요' });
         if (m.t === 'till') {
@@ -1252,7 +1262,7 @@ wss.on('connection', (ws) => {
         s.acc.side = m.side; dirty = true; send(ws, { t: 'side', side: m.side }); sendMeta(s);
         break;
       }
-      case 'hand': { const i = Math.max(0, Math.min(MPRules.INV.hot, m.i | 0)); ensureInv(s.acc).hand = i; dirty = true; break; } // 도구칸 고르기 (0 = 빈손)
+      case 'hand': { const i = Math.max(0, Math.min(MPRules.INV.hot, m.i | 0)); ensureInv(s.acc).hand = i; dirty = true; sendMeta(s); break; } // 도구칸 고르기 (0 = 빈손) · 손에 든 도구를 주변에 보여 줌
       case 'invMove': { // 내 가방 안에서 칸 옮기기: s = 가방 18칸, h = 도구칸 6칸
         const inv = ensureInv(s.acc), A = inv[m.a && m.a.c === 'h' ? 'h' : 's'], B = inv[m.b && m.b.c === 'h' ? 'h' : 's'], ai = (m.a || {}).i | 0, bi = (m.b || {}).i | 0;
         if (ai < 0 || ai >= A.length || bi < 0 || bi >= B.length) return;
@@ -1560,7 +1570,9 @@ function landSnap() {
 }
 setTimeout(() => { logOwners(); landSnap(); }, 0);
 setInterval(() => { logOwners(); }, 5e3).unref();
-setInterval(() => { landSnap(); for (const o of online.values()) if (o.acc && o.x != null) stat(o.acc, 'playMin'); dirty = true; }, 60e3).unref(); // 플레이 시간 (분)
+setInterval(() => { landSnap(); for (const o of online.values()) if (o.acc && o.x != null) stat(o.acc, 'playMin'); dirty = true;
+  { const t = Date.now(), T = world.s.tiles; for (const k of Object.keys(T)) { const e = T[k]; if (e && e.k === 'hole' && t - (e.at || 0) > 30 * 60e3) { delete T[k]; sendTile(+k); } } } // 안 심은 구덩이는 30분 뒤 메워짐
+}, 60e3).unref(); // 플레이 시간 (분)
 function broadcastOwners() {
   logOwners();
   const msg = JSON.stringify({ t: 'owners', owners: world.s.owner, nations: pubNations(), battles: world.publicBattles(), mines: world.s.mines, gone: Object.keys(world.s.gone).map(Number) });
