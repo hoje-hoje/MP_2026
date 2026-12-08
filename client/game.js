@@ -3753,6 +3753,7 @@
       case 'frost': for (const i of m.list || []) FROST.set(i, performance.now() + Math.max(0, (m.until || 0) - Date.now())); break; // 얼음 마법: 나무에 서리
       case 'treeBack': for (const i of m.list || []) { noTree[i] = 0; dirtyTile(i); GROW.set(i, performance.now()); } break; // 자연 마법: 다시 자람 // 쓰러지는 그림은 나무가 사라지기 전에 기억
       case 'picked': PICKED.set(m.i, Date.now()); dirtyTile(m.i); SND.play('place'); break;
+      case 'contribList': CONTRIB_LIST = { at: Date.now(), nid: m.nid, rows: m.rows || [] }; if (!$('war').hidden && warTab === 'contrib') renderWar(); break;
       case 'bit': bitPicked(m.i, Date.now()); lastPKey = ''; break;
       case 'rock': ROCK_AT.set(m.i, Date.now()); lastPKey = ''; SND.play('chop'); break;
       case 'dug': GCLEAR.add(m.i); invalidateChunks(); mapSig = ''; SND.play('chop'); break;
@@ -4301,6 +4302,7 @@
     return !bad;
   }
   function spreadEven(prefix, F, total) { const base = Math.floor(total / F); for (let i = 0; i < F; i++) { const inp = $(prefix + i); if (inp) inp.value = base + (i < total - base * F ? 1 : 0); } }
+  let CONTRIB_LIST = null;
   function renderWar() {
     const v = myView, box = $('warBody');
     if (!v) { $('warHead').textContent = ''; box.innerHTML = '<p class="msg">아직 나라가 없어요. 하늘의 유랑민 등록소에서 귀화하거나, 건국 기간(1~2일차)에는 나라를 세울 수 있어요.</p>'; return; }
@@ -4311,6 +4313,13 @@
     if (warTab === 'chat') { // 💬 나라 채팅 (우리 나라 사람만)
       const list = chatLog.filter((m) => m.ch === 'team' || (m.ch && m.ch.startsWith('nation:'))).slice(-60);
       h += `<div class="nchat" id="nchatLog">${list.length ? list.map((m) => `<div class="msgb ${m.from === myId ? 'me' : ''}"><b>${esc(m.name)}<small>${m.ts ? new Date(m.ts).toTimeString().slice(0, 5) : ''}</small></b><span>${esc(m.text)}</span></div>`).join('') : '<p class="msg">아직 나라 채팅이 없어요. 첫 마디를 남겨 보세요!</p>'}</div><div class="ncin"><input id="ncIn" type="text" maxlength="120" placeholder="우리 나라 사람에게만 보여요" autocomplete="off"><button id="ncSend" type="button">보내기</button></div>`;
+    }
+    if (warTab === 'contrib') { // ⭐ 기여도: 우리 나라를 위해 한 점수 (나라 안 공개 순위)
+      if (!CONTRIB_LIST || Date.now() - CONTRIB_LIST.at > 8000) { if (netOn) ws.send(JSON.stringify({ t: 'contribList' })); if (CONTRIB_LIST) CONTRIB_LIST.at = Date.now(); }
+      const rows = (CONTRIB_LIST && CONTRIB_LIST.nid === me.id && CONTRIB_LIST.rows) || null;
+      h += `<div class="plan"><h3>⭐ ${esc(me.name)} 기여도</h3><p class="msg">우리 나라를 위해 한 일이 점수로 쌓여요. 행사가 끝나면 이긴 나라 안에서 기여도로 상품을 나눠요. 나라를 옮겨도 예전 나라 점수는 그 나라 기록으로 남아요.</p>` +
+        (rows ? (rows.length ? rows.map((r, i) => `<div class="row${r.me ? ' meRow' : ''}"><span>${i < 3 && r.v > 0 ? ['🥇', '🥈', '🥉'][i] : (i + 1) + '.'} ${esc(r.name)}${r.me ? ' (나)' : ''}${r.mem ? '' : ' <small>(전 국민)</small>'}</span><b>${r.v.toLocaleString()}</b></div>`).join('') : '<p class="msg">아직 아무도 점수가 없어요.</p>') : '<p class="msg">불러오는 중…</p>') + '</div>';
+      h += `<h3>점수 얻는 법</h3>${MPRules.CONTRIB_TEXT.map(([a, b]) => `<div class="row"><span>${a}</span><span>${b}</span></div>`).join('')}`;
     }
     if (warTab === 'nation') {
       h += `<div class="plan"><div class="row"><span>초대 코드</span><b class="code">${esc(me.code || '')}</b></div><p class="msg">팀원에게 이 코드를 알려 주면 [초대 코드로 들어가기]로 우리 나라에 들어와요.</p></div>`;

@@ -180,6 +180,17 @@ main > .tabHide { display: none !important; }
   .rcCard .rcRow { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; font-size: 13px; }</style>
 
   <section class="card">
+    <h2>📊 통계 · 기여도 · 영역 기록 <span class="hint">1일차(12/14)부터 쌓여요 · 행사 전 '초기화'를 하면 시험 기록도 같이 지워져요 · 상금 자격(숨은 활동 기록)은 따로</span></h2>
+    <div class="row"><button id="stLoad" type="button">불러오기</button><select id="stKey"></select><button id="stExport" type="button">결산 기록 내려받기 (JSON)</button><span id="stRes" class="hint"></span></div>
+    <div class="stGrid"><div><h3>분야별 1~10등</h3><div class="tablewrap" style="max-height:320px"><table><thead><tr><th>#</th><th>이름</th><th>나라</th><th>값</th></tr></thead><tbody id="stTop"></tbody></table></div></div>
+      <div><h3>나라별 기여도 <span class="hint">우승 나라 안에서 상품 나눌 때 · 회색 = 지금은 다른 나라</span></h3><div id="stContrib" class="stContrib"></div></div></div>
+    <h3>영역 변화 <span class="hint" id="stLogN"></span></h3><div class="tablewrap" style="max-height:220px"><table><thead><tr><th>시각</th><th>일차</th><th>영토</th><th>전 주인</th><th>새 주인</th></tr></thead><tbody id="stLog"></tbody></table></div>
+    <h3>매일 0시 나라별 땅 수</h3><div id="stDays" class="hint"></div>
+  </section>
+  <style>.stGrid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; } @media (max-width: 800px) { .stGrid { grid-template-columns: 1fr; } }
+  .stContrib { max-height: 340px; overflow: auto; } .stNat { border: 1px solid #ddd; border-radius: 8px; padding: 6px 8px; margin-bottom: 8px; } .stNat table { width: 100%; font-size: 13px; } .stNat .gone { color: #aaa; }</style>
+
+  <section class="card">
     <h2>🎣 낚시 확률 <span class="hint">무게가 클수록 잘 잡혀요 · 비 오면 귀한 물고기 ×1.5, 완벽 타이밍이면 ×1.6</span></h2>
     <div class="tablewrap"><table><thead><tr><th>물고기</th><th class="num">무게</th><th class="num">평소</th><th class="num">비</th><th class="num">비+완벽</th><th class="num">팔면</th></tr></thead><tbody id="fishT"></tbody></table></div>
     <div class="row"><button id="fishSave" class="primary" type="button">낚시 확률 저장</button><button id="fishReset" type="button">처음 값으로</button><span class="muted" id="fishMsg"></span></div>
@@ -407,6 +418,25 @@ main > .tabHide { display: none !important; }
     if (e.target.dataset.save != null) { const cells = RCK[id], grid = [0, 1, 2].map((y) => cells.slice(y * 3, y * 3 + 3).join('')); try { const r = await api('recipeSet', { id, grid, give: +card.querySelector('[data-give]').value }); R.grid = r.grid; R.give = r.give; R.changed = true; RCK[id] = rcPad(r.grid); drawRecipes(); say(`${R.name} 조합법을 바꿨어요`); } catch (er) {} return; }
     if (e.target.dataset.reset != null) { try { const r = await api('recipeReset', { id }); R.grid = r.grid; R.give = r.give; R.changed = false; RCK[id] = rcPad(r.grid); drawRecipes(); say(`${R.name} 조합법을 원래대로`); } catch (er) {} }
   });
+  // 📊 통계 · 기여도 · 영역 기록
+  const ST_LABEL = { fish: '잡은 물고기 (낚시왕)', bigFish: '가장 비싼 물고기 값 (대어상)', harvest: '수확 (농부왕)', chop: '벤 나무 (나무꾼)', dig: '산 캐기 (광부)', stone: '캔 돌', ore: '캔 철', craftTool: '만든 도구 (장인)', craft: '만든 것 전부', pickup: '주운 것', gather: '풀·꽃 채집',
+    kills: '쓰러뜨림 (PvP)', deaths: '쓰러짐 (불사조)', defendKills: '우리 땅 수비 처치 (수비대장)', crystalDmg: '수정 피해 (정복왕)', crystalBreaks: '수정 깨기 막타', crystalHits: '수정 공격 횟수', repairs: '수정 고치기 (수리왕)', builds: '놓은 건축물 (건축왕)', claims: '먹은 땅 (개척왕)', donated: '저장소에 넣은 재료 수',
+    puzzles: '푼 퍼즐 (퍼즐왕)', maxCoin: '가장 많이 가진 돈 (부자)', trades: '거래 (거래왕)', walk: '걸은 칸 (걸음왕)', days: '접속한 날 (개근상)', playMin: '플레이 시간 (분)', steals: '훔치기 (약탈왕)', plant: '씨앗 심기', water: '물 주기', till: '밭 일구기', magic: '마법 쓰기', chat: '채팅 (상 없음)', jails: '감옥 간 횟수', arrested: '체포됨', maxNotoriety: '최고 악명', minNotoriety: '최저 악명', drop: '버리기', fert: '비료' };
+  let ST = null;
+  function drawStats() { if (!ST) return; const k = $('stKey').value, rows = ST.top[k] || [];
+    $('stTop').innerHTML = rows.length ? rows.map((r, i) => `<tr><td>${i + 1}</td><td>${esc(r[0])}</td><td>${esc(r[1])}</td><td><b>${r[2].toLocaleString()}</b></td></tr>`).join('') : '<tr><td colspan="4" class="hint">아직 기록이 없어요</td></tr>'; }
+  document.addEventListener('click', async (e) => {
+    if (e.target.id === 'stLoad') { ST = await api('statsView'); const keys = Object.keys(ST.top).sort((a, b) => (ST_LABEL[a] ? 0 : 1) - (ST_LABEL[b] ? 0 : 1) || a.localeCompare(b)), cur = $('stKey').value;
+      $('stKey').innerHTML = keys.map((k2) => `<option value="${k2}">${esc(ST_LABEL[k2] || k2)}</option>`).join(''); if (keys.includes(cur)) $('stKey').value = cur; drawStats();
+      $('stContrib').innerHTML = ST.contrib.length ? ST.contrib.map((c) => `<div class="stNat"><b style="color:${esc(c.color)}">■</b> <b>${esc(c.name)}</b>${c.alive ? '' : ' <small>(없어진 나라)</small>'} · 합계 ${c.total.toLocaleString()} · ${c.rows.length}명<table>${c.rows.map((r, i) => `<tr class="${r[2] ? '' : 'gone'}"><td>${i + 1}</td><td>${esc(r[0])}</td><td style="text-align:right">${r[1].toLocaleString()}</td><td>${Math.round(r[1] / Math.max(1, c.total) * 100)}%</td></tr>`).join('')}</table></div>`).join('') : '<p class="hint">아직 기여도가 없어요</p>';
+      $('stLogN').textContent = `전체 ${ST.log.n}번 바뀜 · 최근 30개`;
+      $('stLog').innerHTML = ST.log.last.map((r) => `<tr><td>${new Date(r[0]).toLocaleString('ko-KR', { timeZone: 'Asia/Seoul', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })}</td><td>${r[1]}</td><td>${esc(r[2])}</td><td>${esc(r[3])}</td><td>${esc(r[4])}</td></tr>`).join('') || '<tr><td colspan="5" class="hint">아직 없어요</td></tr>';
+      $('stDays').innerHTML = ST.days.length ? ST.days.map(([day, d, list]) => `<div><b>${esc(day)}</b> (${d}일차): ${list.map(([n, c]) => `${esc(n)} ${c}`).join(' · ') || '땅 가진 나라 없음'}</div>`).join('') : '아직 없어요';
+      $('stRes').textContent = '불러옴 ' + new Date().toLocaleTimeString('ko-KR'); return; }
+    if (e.target.id === 'stExport') { const r = await api('statsExport'); const url = URL.createObjectURL(new Blob([JSON.stringify(r)], { type: 'application/json' })), a = document.createElement('a');
+      a.href = url; a.download = `mp2026-기록-${new Date().toISOString().slice(0, 10)}.json`; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 2000); say(`결산 기록: 영역 변화 ${r.terrLog.length}번 · 사람 ${r.people.length}명`); return; }
+  });
+  document.addEventListener('change', (e) => { if (e.target.id === 'stKey') drawStats(); });
   document.addEventListener('change', (e) => { if (e.target.id === 'rcCat') drawRecipes(); }); document.addEventListener('input', (e) => { if (e.target.id === 'rcFind') drawRecipes(); });
   async function api(op, data) {
     const r = await fetch('/admin/api', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(Object.assign({ key, op }, data || {})) });

@@ -781,6 +781,7 @@ body:not(.building) #prompt { bottom: calc(10px + var(--chatH, 56px) + 10px + en
 .ivAmt[hidden] { display: none; } .ivAmt input { flex: 1; } .ivAmt output { min-width: 32px; font-weight: 700; text-align: center; }
 @media (max-width: 720px) { .hb { width: 42px; height: 42px; } .hb canvas { width: 28px; height: 28px; } #prompt { bottom: calc(70px + env(safe-area-inset-bottom, 0px)); } }
 @media (any-pointer: coarse) { #prompt { bottom: calc(80px + env(safe-area-inset-bottom, 0px)); } }
+  .warbody .row.meRow { background: rgba(255, 216, 77, 0.16); border-radius: 6px; }
 </style>
 
 <canvas id="game" aria-label="MP 2026 세계 지도"></canvas>
@@ -1080,7 +1081,7 @@ body:not(.building) #prompt { bottom: calc(10px + var(--chatH, 56px) + 10px + en
   <div class="panel card">
     <div class="head"><h2>나라 · 전쟁</h2><button id="btnWarClose" type="button">닫기</button></div>
     <div id="warHead" class="warhead"></div>
-    <div id="warTabs" class="seg bigtabs"><button type="button" data-tab="chat">💬 채팅</button><button type="button" data-tab="capital">🏰 천도</button><button type="button" data-tab="ally">🤝 동맹</button><button type="button" data-tab="nation">📋 정보</button></div>
+    <div id="warTabs" class="seg bigtabs"><button type="button" data-tab="chat">💬 채팅</button><button type="button" data-tab="capital">🏰 천도</button><button type="button" data-tab="ally">🤝 동맹</button><button type="button" data-tab="nation">📋 정보</button><button type="button" data-tab="contrib">⭐ 기여도</button></div>
     <div id="warBody" class="warbody"></div>
   </div>
 </div>
