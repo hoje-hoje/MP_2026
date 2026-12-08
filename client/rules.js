@@ -253,6 +253,11 @@
     return h < 0.005 ? 'pebble' : null; // 모래
   }
   const bitGone = (pt, t = Date.now()) => pt != null && t - pt < BIT_MIN * 60e3;
+  // 지도 세 영역 (12/8): 칸마다 영역 값 (maps/world.json 의 zone_u8_b64). 중립 = PvP 없음 · 채집 안 됨 · 거래는 여기서 / 몬스터 = 좋은 재료
+  const Z = { VOID: 0, NEUTRAL: 1, NATION: 2, MON: 3, MON2: 4, BOSS: 5 };
+  const isMonZone = (z) => z >= 3;
+  const ZONE_NAME = { 1: '중립 지역', 2: '나라 영역', 3: '몬스터 영역', 4: '몬스터 영역 (깊은 곳)', 5: '보스 구역' };
+  const MINE_ORE_MON = 0.3; // 몬스터 영역 산은 철 30%
   // 기여도 (12/8): 사람마다 어느 나라를 위해 한 일 → acc.contrib = { 나라id: 점수 }. 우승 나라 안에서 상품 나누는 데 씀 (상금 자격은 따로 비밀)
   const CONTRIB = { claim: 30, crystalDmg: 0.5, crystalLast: 100, defendKill: 20, repair: 10, mat: { wood: 0.2, stone: 0.2, ore: 2, loot: 4 }, trap: 5, deco: 1, dayCap: { deco: 50, trap: 50 }, raidX: 2 };
   const CONTRIB_TEXT = [['주인 없는 땅 먹기', '30'], ['던전 수정 피해', '피해 1당 0.5'], ['수정 깨기 막타 (땅 뺏기)', '100'], ['우리 땅에서 적 쓰러뜨리기', '20'], ['우리 수정 고치기', '10'], ['저장소에 재료 넣기', '목재·돌 1개 0.2 · 철 2'], ['덫·터렛 놓기', '5 (하루 50점까지)'], ['꾸미기 놓기', '1 (하루 50점까지)'], ['축제 레이드', '2배']];
@@ -1021,5 +1026,5 @@
   // 예전 가방(개수)·도구(있음/없음) → 새 칸 가방. 넘치는 건 버림 (행사 전에 전체 초기화하니까)
   function invFromOld(bag, tools) { const inv = newInv(); for (const k of Object.keys(tools || {})) if (tools[k] && OLD_TOOL[k]) invAdd(inv, OLD_TOOL[k], 1); for (const [k, v] of Object.entries(bag || {})) if (v > 0) invAdd(inv, k, v); return inv; }
 
-  return { CONTRIB, CONTRIB_TEXT, BITS, BIT_MIN, groundBit, bitGone, MINE_REST, MINE_ORE, INV, TOOL_ITEMS, OLD_TOOL, isTool, stackMax, newInv, normInv, invCount, invCounts, invRoom, invAdd, slotsAdd, invTake, invTakeMany, slotMove, slotSort, heldSlot, heldTool, invFromOld, MAGIC_COMBAT, MAGIC_PFX, MAGIC_PAL, GARDEN, LIGHT_OF, FISH_W0, applyTune, magicCost, fishOdds, applyRecipes, normGrid, lastRegen, stillPicked, SDK, GRID_KEY, BUILD_RECIPE, matchGrid, gridKey, STATS, statsOf, MANA, MAGIC, MAGIC_BASE, MAGIC_HIDDEN, MAGIC_EL, MAGIC_TIER, magicEl, stoneKey, stoneName, hiddenOpen, magicPre, canLearn, RECIPES, RECIPE_BY, MATS, MAT_NAME, costOf, costText, plantKind, STORY, WEAPONS, JOBS, HAT_PRICE, TOOLS, weatherOf, FISH, COLORS, CROPS, BUILD, BUILD_BY, THEMES, normItems, tileItem, World, NUM, RACES, FRONTS, notorietyTier, notorietyBadge, frontName, terrName, nameAll, genSudoku, checkSudoku, genSlide, checkSlide, slideNext, minPerFront, okMin, portalSpot, teamColor, emptyState, sameAnswer, hash, treeKind, storageSpot, mineSpot, T };
+  return { Z, isMonZone, ZONE_NAME, MINE_ORE_MON, CONTRIB, CONTRIB_TEXT, BITS, BIT_MIN, groundBit, bitGone, MINE_REST, MINE_ORE, INV, TOOL_ITEMS, OLD_TOOL, isTool, stackMax, newInv, normInv, invCount, invCounts, invRoom, invAdd, slotsAdd, invTake, invTakeMany, slotMove, slotSort, heldSlot, heldTool, invFromOld, MAGIC_COMBAT, MAGIC_PFX, MAGIC_PAL, GARDEN, LIGHT_OF, FISH_W0, applyTune, magicCost, fishOdds, applyRecipes, normGrid, lastRegen, stillPicked, SDK, GRID_KEY, BUILD_RECIPE, matchGrid, gridKey, STATS, statsOf, MANA, MAGIC, MAGIC_BASE, MAGIC_HIDDEN, MAGIC_EL, MAGIC_TIER, magicEl, stoneKey, stoneName, hiddenOpen, magicPre, canLearn, RECIPES, RECIPE_BY, MATS, MAT_NAME, costOf, costText, plantKind, STORY, WEAPONS, JOBS, HAT_PRICE, TOOLS, weatherOf, FISH, COLORS, CROPS, BUILD, BUILD_BY, THEMES, normItems, tileItem, World, NUM, RACES, FRONTS, notorietyTier, notorietyBadge, frontName, terrName, nameAll, genSudoku, checkSudoku, genSlide, checkSlide, slideNext, minPerFront, okMin, portalSpot, teamColor, emptyState, sameAnswer, hash, treeKind, storageSpot, mineSpot, T };
 });

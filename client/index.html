@@ -108,6 +108,11 @@ button:focus-visible { outline: 3px solid var(--danger-fill); outline-offset: 2p
 #notice b { color: #c94a3c; white-space: nowrap; }
 #notice span { flex: 1; word-break: keep-all; }
 #notice button { border: 0; background: #2b2340; color: #fff6d6; width: 26px; height: 26px; cursor: pointer; font: inherit; flex: none; }
+#zoneBanner { left: 50%; top: 30%; transform: translateX(-50%); font-size: 30px; font-weight: 800; letter-spacing: 2px; pointer-events: none; color: #fff; text-shadow: 0 0 10px rgba(0,0,0,.55), 0 2px 0 rgba(0,0,0,.4); animation: zbIn .35s ease-out; }
+#zoneBanner.z1 { color: #fffbe8; text-shadow: 0 0 14px rgba(255,240,190,.9), 0 2px 0 rgba(0,0,0,.45); }
+#zoneBanner.z2 { color: #e9ffe0; text-shadow: 0 0 14px rgba(120,220,120,.85), 0 2px 0 rgba(0,0,0,.45); }
+#zoneBanner.z3 { color: #ffe3e3; text-shadow: 0 0 14px rgba(255,70,70,.9), 0 2px 0 rgba(0,0,0,.45); }
+@keyframes zbIn { from { opacity: 0; transform: translate(-50%, 8px); } to { opacity: 1; transform: translate(-50%, 0); } }
 #toast { left: 50%; transform: translateX(-50%); top: 96px; background: #2b2340; color: #fff6d6; padding: 8px 16px; border: 3px solid #fff6d6; outline: 3px solid #2b2340; border-radius: 0; font-size: 13px; font-weight: 700; }
 #bigmap { position: fixed; inset: 0; z-index: 20; background: rgba(27, 20, 48, 0.82); display: flex; align-items: center; justify-content: center; padding: 16px; }
 #bigmap .panel { padding: 12px; display: flex; flex-direction: column; gap: 8px; max-width: 100%; }
@@ -835,6 +840,7 @@ body:not(.building) #prompt { bottom: calc(10px + var(--chatH, 56px) + 10px + en
 <div id="actPad" hidden><button id="padM" type="button" class="pb pbM" aria-label="M 말 걸기·가방">M</button><button id="padF" type="button" class="pb pbF" aria-label="F 도구 바꾸기 (꾹 = 동그라미 메뉴)">F</button><button id="padR" type="button" class="pb pbR" aria-label="R 손에 든 것 쓰기">R</button><button id="padC" type="button" class="pb pbC" hidden aria-label="C 거래">C</button><button id="padE" type="button" class="pb pbE" hidden aria-label="E 던전">E</button></div>
 <div id="radial" hidden></div>
 <div id="toast" class="hud" hidden></div>
+<div id="zoneBanner" class="hud zb" hidden></div>
 <div id="editor" class="hud card" hidden>
   <h3>🗺 맵 고치기 <small>(관리자)</small></h3>
   <label>방 <select id="edRoom"></select></label>

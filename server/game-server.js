@@ -177,8 +177,22 @@ const state = (global.__MP_BOOT && global.__MP_BOOT.initial) || { accounts: {}, 
 // ------------------------------------------------------------ 게임 세계 (나라·영토·전투)
 const MAP = JSON.parse(fs.readFileSync(STATIC['/world.json'], 'utf8'));
 const TERR = new Uint16Array(Buffer.from(MAP.territory_u16le_b64, 'base64').buffer.slice(0));
+const ZONE = MAP.zone_u8_b64 ? Buffer.from(MAP.zone_u8_b64, 'base64') : null; // 12/8 세 영역: 1 중립 · 2 나라 · 3~5 몬스터
+const zoneAt = (tx, ty) => (!ZONE ? 2 : tx < 0 || ty < 0 || tx >= MAP.width || ty >= MAP.height ? 0 : ZONE[ty * MAP.width + tx]);
+const zoneAtPx = (x, y) => zoneAt(Math.floor(x / 32), Math.floor(y / 32));
+const zoneOf = (s) => (!s || s.scene !== 'ground' || s.x == null ? 1 : zoneAtPx(s.x, s.y)); // 하늘도 중립
+const SPAWNS = ((MAP.zoneInfo || {}).spawns || []).map(([x, y]) => ({ x: x * 32 + 16, y: y * 32 + 16, scene: 'ground', room: null }));
+const spawnPos = (token) => (SPAWNS.length ? SPAWNS[[...String(token || '')].reduce((a, c) => a + c.charCodeAt(0), 0) % SPAWNS.length] : { x: 20 * 32, y: 20 * 32, scene: 'ground', room: null }); // 유랑민·나라 없는 사람: 중립 출발 자리
+const NO_GATHER = '중립 지역에서는 채집할 수 없어요 · 나라 영역이나 몬스터 영역으로 가요';
 const terrAtPx = (x, y) => { const tx = Math.floor(x / 32), ty = Math.floor(y / 32); if (tx < 0 || ty < 0 || tx >= MAP.width || ty >= MAP.height) return -1; const v = TERR[ty * MAP.width + tx]; return v === 65535 ? -1 : v; };
 const world = new World(MAP, state.world || null);
+if (state.world && state.mapVersion !== MAP.version) { // 지도가 바뀌면 (영토 번호가 달라짐) 나라·땅 기록만 새로 · 계정·가방·돈은 그대로 (바꾸기 전 상태는 백업)
+  console.log(`[지도] 버전 ${state.mapVersion || 1} → ${MAP.version}: 나라·땅 기록을 새로 시작해요 (백업: before-map-v${MAP.version})`);
+  if (store && store.backup) store.backup(JSON.parse(JSON.stringify(state)), 'before-map-v' + MAP.version + '-' + Date.now()).catch((e) => console.error('[지도] 백업 실패', e.message));
+  world.s = require('../client/rules.js').emptyState(); state.world = world.s; state.terrLog = []; state.landDaily = {}; state.natNames = {};
+  for (const a of Object.values(state.accounts || {})) if (a) { a.pending = null; a.carry = null; }
+}
+state.mapVersion = MAP.version;
 world.s.battles = []; // 옛 영역전(선전포고) 기록은 더 이상 안 씀
 const MPRules = require('../client/rules.js');
 const { sameAnswer, NUM, treeKind, storageSpot, mineSpot, T: TT, BUILD_BY, normItems, tileItem, CROPS, FISH, weatherOf, TOOLS } = MPRules;
@@ -239,6 +253,7 @@ setInterval(() => { const t = Date.now(); for (const [i, v] of BIT_AT) if (!MPRu
 function canHurt(a, b) {
   if (!a || !b || a === b || a.scene !== 'ground' || b.scene !== 'ground' || b.x == null || jailed(b.acc)) return false;
   if ((b.deadUntil || 0) > now() || (b.invUntil || 0) > now()) return false;
+  if (zoneOf(a) === 1 || zoneOf(b) === 1) return false; // 중립 지역: 싸움 없음
   const na = world.nationOfPlayer(a.token), nb = world.nationOfPlayer(b.token);
   if (!na) return false; if (nb && (nb.id === na.id || world.allyOf(na.id).includes(nb.id))) return false;
   return true;
@@ -266,7 +281,7 @@ function hurt(att, t, dmg, crit, howO) {
 setInterval(() => { // 부활 · 체력 회복 · 떨어진 물건 사라짐
   const t0 = now();
   for (const o of online.values()) {
-    if (o.deadUntil && o.deadUntil <= t0) { o.deadUntil = 0; o.acc.hp = NUM.pvp.hp; o.invUntil = t0 + NUM.pvp.invMs; placeAt(o, capitalPos(o.acc, o.token) || { x: 20 * 32, y: 20 * 32, scene: 'ground', room: null }); send(o.ws, { t: 'hp', id: o.id, hp: o.acc.hp, respawn: true }); areaSend(o, { t: 'hp', id: o.id, hp: o.acc.hp }); }
+    if (o.deadUntil && o.deadUntil <= t0) { o.deadUntil = 0; o.acc.hp = NUM.pvp.hp; o.invUntil = t0 + NUM.pvp.invMs; placeAt(o, capitalPos(o.acc, o.token) || spawnPos(o.token)); send(o.ws, { t: 'hp', id: o.id, hp: o.acc.hp, respawn: true }); areaSend(o, { t: 'hp', id: o.id, hp: o.acc.hp }); }
     else if (!o.deadUntil && (o.acc.hp ?? NUM.pvp.hp) < NUM.pvp.hp && t0 - (o.lastHurt || 0) > NUM.pvp.regenAfterMs) { o.acc.hp = Math.min(NUM.pvp.hp, (o.acc.hp ?? NUM.pvp.hp) + NUM.pvp.regen); send(o.ws, { t: 'hp', id: o.id, hp: o.acc.hp }); }
   }
   for (const [id, L] of LOOT) if (L.exp < t0) { LOOT.delete(id); for (const o of online.values()) if (o.scene === 'ground') send(o.ws, { t: 'lootGone', id }); }
@@ -802,6 +817,7 @@ wss.on('connection', (ws) => {
       }
       case 'chop': { // 나무 베기 (화면에서 2초 게이지가 찬 뒤 보냄)
         const x = m.x | 0, y = m.y | 0, i = tileIdx(x, y);
+        if (zoneAt(x, y) === 1 && !world.s.tiles[i]) return send(ws, { t: 'err', text: NO_GATHER });
         const axe = needTool(s, 'axe'); // 누구나 어디서든 · 맨손은 느리고 조금, 도끼는 빠르고 많이
         if (now() - (s.lastChop || 0) < (axe ? NUM.chopSec : NUM.chopHandSec) * 900) return;
         { const e = world.s.tiles[i]; if (e && e.k === 'sapling' && nextTo(s, x, y)) { // 묘목이 다 자란 나무 → 베면 풀밭으로
@@ -854,8 +870,9 @@ wss.on('connection', (ws) => {
         if (now() - (s.lastChop || 0) < NUM.chopSec * 900) return;
         if (!needTool(s, 'pick')) return send(ws, { t: 'err', text: '곡괭이가 있어야 산을 캘 수 있어요' });
         if (!nextTo(s, x, y) || tileAt(x, y) !== TT.MOUNTAIN) return send(ws, { t: 'err', text: '캘 수 있는 산이 없어요' });
+        if (zoneAt(x, y) === 1) return send(ws, { t: 'err', text: NO_GATHER });
         { const left = MPRules.MINE_REST - (now() - (ROCK_AT.get(i) || 0)); if (left > 0) return send(ws, { t: 'err', text: `이 바위는 쉬는 중이에요 · ${Math.ceil(left / 1000)}초 뒤에 다시 캘 수 있어요 (옆 칸을 캐 봐요)` }); }
-        const ore = Math.random() < MPRules.MINE_ORE; s.lastChop = now(); ROCK_AT.set(i, now()); give(s, 'm_stone', 2); if (ore) give(s, 'm_ore', 1); wearTool(s, 'pick'); stat(s.acc, 'dig'); stat(s.acc, 'stone', 2); if (ore) stat(s.acc, 'ore'); dirty = true;
+        const ore = Math.random() < (MPRules.isMonZone(zoneAt(x, y)) ? MPRules.MINE_ORE_MON : MPRules.MINE_ORE); s.lastChop = now(); ROCK_AT.set(i, now()); give(s, 'm_stone', 2); if (ore) give(s, 'm_ore', 1); wearTool(s, 'pick'); stat(s.acc, 'dig'); stat(s.acc, 'stone', 2); if (ore) stat(s.acc, 'ore'); dirty = true;
         const msg = JSON.stringify({ t: 'rock', i }); for (const o of online.values()) if (o.ws.readyState === 1) o.ws.send(msg);
         send(ws, { t: 'ok', text: `⛏ 돌 +2${ore ? ' · ✨ 철 +1' : ''} (내 가방) · 이 칸은 3분 쉬어요` });
         break;
@@ -1101,6 +1118,7 @@ wss.on('connection', (ws) => {
       case 'bit': { // 바닥 재료 줍기 (나뭇가지·돌멩이·잡초): 아무 손으로나 R · 주운 칸은 10분 뒤 다시 생김
         const x = m.x | 0, y = m.y | 0, i = tileIdx(x, y), k = !world.s.tiles[i] && MPRules.groundBit(tileAt, x, y);
         if (!k || !nextTo(s, x, y) || now() - (s.lastBit || 0) < 180) return;
+        if (zoneAt(x, y) === 1) return send(ws, { t: 'err', text: NO_GATHER });
         if (MPRules.bitGone(BIT_AT.get(i), now())) return send(ws, { t: 'err', text: '누가 먼저 주웠어요 · 10분 뒤에 다시 생겨요' });
         const B = MPRules.BITS[k], inv = ensureInv(s.acc);
         if (MPRules.invRoom(inv, B.mat) < 1) return send(ws, { t: 'err', text: '가방이 꽉 찼어요 · 물건을 버리거나 상자에 넣어요' });
@@ -1111,6 +1129,7 @@ wss.on('connection', (ws) => {
       case 'gather': { // 풀·꽃 채집 → 내 가방 (20분 뒤 다시 자람)
         const x = m.x | 0, y = m.y | 0, i = tileIdx(x, y), P = MPRules.plantKind(tileAt(x, y), x, y);
         if (!P || !nextTo(s, x, y) || treeHere(x, y) || now() - (s.lastGather || 0) < NUM.gatherSec * 800) return;
+        if (zoneAt(x, y) === 1) return send(ws, { t: 'err', text: NO_GATHER });
         world.s.picked = world.s.picked || {}; if (MPRules.stillPicked(world.s.picked[i], now())) return send(ws, { t: 'err', text: '아직 다시 안 자랐어요 · 밤 12시·낮 12시에 다시 자라요' });
         s.lastGather = now(); world.s.picked[i] = now(); addMat(s, P.mat, P.n); stat(s.acc, 'gather'); dirty = true;
         const msg = JSON.stringify({ t: 'picked', i }); for (const o of online.values()) if (o.ws.readyState === 1) o.ws.send(msg);
@@ -1134,6 +1153,7 @@ wss.on('connection', (ws) => {
       case 'tradeAsk': { // 거래 신청: 바로 옆(2칸 안) 사람에게
         const o = online.get(m.id | 0);
         if (!o || o === s || o.scene !== s.scene || o.room !== s.room || s.x == null || o.x == null || Math.hypot(o.x - s.x, o.y - s.y) > NUM.tradeTiles * 32 + 8) return send(ws, { t: 'err', text: '바로 옆에 있는 사람과만 거래할 수 있어요' });
+        if (zoneOf(s) !== 1 || zoneOf(o) !== 1) return send(ws, { t: 'err', text: '거래는 중립 지역(흰 길)이나 하늘에서만 할 수 있어요' });
         if ([...trades.values()].some((T) => [T.a, T.b].includes(s) || [T.a, T.b].includes(o))) return send(ws, { t: 'err', text: '이미 거래 중이에요' });
         s.tradeAsk = { to: o.id, at: now() }; send(o.ws, { t: 'tradeReq', from: s.id, name: s.acc.name }); send(ws, { t: 'ok', text: `${o.acc.name}님에게 거래를 신청했어요` }); break;
       }
@@ -1398,7 +1418,7 @@ wss.on('connection', (ws) => {
         if ((s.acc.pcoin || 0) < bail) return send(ws, { t: 'err', text: `내 코인이 모자라요 (보석금 ${bail})` });
         addPcoin(s, -bail, `${a.name} 보석금`); a.jailUntil = Date.now() - 1; dirty = true; /* 보석금은 내 코인으로 */
         const o = [...online.values()].find((x) => x.token === key);
-        if (o) { placeAt(o, capitalPos(o.acc, o.token) || { x: 20 * 32, y: 20 * 32, scene: 'ground', room: null }); a.jailUntil = 0; send(o.ws, { t: 'released', text: `🔓 ${s.acc.name}님이 보석금 ${bail}을 내 줘서 풀려났어요` }); sendMeta(o); }
+        if (o) { placeAt(o, capitalPos(o.acc, o.token) || spawnPos(o.token)); a.jailUntil = 0; send(o.ws, { t: 'released', text: `🔓 ${s.acc.name}님이 보석금 ${bail}을 내 줘서 풀려났어요` }); sendMeta(o); }
         notifyNation(n.id, `🔓 ${s.acc.name}님이 보석금 ${bail}을 내고 ${a.name}님을 꺼냈어요`);
         break;
       }
@@ -1561,7 +1581,7 @@ function notifyNation(nid, text) {
 }
 // 감옥에서 풀어 주기
 setInterval(() => {
-  for (const o of online.values()) if (o.acc.jailUntil && !jailed(o.acc)) { o.acc.jailUntil = 0; dirty = true; placeAt(o, capitalPos(o.acc, o.token) || { x: 20 * 32, y: 20 * 32, scene: 'ground', room: null }); send(o.ws, { t: 'released', text: '감옥에서 풀려났어요. 수도로 돌아왔어요' }); sendMeta(o); }
+  for (const o of online.values()) if (o.acc.jailUntil && !jailed(o.acc)) { o.acc.jailUntil = 0; dirty = true; placeAt(o, capitalPos(o.acc, o.token) || spawnPos(o.token)); send(o.ws, { t: 'released', text: '감옥에서 풀려났어요. 수도로 돌아왔어요' }); sendMeta(o); }
 }, 5000);
 // 멸망 선포일: 공지만 한다 (12/8 대개편: 균열·침식·백신 없앰. 마지막 날 레이드 예고용)
 const doomDay = () => state.doomDay || 5;

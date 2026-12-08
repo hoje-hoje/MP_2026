@@ -34,6 +34,9 @@
   const ctx = canvas.getContext('2d');
 
   let W = 0, H = 0, terrain = null, terr = null, terrs = [], home = null;
+  let zone = null, ZINFO = null; // 지도 세 영역: 1 중립 · 2 나라 · 3~5 몬스터
+  const zoneAt = (x, y) => (x < 0 || y < 0 || x >= W || y >= H) ? 0 : zone ? zone[y * W + x] : 2;
+  const zoneMe = () => (player.scene !== 'ground' ? 1 : zoneAt(player.x / TILE | 0, player.y / TILE | 0));
   let solid = null;      // 건물·제단 등 막힌 칸
   let sprites = [];      // 깊이 정렬해서 그리는 큰 물체
   const nodes = [];      // 금광 (온라인 자원 지점)
@@ -150,7 +153,8 @@
     terrain = b64bytes(data.terrain_b64);
     terr = new Uint16Array(b64bytes(data.territory_u16le_b64).buffer);
     terrs = [null];
-    gone = new Uint8Array(data.territories.length + 2);
+    zone = data.zone_u8_b64 ? b64bytes(data.zone_u8_b64) : null; ZINFO = data.zoneInfo || null;
+    gone = new Uint8Array(data.territories.reduce((m, t) => Math.max(m, t.id), 0) + 2);
     const NM = MPRules.nameAll(data.territories);
     for (const t of data.territories) { terrs[t.id] = t; t.name = NM[t.id]; }
     solid = new Uint8Array(W * H);
@@ -859,7 +863,7 @@
           else if (h < 0.019) pix(g, 'mushroom', px + 16, py + 30);
           else if (h < 0.023) pix(g, 'fern', px + 16, py + 30);
         } else if (t === T.MOUNTAIN && h < 0.16 && (x + y) % 2 === 0) spr(g, 'stone', px + 16, py + 30);
-        if (t !== T.MOUNTAIN && ONLINE && !TILES[y * W + x]) { const b = MPRules.groundBit(tileAt, x, y); if (b && !bitGoneC(y * W + x)) drawBit(g, b, px, py, x, y); } // 바닥 재료
+        if (t !== T.MOUNTAIN && ONLINE && !TILES[y * W + x] && zoneAt(x, y) !== 1) { const b = MPRules.groundBit(tileAt, x, y); if (b && !bitGoneC(y * W + x)) drawBit(g, b, px, py, x, y); } // 바닥 재료
       }
     }
     c.seaFull = deepN === CHUNK * CHUNK; return c;
@@ -2186,8 +2190,8 @@
     for (const b of $('trInv').querySelectorAll('[data-add]')) b.onclick = () => { const items = TRADE.offer[me].items, k = b.dataset.add, ex = items.find((q) => q.k === k && !k.includes(':')); if (ex) ex.n++; else if (items.length < MPRules.NUM.tradeSlots) items.push({ k, n: 1 }); sendOffer(); };
     for (const b of $('trMeSlots').querySelectorAll('[data-rm]')) b.onclick = () => { if (locked) return; const items = TRADE.offer[me].items, q = items[+b.dataset.rm]; if (q.n > 1) q.n--; else items.splice(+b.dataset.rm, 1); sendOffer(); };
   }
-  function tradeNearby() { // 바로 옆 사람에게 거래 신청
-    if (!ONLINE || !netOn) return null;
+  function tradeNearby() { // 바로 옆 사람에게 거래 신청 (중립 지역에서만)
+    if (!ONLINE || !netOn || zoneMe() !== 1) return null;
     for (const [id, r] of remotes) if (r.x != null && Math.hypot(r.x - player.x, r.y - player.y) < MPRules.NUM.tradeTiles * TILE) return { kind: 'tradeAsk', id, text: `🤝 ${r.name}에게 거래 신청` };
     return null;
   }
@@ -2972,10 +2976,17 @@
       if (myView && (myView.incoming.some((b) => b.target === t.id) || myView.outgoing.some((b) => b.target === t.id))) chip(`⚔ ${nextFight()} 전투`, '#c22f53');
       if (t.capitalCandidate) chip('수도 후보 · 하늘 포털', '#c22f53');
     } else {
-      $('whereName').textContent = '알 수 없는 땅';
+      const z = zoneAt(tx, ty);
+      $('whereName').textContent = MPRules.ZONE_NAME[z] || '바다';
       $('whereSub').textContent = '';
+      if (z === 1) chip('전투 없음 · 거래', '#2b2340');
+      else if (z >= 3) chip(z === 5 ? '보스' : z === 4 ? '위험' : '몬스터', '#c22f53');
     }
+    const zNow = zoneAt(tx, ty) >= 3 ? 3 : zoneAt(tx, ty);
+    if (zNow && zNow !== lastZone) { if (lastZone) zoneBanner(zNow); lastZone = zNow; }
   }
+  let lastZone = 0;
+  function zoneBanner(z) { const b = $('zoneBanner'); if (!b) return; b.textContent = MPRules.ZONE_NAME[z]; b.className = 'zb z' + z; b.hidden = false; clearTimeout(b._t); b._t = setTimeout(() => { b.hidden = true; }, 1800); }
 
   // ------------------------------------------------------------ 칸 가방 · 도구칸 · R/F/M (12/8 대개편)
   // R = 손에 든 것 쓰기 (빈손 = 줍기) · F = 도구칸 0→1→…→6→0 · M = 말 걸기·열기 (없으면 가방) · E = 비석 던전 (나중)
@@ -3053,7 +3064,7 @@
   }
   function pressC() { // 거래: 바로 옆 사람
     if (TITLE.on || OP.on || amDead() || modalOpen()) return; const t = tradeNearby();
-    if (!t) { toast('바로 옆에 있는 사람과 거래해요'); return; } ws.send(JSON.stringify({ t: 'tradeAsk', id: t.id }));
+    if (!t) { toast(zoneMe() !== 1 ? '거래는 중립 지역에서' : '옆 사람과 거래해요'); return; } ws.send(JSON.stringify({ t: 'tradeAsk', id: t.id }));
   }
   // ---- 가방 창 (혼자) · 상자 창 (왼쪽 상자 + 오른쪽 내 가방)
   const IV = { sel: null, box: null, amt: null };
@@ -3258,7 +3269,8 @@
     }
     { const fe = TILES[fy * W + fx], wet = (tileAt(fx, fy) === T.WATER && !(fe && fe.k === 'bridge')) || (fe && fe.k === 'water'); if (wet && ONLINE && !build.on && MY_TOOLS.can && MY_CAN < MPRules.GARDEN.canMax && !MY_ADMIN) return { kind: 'fillCan', x: fx, y: fy, text: `💧 물뿌리개 채우기 (E) · 지금 ${MY_CAN}/${MPRules.GARDEN.canMax}` }; }
     { const fe = TILES[fy * W + fx], wet = (tileAt(fx, fy) === T.WATER && !(fe && fe.k === 'bridge')) || (fe && fe.k === 'water') || (GFLOOR.size && isWater(GFLOOR.get(fy * W + fx))); if (wet && MY_NID && !build.on) return !MY_TOOLS.rod ? { kind: 'info', text: '🎣 물 · ' + TOOL_HINT('rod') } : { kind: 'fish', x: fx, y: fy, text: `낚시하기 (E)${WEATHER === 'rain' ? ' · 🌧 비 보너스' : ''}` }; } // 물을 바라보면 낚시
-    if (ONLINE && !build.on) for (const [bx, by] of [[Math.floor(ptx), Math.floor(pty)], [fx, fy]]) { const bi = by * W + bx, b = !TILES[bi] && MPRules.groundBit(tileAt, bx, by); if (b && !bitGoneC(bi)) return { kind: 'bit', x: bx, y: by, text: `${MPRules.BITS[b].name} 줍기` }; } // 바닥 재료: R로 줍기
+    if (ONLINE && !build.on) for (const [bx, by] of [[Math.floor(ptx), Math.floor(pty)], [fx, fy]]) { const bi = by * W + bx, b = !TILES[bi] && zoneAt(bx, by) !== 1 && MPRules.groundBit(tileAt, bx, by); if (b && !bitGoneC(bi)) return { kind: 'bit', x: bx, y: by, text: `${MPRules.BITS[b].name} 줍기` }; } // 바닥 재료: R로 줍기
+    if (treeAt(fx, fy) && ONLINE && !build.on && zoneAt(fx, fy) === 1) return { kind: 'info', text: '중립 지역 · 채집 불가' };
     if (treeAt(fx, fy) && ONLINE && !build.on) return MY_TOOLS.axe ? { kind: 'chop', x: fx, y: fy, hold: MPRules.NUM.chopSec * 1000, text: '🪓 나무 베기 · E 꾹 누르기 (목재 → 내 가방)' } : { kind: 'chop', x: fx, y: fy, hold: MPRules.NUM.chopHandSec * 1000, text: '✋ 맨손으로 나무 베기 · E 꾹 (도끼가 있으면 빨라요)' }; // 누구나 어디서든
     { const P = ONLINE && !build.on && !treeAt(fx, fy) && MPRules.plantKind(tileAt(fx, fy), fx, fy); if (P && !pickedNow(fy * W + fx)) return { kind: 'gather', x: fx, y: fy, hold: MPRules.NUM.gatherSec * 1000, text: `${P.mat === 'm_flower' ? '🌸 꽃 따기' : '🌿 ' + P.name + ' 뜯기'} · E 꾹` }; } // 풀·꽃 채집
     if (ONLINE && !build.on && !TILES[fy * W + fx] && !treeAt(fx, fy) && tileAt(fx, fy) === T.GRASS) { const ow = ownerOf(terrAt(fx, fy)), sap = (MY_BAG.m_sapling > 0 || MY_ADMIN) && (!ow || ow === MY_NID); // 빈 풀밭: 괭이질(꾹) · 묘목 심기(톡)
@@ -3433,11 +3445,18 @@
   const homePortal = () => portalOf(home) || MPRules.portalSpot(home, tileAt);
   function goHome() {
     if (player.scene === 'sky') { descend(); return; }
+    const mine = myView && terrs[myView.me.capital];
+    if (!mine && ZINFO && ZINFO.spawns && ZINFO.spawns.length) { // 나라 없음: 가까운 중립 광장으로
+      const sp = ZINFO.spawns.slice().sort((a, b) => Math.hypot(a[0] * TILE - player.x, a[1] * TILE - player.y) - Math.hypot(b[0] * TILE - player.x, b[1] * TILE - player.y))[0];
+      player.x = sp[0] * TILE + 16; player.y = sp[1] * TILE + 16;
+      if (!free(player.x, player.y, null)) teleportTo(sp[0], sp[1]);
+      lastTerr = null; netTp = true; step.on = false; toast('중립 광장'); return;
+    }
     const hp = homePortal();
     player.x = hp[0] * TILE + 16; player.y = (hp[1] + 1) * TILE + 16;
     if (!free(player.x, player.y, null)) teleportTo(hp[0], hp[1] + 1);
     lastTerr = null; netTp = true; step.on = false;
-    toast(`우리 수도 ${home.name}(으)로 돌아왔어요`);
+    toast(`${home.name}`);
   }
 
   // ------------------------------------------------------------ 지도 이미지 (미니맵·세계 지도)
@@ -3451,7 +3470,10 @@
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
       const i = y * W + x, t = GCLEAR.has(i) && terrain[i] === T.MOUNTAIN ? T.GRASS : terrain[i], o = terr[i];
       let c3 = base[t];
+      const zz = zone ? zone[i] : 2;
       if (o !== 65535 && o > 0 && gone[o]) c3 = [52, 30, 88];
+      else if (!c3 && zz === 1) c3 = t === T.FOREST ? [206, 214, 190] : [234, 232, 216]; // 중립: 옅은 흰빛
+      else if (!c3 && zz >= 3) { const k = t === T.FOREST ? 0.82 : 1; c3 = (zz === 5 ? [150, 52, 70] : zz === 4 ? [176, 86, 92] : [206, 132, 124]).map((v) => v * k); } // 몬스터: 붉은빛 (깊을수록 진하게)
       else if (!c3) {
         const tt = terrs[o];
         const own = tt ? ownerOf(o) : null;
