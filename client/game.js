@@ -1918,6 +1918,8 @@
   }
   // ------------------------------------------------------------ 내 가방 · 거래 (메이플식)
   let MY_BAG = {};
+  let MY_INV = MPRules.newInv(); // 칸 가방 (서버가 보내 줌): s 가방 18칸 · h 도구칸 6칸 · hand 든 칸
+  function onInv() { /* 칸 가방 화면 (R/F/M 묶음에서 그림) */ }
   function matIcon(g, k, W2, H2) { // 재료 그림 (2px 도트)
     const s2 = Math.max(2, Math.floor(W2 / 24)), R = (c, x, y, w, h) => { g.fillStyle = c; g.fillRect(W2 / 2 + x * s2, H2 / 2 + y * s2, w * s2, h * s2); };
     const ui = k === 'm_stone' ? UIIMG.mat_stone : k === 'm_ore' ? UIIMG.mat_ore : k === 'm_wood' ? UIIMG.mat_log : k === 'm_flower' ? UIIMG.mat_flower : null; // 사용자 그림 (돌·광석)
@@ -3494,7 +3496,7 @@
         if (m.picked) { PICKED.clear(); const t0 = Date.now(); for (const i of m.picked) PICKED.set(i, t0); } // 뜯긴 풀·꽃
         if (m.bgm) { SND.setFiles(m.bgm.files); BGM_CUR = m.bgm.cur && m.bgm.cur.startsWith('f:') ? 'f:/bgm/' + m.bgm.cur.slice(2) : (m.bgm.cur || 'peace'); }
         if (m.name) { player.name = m.name; nameSet = !!m.nameSet; renamesLeft = m.renamesLeft; tagW.clear(); renderNameBox(); }
-        player.carry = m.carry || null; player.look.red = m.red | 0; jailUntil = m.jailUntil || 0; MY_TOOLS = m.tools || {}; MY_CAN = m.can ?? MPRules.GARDEN.canMax; CHP.clear(); for (const [k, v] of Object.entries(m.chp || {})) CHP.set(+k, v); MY_JOB = m.job || null; PV.hp = m.hp ?? HPMAX; player.hp = PV.hp; loadPfxW(); /* 전투 이펙트 미리 불러 둠 (첫 공격부터 보이게) */ MY_FRAGS = new Set(m.myFrags || []); MY_SIDE = m.side || null; FRAGS = m.frags || []; LOOTS.clear(); for (const L of m.loot || []) LOOTS.set(L.id, L); MY_PCOIN = m.pcoin | 0; MY_HATS = m.hats || {}; MY_BAG = m.bag || {}; if (player.look.hat && !MY_HATS[player.look.hat]) player.look.hat = ''; renderInv();
+        player.carry = m.carry || null; player.look.red = m.red | 0; jailUntil = m.jailUntil || 0; MY_TOOLS = m.tools || {}; if (m.inv) MY_INV = m.inv; MY_CAN = m.can ?? MPRules.GARDEN.canMax; CHP.clear(); for (const [k, v] of Object.entries(m.chp || {})) CHP.set(+k, v); MY_JOB = m.job || null; PV.hp = m.hp ?? HPMAX; player.hp = PV.hp; loadPfxW(); /* 전투 이펙트 미리 불러 둠 (첫 공격부터 보이게) */ MY_FRAGS = new Set(m.myFrags || []); MY_SIDE = m.side || null; FRAGS = m.frags || []; LOOTS.clear(); for (const L of m.loot || []) LOOTS.set(L.id, L); MY_PCOIN = m.pcoin | 0; MY_HATS = m.hats || {}; MY_BAG = m.bag || {}; if (player.look.hat && !MY_HATS[player.look.hat]) player.look.hat = ''; renderInv();
         setTimeout(() => { if ((MY_BAG.ms_root_0 | 0) > 0 && !(MY_SKILLS.root > 0)) toast('✨ 가방에 깨달음의 마법석이 있어요 · 오른쪽 아래 작은 마법석 버튼(K)을 눌러 가운데 칸에 끼워 보세요'); }, 4000); // 첫 마법 안내
         if (m.roomEdits) for (const [id, e] of Object.entries(m.roomEdits)) applyRoomEdit(id, e);
         if (m.groundEdits) { GFLOOR.clear(); GWALL.clear(); GCLEAR.clear(); GPROPS.clear(); applyGroundEdit({ set: m.groundEdits.floor, walls: m.groundEdits.walls, clear: m.groundEdits.clear, props: m.groundEdits.props }); invalidateChunks(); mapSig = ''; }
@@ -3596,11 +3598,11 @@
       case 'recipes': MPRules.applyRecipes(m.recipes || {}); if (!$('craftBox').hidden) openCraft(); break; // 관리자가 조합법을 고침
       case 'mapReset': toast('🌍 맵이 처음 상태로 돌아갔어요 · 다시 불러오는 중…'); setTimeout(() => location.reload(), 1600); break;
       case 'castOk': { if (m.mana != null) { MANA.v = m.mana; MANA.at = Date.now(); } if (m.cd) { SKCD[m.slot] = performance.now() + m.cd * 1000; SKCDLEN[m.slot] = m.cd * 1000; } if (m.text) toast(m.text); break; }
-      case 'bag': MY_BAG = m.bag || {}; if (!$('profile').hidden) renderProfile(); if (!$('bagBox').hidden) openBag(); if (!$('shopBox').hidden) renderShop(); if (CRAFT.after) { cfFill(CRAFT.after); CRAFT.after = null; } if (!$('craftBox').hidden) openCraft(); break;
+      case 'bag': MY_BAG = m.bag || {}; if (m.inv) MY_INV = m.inv; if (m.tools) MY_TOOLS = m.tools; onInv(); if (!$('profile').hidden) renderProfile(); if (!$('bagBox').hidden) openBag(); if (!$('shopBox').hidden) renderShop(); if (CRAFT.after) { cfFill(CRAFT.after); CRAFT.after = null; } if (!$('craftBox').hidden) openCraft(); break;
       case 'tradeReq': $('trqText').textContent = `${m.name}님이 거래를 신청했어요`; $('tradeReq').hidden = false; $('tradeReq').dataset.from = m.from; SND.play('ok'); clearTimeout(window.__trq); window.__trq = setTimeout(() => { $('tradeReq').hidden = true; }, 25000); break;
       case 'tradeOpen': $('tradeReq').hidden = true; openTrade(m); break;
       case 'tradeState': if (m.tid === TRADE.tid) { TRADE.offer = m.offer; TRADE.ready = m.ready; TRADE.go = m.go; renderTrade(); } break;
-      case 'tradeDone': if (m.tid === TRADE.tid) { MY_PCOIN = m.pcoin | 0; MY_BAG = m.bag || {}; MY_HATS = m.hats || {}; MY_TOOLS = m.tools || {}; if (player.look.hat && !MY_HATS[player.look.hat]) { player.look.hat = ''; saveLook(); } renderInv(); $('trade').hidden = true; TRADE.tid = null; toast('🤝 거래 완료!'); SND.play('coin'); } break;
+      case 'tradeDone': if (m.tid === TRADE.tid) { MY_PCOIN = m.pcoin | 0; MY_BAG = m.bag || {}; if (m.inv) MY_INV = m.inv; MY_HATS = m.hats || {}; MY_TOOLS = m.tools || {}; onInv(); if (player.look.hat && !MY_HATS[player.look.hat]) { player.look.hat = ''; saveLook(); } renderInv(); $('trade').hidden = true; TRADE.tid = null; toast('🤝 거래 완료!'); SND.play('coin'); } break;
       case 'tradeEnd': if (m.tid === TRADE.tid) { $('trade').hidden = true; TRADE.tid = null; toast(m.text); } break;
       case 'job': MY_JOB = m.job || null; toast(m.text); SND.play('war'); break;
       case 'contract': openContract(m); break;

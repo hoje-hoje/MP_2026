@@ -84,6 +84,7 @@
     cropSellMe: 0.2, // 작물 판 값: 나라 80% · 판 사람 20% (내 코인). 물고기는 내 가방 → 100% 내 코인
     tradeSlots: 6, tradeTiles: 2,
     pvp: { on: false, hp: 100, /* on: false = 플레이어끼리 싸우기 꺼 둠 (나중에 싸움 방식 정하면 켬) */ respawnSec: 10, invMs: 3000, regenAfterMs: 6000, regen: 3, dropPct: 0.3, lootMin: 3, crit: 0.1 },
+    dropMin: 60, // 땅에 떨어진 물건·보자기: 60분 뒤 사라짐 (12/8 대개편)
     weaponDay: 3, digCoin: 15, digPerDay: 40,
     maxAlly: 3, rainChance: 0.18, allyMeetTiles: 3,
     fishPerDay: 40, fishBite: [2.5, 6.5], fishRainK: 0.6, mineHoldMs: 2400,
@@ -925,5 +926,68 @@
     torchBag: { r: 150, a: 0.9, c: '#ffb050', flick: 0.1 }, self: { r: 75, a: 0.45, c: null }, lightBuff: { r: 240, a: 1, c: '#fff0b0', flick: 0.03 },
     spell: { r: 130, a: 0.9 }, flash: { r: 150, a: 0.8 }, rootFlash: { r: 520, a: 1 },
   };
-  return { MAGIC_COMBAT, MAGIC_PFX, MAGIC_PAL, GARDEN, LIGHT_OF, FISH_W0, applyTune, magicCost, fishOdds, applyRecipes, normGrid, lastRegen, stillPicked, SDK, GRID_KEY, BUILD_RECIPE, matchGrid, gridKey, STATS, statsOf, MANA, MAGIC, MAGIC_BASE, MAGIC_HIDDEN, MAGIC_EL, MAGIC_TIER, magicEl, stoneKey, stoneName, hiddenOpen, magicPre, canLearn, RECIPES, RECIPE_BY, MATS, MAT_NAME, costOf, costText, plantKind, STORY, WEAPONS, JOBS, HAT_PRICE, TOOLS, weatherOf, FISH, COLORS, CROPS, BUILD, BUILD_BY, THEMES, normItems, tileItem, World, NUM, RACES, FRONTS, notorietyTier, notorietyBadge, frontName, terrName, nameAll, genSudoku, checkSudoku, genSlide, checkSlide, slideNext, minPerFront, okMin, portalSpot, teamColor, emptyState, sameAnswer, hash, treeKind, storageSpot, mineSpot, T };
+  // ---------------------------------------------------------- 칸 가방 (12/8 대개편)
+  // 가방 18칸(s) + 도구칸 6칸(h, 화면 번호 1~6) · 0번 = 빈손 (칸 없음). hand = 지금 든 칸 번호 0~6
+  // 칸 하나 = null 또는 { id, n } (도구는 { id, n: 1, dur }). 돈(내 코인)은 칸 밖 지갑
+  const INV = { bag: 18, hot: 6, stack: 30 };
+  // 도구 = 가방 칸에 들어가는 물건 (한 칸에 1개). dur = 내구도 (성공한 작업 1번 = 1). 0이 되면 사라짐
+  const TOOL_ITEMS = {
+    t_axe: { tool: 'axe', name: '돌 도끼', dur: 20 }, t_axe2: { tool: 'axe', name: '철 도끼', dur: 40, lv: 2 },
+    t_pick: { tool: 'pick', name: '돌 곡괭이', dur: 20 }, t_pick2: { tool: 'pick', name: '철 곡괭이', dur: 40, lv: 2 },
+    t_shovel: { tool: 'shovel', name: '돌 삽', dur: 20 }, t_shovel2: { tool: 'shovel', name: '철 삽', dur: 40, lv: 2 },
+    t_hoe: { tool: 'hoe', name: '돌 괭이', dur: 20 }, t_hoe2: { tool: 'hoe', name: '철 괭이', dur: 40, lv: 2 },
+    t_rod: { tool: 'rod', name: '낚싯대', dur: 20 }, t_rod2: { tool: 'rod', name: '철 낚싯대', dur: 40, lv: 2 },
+    t_staff: { tool: 'staff', name: '지팡이', dur: 10 },
+    t_can: { tool: 'can', name: '물뿌리개', dur: 40 }, // (예전 밭용, 밭 건물이 생기면 없앰)
+  };
+  const OLD_TOOL = { axe: 't_axe', pick: 't_pick', shovel: 't_shovel', hoe: 't_hoe', rod: 't_rod', can: 't_can' }; // 예전 acc.tools → 새 도구 물건
+  const isTool = (id) => !!TOOL_ITEMS[id];
+  const stackMax = (id) => (isTool(id) ? 1 : INV.stack);
+  const newInv = () => ({ s: Array(INV.bag).fill(null), h: Array(INV.hot).fill(null), hand: 0 });
+  const cleanSlot = (q) => (q && typeof q.id === 'string' && q.n > 0 ? (isTool(q.id) ? { id: q.id, n: 1, dur: Math.max(1, Math.min(TOOL_ITEMS[q.id].dur, q.dur ?? TOOL_ITEMS[q.id].dur)) } : { id: q.id, n: Math.min(stackMax(q.id), q.n | 0) }) : null);
+  function normInv(v) { // 모양 맞추기 (저장된 값이 깨졌어도 안전하게)
+    const o = newInv(); if (!v) return o;
+    for (const k of ['s', 'h']) for (let i = 0; i < o[k].length; i++) o[k][i] = cleanSlot((v[k] || [])[i]);
+    o.hand = Math.max(0, Math.min(INV.hot, v.hand | 0)); return o;
+  }
+  const invCount = (inv, id) => { let n = 0; for (const q of inv.s) if (q && q.id === id) n += q.n; for (const q of inv.h) if (q && q.id === id) n += q.n; return n; };
+  function invCounts(inv) { const o = {}; for (const q of [...inv.h, ...inv.s]) if (q) o[q.id] = (o[q.id] || 0) + q.n; return o; } // 개수만 (예전 가방 모양)
+  function invRoom(inv, id) { const mx = stackMax(id); let r = 0; for (const q of [...inv.s, ...inv.h]) r += !q ? mx : q.id === id && !isTool(id) ? mx - q.n : 0; return r; } // 더 넣을 수 있는 개수
+  // 넣기: 같은 물건 칸 채우기 → 빈 가방 칸 → 빈 도구칸. 못 넣은 개수를 돌려줌
+  function invAdd(inv, id, n, dur) {
+    n = n | 0; if (n <= 0) return 0; const mx = stackMax(id);
+    if (!isTool(id)) for (const arr of [inv.s, inv.h]) for (const q of arr) { if (n <= 0) break; if (q && q.id === id && q.n < mx) { const k = Math.min(n, mx - q.n); q.n += k; n -= k; } }
+    for (const arr of [inv.s, inv.h]) for (let i = 0; i < arr.length && n > 0; i++) if (!arr[i]) { const k = Math.min(n, mx); arr[i] = isTool(id) ? { id, n: 1, dur: dur ?? TOOL_ITEMS[id].dur } : { id, n: k }; n -= k; }
+    return n;
+  }
+  // 빼기: 가방 칸부터 (도구칸에 든 건 나중에). 모자라면 아무것도 안 빼고 false
+  function invTake(inv, id, n) {
+    n = n | 0; if (n <= 0) return true; if (invCount(inv, id) < n) return false;
+    for (const arr of [inv.s, inv.h]) for (let i = arr.length - 1; i >= 0 && n > 0; i--) { const q = arr[i]; if (q && q.id === id) { const k = Math.min(n, q.n); q.n -= k; n -= k; if (!q.n) arr[i] = null; } }
+    return true;
+  }
+  function invTakeMany(inv, need) { for (const [id, n] of Object.entries(need)) if (invCount(inv, id) < n) return false; for (const [id, n] of Object.entries(need)) invTake(inv, id, n); return true; }
+  // 칸 옮기기 (가방·도구칸·상자 공통): A[ai] → B[bi], n개 (없으면 전부). 같은 물건이면 합치고, 다른 물건이면 (전부 옮길 때만) 서로 바꿈
+  function slotMove(A, ai, B, bi, n) {
+    const a = A[ai]; if (!a) return false; n = n == null ? a.n : Math.max(1, Math.min(a.n, n | 0)); const b = B[bi];
+    if (A === B && ai === bi) return false;
+    if (!b) { if (n === a.n) { B[bi] = a; A[ai] = null; } else { B[bi] = Object.assign({}, a, { n }); a.n -= n; } return true; }
+    if (b.id === a.id && !isTool(a.id)) { const k = Math.min(n, stackMax(a.id) - b.n); if (k <= 0) return false; b.n += k; a.n -= k; if (!a.n) A[ai] = null; return true; }
+    if (n !== a.n) return false; A[ai] = b; B[bi] = a; return true;
+  }
+  // 정리: 같은 물건 합치고 이름 순서로 (빈칸은 뒤로)
+  function slotSort(arr) {
+    const cnt = {}, tools = [];
+    for (const q of arr) if (q) { if (isTool(q.id)) tools.push(q); else cnt[q.id] = (cnt[q.id] || 0) + q.n; }
+    const out = [...tools.sort((x, y) => (x.id < y.id ? -1 : 1))];
+    for (const id of Object.keys(cnt).sort()) { let n = cnt[id]; while (n > 0) { const k = Math.min(n, stackMax(id)); out.push({ id, n: k }); n -= k; } }
+    for (let i = 0; i < arr.length; i++) arr[i] = out[i] || null;
+    return out.length <= arr.length; // 넘치면 false (같은 칸 수라 넘칠 일은 없음)
+  }
+  const heldSlot = (inv) => (inv.hand > 0 ? inv.h[inv.hand - 1] : null); // 지금 손에 든 것 (빈손이면 null)
+  const heldTool = (inv, tool) => { const q = heldSlot(inv); return q && isTool(q.id) && TOOL_ITEMS[q.id].tool === tool ? q : null; };
+  // 예전 가방(개수)·도구(있음/없음) → 새 칸 가방. 넘치는 건 버림 (행사 전에 전체 초기화하니까)
+  function invFromOld(bag, tools) { const inv = newInv(); for (const k of Object.keys(tools || {})) if (tools[k] && OLD_TOOL[k]) invAdd(inv, OLD_TOOL[k], 1); for (const [k, v] of Object.entries(bag || {})) if (v > 0) invAdd(inv, k, v); return inv; }
+
+  return { INV, TOOL_ITEMS, OLD_TOOL, isTool, stackMax, newInv, normInv, invCount, invCounts, invRoom, invAdd, invTake, invTakeMany, slotMove, slotSort, heldSlot, heldTool, invFromOld, MAGIC_COMBAT, MAGIC_PFX, MAGIC_PAL, GARDEN, LIGHT_OF, FISH_W0, applyTune, magicCost, fishOdds, applyRecipes, normGrid, lastRegen, stillPicked, SDK, GRID_KEY, BUILD_RECIPE, matchGrid, gridKey, STATS, statsOf, MANA, MAGIC, MAGIC_BASE, MAGIC_HIDDEN, MAGIC_EL, MAGIC_TIER, magicEl, stoneKey, stoneName, hiddenOpen, magicPre, canLearn, RECIPES, RECIPE_BY, MATS, MAT_NAME, costOf, costText, plantKind, STORY, WEAPONS, JOBS, HAT_PRICE, TOOLS, weatherOf, FISH, COLORS, CROPS, BUILD, BUILD_BY, THEMES, normItems, tileItem, World, NUM, RACES, FRONTS, notorietyTier, notorietyBadge, frontName, terrName, nameAll, genSudoku, checkSudoku, genSlide, checkSlide, slideNext, minPerFront, okMin, portalSpot, teamColor, emptyState, sameAnswer, hash, treeKind, storageSpot, mineSpot, T };
 });
