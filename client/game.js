@@ -3634,7 +3634,7 @@
     try { const bin = atob(b64 || ''); for (let k = 0; k < FOG.length; k++) FOG[k] = (bin.charCodeAt(k >> 3) >> (k & 7)) & 1; } catch (e) { /* 깨진 값 = 다 가림 */ }
     fogT = -1; buildFog();
   }
-  function revealChunk(k) { if (!FOG || k < 0 || k >= FOG.length || FOG[k]) return; FOG[k] = 1; if (fogG) fogG.clearRect((k % FOG_W) * FOG_C, Math.floor(k / FOG_W) * FOG_C, FOG_C, FOG_C); }
+  function revealChunk(k) { if (!FOG || k < 0 || k >= FOG.length || FOG[k]) return; FOG[k] = 1; if (fogG) { const cx = k % FOG_W, cy = Math.floor(k / FOG_W); paintFog((cx - 1) * FOG_C, (cy - 1) * FOG_C, (cx + 2) * FOG_C, (cy + 2) * FOG_C); } }
   function revealAround(tx, ty) { // 서버와 같은 규칙으로 바로 밝힘 (서버가 저장·공유)
     if (!FOG || fogT === ty * 65536 + tx) return; fogT = ty * 65536 + tx;
     for (let cy = Math.max(0, Math.floor((ty - FOG_R) / FOG_C)); cy <= Math.min(FOG_H - 1, Math.floor((ty + FOG_R) / FOG_C)); cy++) for (let cx = Math.max(0, Math.floor((tx - FOG_R) / FOG_C)); cx <= Math.min(FOG_W - 1, Math.floor((tx + FOG_R) / FOG_C)); cx++) {
@@ -3642,16 +3642,35 @@
       if (Math.hypot(nx - tx, ny - ty) <= FOG_R) revealChunk(cy * FOG_W + cx);
     }
   }
+  // 희뿌연 구름 안개: 묶음 경계는 부드럽게 번지고(이웃 묶음 사이를 섞음 + 구름 무늬로 들쭉날쭉), 속은 하얀 구름이 지도를 거의 가림
+  let CLOUD = null;
+  function cloudNoise() { // 3겹 값 노이즈 (0~1), 한 번만 만듦
+    const N = new Float32Array(W * H), sm = (t) => t * t * (3 - 2 * t);
+    for (const [sc, wt, sd] of [[40, 0.55, 91], [16, 0.3, 92], [6, 0.15, 93]]) for (let y = 0; y < H; y++) { const gy = Math.floor(y / sc), ty = sm(y / sc - gy);
+      for (let x = 0; x < W; x++) { const gx = Math.floor(x / sc), tx = sm(x / sc - gx), a = hash(gx, gy, sd), b = hash(gx + 1, gy, sd), c = hash(gx, gy + 1, sd), e = hash(gx + 1, gy + 1, sd);
+        N[y * W + x] += wt * ((a + (b - a) * tx) * (1 - ty) + (c + (e - c) * tx) * ty); } }
+    return N;
+  }
+  function paintFog(x0, y0, x1, y1) {
+    x0 = Math.max(0, x0); y0 = Math.max(0, y0); x1 = Math.min(W, x1); y1 = Math.min(H, y1); if (x1 <= x0 || y1 <= y0) return;
+    if (!CLOUD) CLOUD = cloudNoise();
+    const img = fogG.createImageData(x1 - x0, y1 - y0), d = img.data, wd = x1 - x0;
+    const fv = (cx, cy) => (cx < 0 || cy < 0 || cx >= FOG_W || cy >= FOG_H || !FOG[cy * FOG_W + cx] ? 1 : 0);
+    for (let y = y0; y < y1; y++) { const fy = (y + 0.5) / FOG_C - 0.5, cy = Math.floor(fy), ay = fy - cy;
+      for (let x = x0; x < x1; x++) {
+        const o = terr[y * W + x]; if (o > 0 && o !== 65535 && MY_NID && ownerOf(o) === MY_NID) continue; // 우리 땅은 늘 맑음
+        const fx = (x + 0.5) / FOG_C - 0.5, cx = Math.floor(fx), ax = fx - cx, n = CLOUD[y * W + x];
+        let v = (fv(cx, cy) * (1 - ax) + fv(cx + 1, cy) * ax) * (1 - ay) + (fv(cx, cy + 1) * (1 - ax) + fv(cx + 1, cy + 1) * ax) * ay;
+        v = Math.min(1, Math.max(0, (v + (n - 0.5) * 0.5 - 0.3) / 0.45)); if (v <= 0) continue; v = v * v * (3 - 2 * v);
+        const i = ((y - y0) * wd + (x - x0)) * 4, l = n * 34; // 밝은 구름 ~ 살짝 푸른 그늘
+        d[i] = 196 + l; d[i + 1] = 203 + l; d[i + 2] = 216 + l * 0.8; d[i + 3] = Math.round(255 * v * (0.94 + n * 0.06));
+      } }
+    fogG.putImageData(img, x0, y0);
+  }
   function buildFog() {
     if (!FOG || !terrain) return;
     if (!fogCv) { fogCv = document.createElement('canvas'); fogG = fogCv.getContext('2d'); } fogCv.width = W; fogCv.height = H;
-    const img = fogG.createImageData(W, H), d = img.data;
-    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-      if (FOG[Math.floor(y / FOG_C) * FOG_W + Math.floor(x / FOG_C)]) continue;
-      const o = terr[y * W + x]; if (o > 0 && o !== 65535 && MY_NID && ownerOf(o) === MY_NID) continue;
-      const i = (y * W + x) * 4, dot = ((x * 7 + y * 13) % 97) === 0; d[i] = dot ? 70 : 21; d[i + 1] = dot ? 62 : 17; d[i + 2] = dot ? 96 : 31; d[i + 3] = 255; // 검은 안개 + 드문 별빛 점
-    }
-    fogG.putImageData(img, 0, 0);
+    paintFog(0, 0, W, H);
   }
   const fogOn = () => fogCv && FOG && !MY_ADMIN;
   const fogHid = (x, y) => { if (!fogOn() || FOG[Math.floor(y / FOG_C) * FOG_W + Math.floor(x / FOG_C)]) return false; const o = terr[Math.floor(y) * W + Math.floor(x)]; return !(o > 0 && o !== 65535 && MY_NID && ownerOf(o) === MY_NID); }; // 안개 속 = 포털 점도 안 보임
@@ -3722,7 +3741,7 @@
     mg.imageSmoothingEnabled = false;
     mg.drawImage(mapImg, tx - span / 2, ty - span / 2, span, span, 0, 0, s, s);
     if (netOn && lastSent) revealAround(Math.floor(tx), Math.floor(ty));
-    if (fogOn()) mg.drawImage(fogCv, tx - span / 2, ty - span / 2, span, span, 0, 0, s, s);
+    if (fogOn()) { mg.imageSmoothingEnabled = true; mg.drawImage(fogCv, tx - span / 2, ty - span / 2, span, span, 0, 0, s, s); mg.imageSmoothingEnabled = false; }
     const k = s / span;
     mg.fillStyle = 'rgba(255,255,255,0.85)';
     for (const b of others('ground', null)) { const bx = (b.x / TILE - tx + span / 2) * k, by = (b.y / TILE - ty + span / 2) * k; if (bx > 0 && by > 0 && bx < s && by < s) mg.fillRect(bx - 2, by - 2, 4, 4); }
@@ -3758,7 +3777,7 @@
   function drawBig() {
     bg.imageSmoothingEnabled = false;
     bg.drawImage(mapImg, 0, 0, big.width, big.height);
-    if (fogOn()) bg.drawImage(fogCv, 0, 0, big.width, big.height);
+    if (fogOn()) { bg.imageSmoothingEnabled = true; bg.drawImage(fogCv, 0, 0, big.width, big.height); bg.imageSmoothingEnabled = false; }
     const k = big.width / W;
     bg.fillStyle = '#ffffff';
     if (player.scene === 'ground') for (const b of others('ground', null)) bg.fillRect(b.x / TILE * k - 1.5, b.y / TILE * k - 1.5, 3, 3);
