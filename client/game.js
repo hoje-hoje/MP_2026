@@ -1477,10 +1477,10 @@
     fist: { pv: [3, 3], noRot: true, px: ['.KKKK.', 'KssssK', 'KsWssK', 'KssssK', 'KssssK', '.KKKK.'] },
   };
   for (const k in TOOL) TOOL[k].cv = pxRows(TOOL[k].px, k === 'fist' ? Object.assign({}, TPAL, { s: '#ffd2ae', W: '#fff4e8' }) : TPAL);
-  // 도구 그림: 사용자 마크 도구 리스프라이트(assets/tools/철_*) — 대각선 그림이라 손에 들 때 45° 돌려 세움
+  // 도구 그림: 닌자 어드벤처 도구(assets/tools/iron_*, CC0) — 대각선 그림이라 손에 들 때 45° 돌려 세움 · 칼·단검은 위의 도트 그림 그대로
   TOOL.can = { pv: [1, 6], noRot: true, px: ['...SSS.....', '..S...S....', '.SSSSSSS..S', 'SLWLLLLDS.S', 'SLWLLLLDSS.', 'SLLLLLLDS..', 'SLLLLLLDS..', 'SDDDDDDDS..', '.SSSSSSS...'] }; TOOL.can.cv = pxRows(TOOL.can.px, Object.assign({}, TPAL, { L: '#6fb6e8', W: '#d8f1ff', D: '#3f7fb8', S: '#2b2340' }));
   TOOL.hoe = { pv: [2, 12], px: ['SSS.', '..S.', '..b.', '..b.', '..b.', '..b.', '..b.', '..b.'] }; TOOL.hoe.cv = pxRows(TOOL.hoe.px, TPAL);
-  for (const [k, f] of [['axe', 'iron_axe'], ['pick', 'iron_pick'], ['shovel', 'iron_shovel'], ['sword', 'iron_sword'], ['dagger', 'stone_sword'], ['hoe', 'iron_hoe']]) { const im = new Image(); im.onload = () => { const c = document.createElement('canvas'); c.width = im.width; c.height = im.height; c.getContext('2d').drawImage(im, 0, 0); Object.assign(TOOL[k], { cv: c, pv: [2, im.height - 2], diag: true }); }; im.src = `assets/tools/${f}.png`; }
+  for (const [k, f] of [['axe', 'iron_axe'], ['pick', 'iron_pick'], ['shovel', 'iron_shovel'], ['hoe', 'iron_hoe']]) { const im = new Image(); im.onload = () => { const c = document.createElement('canvas'); c.width = im.width; c.height = im.height; c.getContext('2d').drawImage(im, 0, 0); Object.assign(TOOL[k], { cv: c, pv: [2, im.height - 2], diag: true }); }; im.src = `assets/tools/${f}.png`; }
   const ACT_TOOL = { chop: 'axe', hit: 'axe', mine: 'pick', dig: 'pick', fish: 'rod', farm: 'shovel', till: 'hoe', water: 'can' };
   function drawHeldOn(g, o) { // 손에 든 도구 (가방 그림 그대로 2배): 바꾸면 바로 보임
     const id = o === player ? (heldQ() || {}).id : o.held, im = id && TOOL_IM[id]; if (!im) return;
@@ -3062,7 +3062,7 @@
 
   // ------------------------------------------------------------ 칸 가방 · 도구칸 · R/F/M (12/8 대개편)
   // R = 손에 든 것 쓰기 (빈손 = 줍기) · F = 도구칸 0→1→…→6→0 · M = 말 걸기·열기 (없으면 가방) · E = 비석 던전 (나중)
-  const TOOL_IMG = { t_axe: 'stone_axe', t_axe2: 'iron_axe', t_pick: 'stone_pick', t_pick2: 'iron_pick', t_shovel: 'stone_shovel', t_shovel2: 'iron_shovel', t_hoe: 'stone_hoe', t_hoe2: 'iron_hoe', t_rod: 'rod_wood', t_rod2: 'rod_wood' };
+  const TOOL_IMG = { t_axe: 'stone_axe', t_axe2: 'iron_axe', t_pick: 'stone_pick', t_pick2: 'iron_pick', t_shovel: 'stone_shovel', t_shovel2: 'iron_shovel', t_hoe: 'stone_hoe', t_hoe2: 'iron_hoe', t_rod: 'stone_rod', t_rod2: 'iron_rod', t_can: 'can', t_staff: 'staff' };
   const TOOL_IM = {};
   for (const [id, f] of Object.entries(TOOL_IMG)) { const im = new Image(); im.onload = () => { TOOL_IM[id] = im; for (const b of document.querySelectorAll('#hotbar [data-hb]')) b.dataset.sig = ''; renderHotbar(); }; im.src = `assets/tools/${f}.png`; }
   const TOOL_USE = { axe: '나무 앞에서', pick: '산·바위 앞에서', shovel: '풀밭에서 땅 파기', hoe: '우리 땅 풀밭에서', rod: '물 앞에서', staff: '', can: '밭·묘목 앞에서' };
@@ -3073,7 +3073,6 @@
     const im = TOOL_IM[id] || (TOOL[T.tool] && TOOL[T.tool].cv); if (!im) return;
     const k = Math.max(1, Math.floor((Math.min(W2, H2) + 4) / Math.max(im.width, im.height))); // 정수배로 칸을 꽉 채움 (도트 안 깨짐)
     g.drawImage(im, Math.round((W2 - im.width * k) / 2), Math.round((H2 - im.height * k) / 2), im.width * k, im.height * k);
-    if (T.lv === 2 && T.tool === 'rod') { g.fillStyle = '#2b2340'; g.fillRect(W2 - 11, 3, 8, 8); g.fillStyle = '#c8ced8'; g.fillRect(W2 - 10, 4, 6, 6); } // 철 낚싯대 표시
   }
   function drawHandIcon(cv) { const g = cv.getContext('2d'), c = TOOL.fist.cv; g.clearRect(0, 0, cv.width, cv.height); g.imageSmoothingEnabled = false; const k = Math.max(1, Math.floor((cv.width - 8) / c.width)); g.drawImage(c, (cv.width - c.width * k) / 2, (cv.height - c.height * k) / 2, c.width * k, c.height * k); }
   const hand = () => MY_INV.hand | 0;
