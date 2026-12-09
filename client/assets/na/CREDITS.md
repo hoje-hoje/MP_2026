@@ -8,3 +8,9 @@
 - 하늘 신전 장식 (같은 팩, TilesetHouse·TilesetWater·Interior/TilesetInteriorFloor 에서 잘라냄): statue_orb, statue_lion, pillar_na, plant, arch, banner0~6, pool, floor_palace, brick
 - water.png (TilesetWater, 물가 자동 타일)
 - emote0~7.png (Ui/Emote 6,29,27,18,22,25,15,8: 감정표현 1~8번 키)
+- bld/ 건물 바깥 (같은 팩 Backgrounds/Tilesets 에서 잘라냄, 12/9 건물 후보에서 고른 것)
+  - barn.png = TilesetHouse (400,224)-(464,300) 나무 창고 → 나라 저장소
+  - shop.png = TilesetHouse (256,0)-(304,48) 파란 간판 가게 → 중립 광장 꾸미기 가게
+  - house.png = TilesetHouse (0,0)-(64,48) 주황 초가집 → 중립 광장 집
+  - ruin_a/b/c.png = TilesetVillageAbandoned (0,0)-(64,48) · (192,96)-(256,174) · (256,80)-(320,168) 이끼 낀 폐가 → 몬스터 지역
+  - barrel.png = TilesetElement (16,0) 통 · crate.png = TilesetElement (64,144) 상자 → 저장소 레벨 장식
