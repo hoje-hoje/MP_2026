@@ -1565,7 +1565,9 @@
     g.drawImage(im, -Math.round(w * 0.25), -h + 6, w, h); g.restore(); g.imageSmoothingEnabled = p;
   }
   function drawToolOn(g, o, act, t) { // o = 캐릭터 (x, y는 발), 캐릭터 48px(3배) 기준 손 위치
-    const k = TOOL[ACT_TOOL[act]]; if (!k) return;
+    const need = ACT_TOOL[act], hid = o === player ? (heldQ() || {}).id : o.held, ht = hid && MPRules.TOOL_ITEMS[hid];
+    if (!ht || ht.tool !== need) return; // 손에 든 도구가 맞을 때만 그림 (맨손이면 도구 안 나옴)
+    const k = TOOL[need]; if (!k) return;
     const face = o.face | 0, side = face === 2 ? -1 : 1, up = face === 1, down = face === 0;
     const hx = o.x + (up ? -15 : down ? 17 : 17 * side), hy = o.y - (down || up ? 8 : 10);
     let ang = 0.4;
@@ -3418,7 +3420,7 @@
     if (ONLINE && !build.on) { const f = TILES[fy * W + fx], G = MPRules.GARDEN; // 앞의 묘목·나무 / 우리 밭 물 주기
       const waterOpt = (f, grow) => { const wetNow = (f.wet || 0) > Date.now(), thirsty = !wetNow || (grow && !grow.wt); if (!MY_TOOLS.can || !thirsty) return null; return MY_CAN > 0 || MY_ADMIN ? { kind: 'water', x: fx, y: fy, text: `💧 물 주기 (E) · 남은 물 ${MY_ADMIN ? '∞' : MY_CAN}${grow && !grow.wt ? ' · 자라는 시간 30% 줄어요' : ''}` } : { kind: 'info', text: '💧 물뿌리개가 비었어요 · 물가에서 E로 채워요' }; };
       if (f && f.k === 'sapling' && f.tree) {
-        if (treeU(f.tree) >= 1) return { kind: 'chop', x: fx, y: fy, hold: (MY_TOOLS.axe ? MPRules.NUM.chopSec : MPRules.NUM.chopHandSec) * 1000, text: `🪓 다 자란 나무 베기 · E 꾹 (목재${MY_TOOLS.axe ? ' +' + G.treeWood : ' +1'} · 묘목이 잘 나와요)` };
+        if (treeU(f.tree) >= 1) return MY_TOOLS.axe ? { kind: 'chop', x: fx, y: fy, hold: MPRules.NUM.chopSec * 1000, text: `🪓 다 자란 나무 베기 · E 꾹 (목재 +${G.treeWood} · 묘목 잘 나옴)` } : { kind: 'info', text: '🪓 도끼를 손에 들기 (F · 숫자키) ➔ 베기' };
         return waterOpt(f, f.tree) || { kind: 'info', text: `🌳 나무 자라는 중 · ${fmtLeft(f.tree.d - (Date.now() - f.tree.at))} 남음${f.tree.wt ? ' · 💧' : ' · 물을 주면 빨라져요'}` };
       }
       if (MY_NID && f && f.k === 'farm' && f.n === MY_NID && !(f.crop && cropStage(f.crop) === 3) && (f.crop || !((f.wet || 0) > Date.now()))) { const w2 = waterOpt(f, f.crop); if (w2) return w2; }
@@ -3436,7 +3438,7 @@
         return MY_TOOLS.shovel ? { kind: 'hole', x: fx, y: fy, text: '메우기' } : { kind: 'info', text: '구덩이' }; } }
     if (MY_TOOLS.shovel && ONLINE && !build.on && !TILES[fy * W + fx] && !treeAt(fx, fy) && tileAt(fx, fy) === T.GRASS && zoneAt(fx, fy) !== 1) { const ow = ownerOf(terrAt(fx, fy)); if (!ow || ow === MY_NID) return { kind: 'hole', x: fx, y: fy, text: '땅 파기' }; } // 삽을 들면 땅 파기가 먼저
     if (treeAt(fx, fy) && ONLINE && !build.on && zoneAt(fx, fy) === 1) return { kind: 'info', text: '중립 지역 · 채집 불가' };
-    if (treeAt(fx, fy) && ONLINE && !build.on) return MY_TOOLS.axe ? { kind: 'chop', x: fx, y: fy, hold: MPRules.NUM.chopSec * 1000, text: '🪓 나무 베기 · E 꾹 누르기 (목재 → 내 가방)' } : { kind: 'chop', x: fx, y: fy, hold: MPRules.NUM.chopHandSec * 1000, text: '✋ 맨손으로 나무 베기 · E 꾹 (도끼가 있으면 빨라요)' }; // 누구나 어디서든
+    if (treeAt(fx, fy) && ONLINE && !build.on) return MY_TOOLS.axe ? { kind: 'chop', x: fx, y: fy, hold: MPRules.NUM.chopSec * 1000, text: '🪓 나무 베기 · E 꾹 (목재 ➔ 가방)' } : { kind: 'info', text: '🪓 도끼를 손에 들기 (F · 숫자키) ➔ 베기' }; // 맨손으론 못 벰
     { const P = ONLINE && !build.on && !treeAt(fx, fy) && MPRules.plantKind(tileAt(fx, fy), fx, fy); if (P && !pickedNow(fy * W + fx)) return { kind: 'gather', x: fx, y: fy, hold: MPRules.NUM.gatherSec * 1000, text: `${P.mat === 'm_flower' ? '🌸 꽃 따기' : '🌿 ' + P.name + ' 뜯기'} · E 꾹` }; } // 풀·꽃 채집
     if (ONLINE && !build.on && !TILES[fy * W + fx] && !treeAt(fx, fy) && tileAt(fx, fy) === T.GRASS) { const ow = ownerOf(terrAt(fx, fy)); // 빈 풀밭: 괭이질(꾹)
       if (MY_TOOLS.hoe && MY_NID && ow === MY_NID) return { kind: 'till', x: fx, y: fy, hold: MPRules.GARDEN.tillSec * 1000, text: '괭이로 일구기' }; }
@@ -3634,7 +3636,25 @@
     try { const bin = atob(b64 || ''); for (let k = 0; k < FOG.length; k++) FOG[k] = (bin.charCodeAt(k >> 3) >> (k & 7)) & 1; } catch (e) { /* 깨진 값 = 다 가림 */ }
     fogT = -1; buildFog();
   }
-  function revealChunk(k) { if (!FOG || k < 0 || k >= FOG.length || FOG[k]) return; FOG[k] = 1; if (fogG) { const cx = k % FOG_W, cy = Math.floor(k / FOG_W); paintFog((cx - 1) * FOG_C, (cy - 1) * FOG_C, (cx + 2) * FOG_C, (cy + 2) * FOG_C); } }
+  // 바다·큰 호수 묶음(8×8칸이 다 물)은 가장 가까운 땅 묶음을 따라감 ➔ 해안을 밝히면 그 앞바다가 지도 끝까지 열림
+  let SEA_OWN = null, SEA_BY = null;
+  function seaOwners() {
+    const N = FOG_W * FOG_H, own = new Int32Array(N).fill(-2), q = new Int32Array(N); let qh = 0, qt = 0; SEA_BY = new Map();
+    for (let cy = 0; cy < FOG_H; cy++) for (let cx = 0; cx < FOG_W; cx++) { let wet = true;
+      for (let y = cy * FOG_C; wet && y < Math.min(H, cy * FOG_C + FOG_C); y++) for (let x = cx * FOG_C; x < Math.min(W, cx * FOG_C + FOG_C); x++) { const t = terrain[y * W + x]; if (t !== T.VOID && t !== T.WATER) { wet = false; break; } }
+      const k = cy * FOG_W + cx; if (!wet) { own[k] = k; q[qt++] = k; } }
+    while (qh < qt) { const k = q[qh++], cx = k % FOG_W, cy = Math.floor(k / FOG_W);
+      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const nx = cx + dx, ny = cy + dy; if (nx < 0 || ny < 0 || nx >= FOG_W || ny >= FOG_H) continue; const j = ny * FOG_W + nx; if (own[j] !== -2) continue;
+        own[j] = own[k]; q[qt++] = j; if (!SEA_BY.has(own[k])) SEA_BY.set(own[k], []); SEA_BY.get(own[k]).push(j); } }
+    SEA_OWN = own;
+  }
+  const fogVis = (k) => !!(FOG[k] || (SEA_OWN && SEA_OWN[k] >= 0 && SEA_OWN[k] !== k && FOG[SEA_OWN[k]]));
+  function revealChunk(k) {
+    if (!FOG || k < 0 || k >= FOG.length || FOG[k]) return; FOG[k] = 1; if (!fogG) return;
+    let x0 = k % FOG_W, y0 = Math.floor(k / FOG_W), x1 = x0, y1 = y0;
+    for (const j of (SEA_BY && SEA_BY.get(k)) || []) { const cx = j % FOG_W, cy = Math.floor(j / FOG_W); x0 = Math.min(x0, cx); y0 = Math.min(y0, cy); x1 = Math.max(x1, cx); y1 = Math.max(y1, cy); }
+    paintFog((x0 - 1) * FOG_C, (y0 - 1) * FOG_C, (x1 + 2) * FOG_C, (y1 + 2) * FOG_C);
+  }
   function revealAround(tx, ty) { // 서버와 같은 규칙으로 바로 밝힘 (서버가 저장·공유)
     if (!FOG || fogT === ty * 65536 + tx) return; fogT = ty * 65536 + tx;
     for (let cy = Math.max(0, Math.floor((ty - FOG_R) / FOG_C)); cy <= Math.min(FOG_H - 1, Math.floor((ty + FOG_R) / FOG_C)); cy++) for (let cx = Math.max(0, Math.floor((tx - FOG_R) / FOG_C)); cx <= Math.min(FOG_W - 1, Math.floor((tx + FOG_R) / FOG_C)); cx++) {
@@ -3655,7 +3675,8 @@
     x0 = Math.max(0, x0); y0 = Math.max(0, y0); x1 = Math.min(W, x1); y1 = Math.min(H, y1); if (x1 <= x0 || y1 <= y0) return;
     if (!CLOUD) CLOUD = cloudNoise();
     const img = fogG.createImageData(x1 - x0, y1 - y0), d = img.data, wd = x1 - x0;
-    const fv = (cx, cy) => (cx < 0 || cy < 0 || cx >= FOG_W || cy >= FOG_H || !FOG[cy * FOG_W + cx] ? 1 : 0);
+    if (!SEA_OWN) seaOwners();
+    const fv = (cx, cy) => (fogVis(Math.min(FOG_H - 1, Math.max(0, cy)) * FOG_W + Math.min(FOG_W - 1, Math.max(0, cx))) ? 0 : 1); // 지도 밖은 끝 칸을 따라감
     for (let y = y0; y < y1; y++) { const fy = (y + 0.5) / FOG_C - 0.5, cy = Math.floor(fy), ay = fy - cy;
       for (let x = x0; x < x1; x++) {
         const o = terr[y * W + x]; if (o > 0 && o !== 65535 && MY_NID && ownerOf(o) === MY_NID) continue; // 우리 땅은 늘 맑음
@@ -3673,7 +3694,7 @@
     paintFog(0, 0, W, H);
   }
   const fogOn = () => fogCv && FOG && !MY_ADMIN;
-  const fogHid = (x, y) => { if (!fogOn() || FOG[Math.floor(y / FOG_C) * FOG_W + Math.floor(x / FOG_C)]) return false; const o = terr[Math.floor(y) * W + Math.floor(x)]; return !(o > 0 && o !== 65535 && MY_NID && ownerOf(o) === MY_NID); }; // 안개 속 = 포털 점도 안 보임
+  const fogHid = (x, y) => { if (!fogOn() || fogVis(Math.floor(y / FOG_C) * FOG_W + Math.floor(x / FOG_C))) return false; const o = terr[Math.floor(y) * W + Math.floor(x)]; return !(o > 0 && o !== 65535 && MY_NID && ownerOf(o) === MY_NID); }; // 안개 속 = 포털 점도 안 보임
   let mapImg = null;
   function buildMapImage() {
     const c = document.createElement('canvas'); c.width = W; c.height = H;

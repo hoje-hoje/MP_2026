@@ -868,8 +868,9 @@ wss.on('connection', (ws) => {
       case 'chop': { // 나무 베기 (화면에서 2초 게이지가 찬 뒤 보냄)
         const x = m.x | 0, y = m.y | 0, i = tileIdx(x, y);
         if (zoneAt(x, y) === 1 && !world.s.tiles[i]) return send(ws, { t: 'err', text: NO_GATHER });
-        const axe = needTool(s, 'axe'); // 누구나 어디서든 · 맨손은 느리고 조금, 도끼는 빠르고 많이
-        if (now() - (s.lastChop || 0) < (axe ? NUM.chopSec : NUM.chopHandSec) * 900) return;
+        const axe = needTool(s, 'axe'); // 도끼를 손에 들어야만 벰
+        if (!axe) return send(ws, { t: 'err', text: '🪓 도끼를 손에 들기 (F · 숫자키) ➔ 베기' });
+        if (now() - (s.lastChop || 0) < NUM.chopSec * 900) return;
         { const e = world.s.tiles[i]; if (e && e.k === 'sapling' && nextTo(s, x, y)) { // 묘목이 다 자란 나무 → 베면 풀밭으로
           if (Date.now() - e.tree.at < e.tree.d) return send(ws, { t: 'err', text: '아직 다 자라지 않았어요' });
           s.lastChop = now(); delete world.s.tiles[i]; stat(s.acc, 'chop'); dirty = true; const got = axe ? MPRules.GARDEN.treeWood : 1, sap = Math.random() < MPRules.GARDEN.saplingChance + 0.25;
@@ -879,7 +880,7 @@ wss.on('connection', (ws) => {
         s.lastChop = now(); world.s.chopped[i] = 1; stat(s.acc, 'chop'); dirty = true;
         const got = axe ? NUM.woodPerTree : 1, sap = Math.random() < MPRules.GARDEN.saplingChance; addMat(s, 'm_wood', got); if (sap) addMat(s, 'm_sapling', 1); if (axe) wearTool(s, 'axe');
         const msg = JSON.stringify({ t: 'chopped', i }); for (const o of online.values()) if (o.ws.readyState === 1) o.ws.send(msg);
-        send(ws, { t: 'ok', text: `🪵 목재 +${got}${sap ? ' · 🌱 묘목 +1' : ''} (내 가방)${axe ? '' : ' · 도끼가 있으면 더 빠르고 많이 얻어요'}` });
+        send(ws, { t: 'ok', text: `🪵 목재 +${got}${sap ? ' · 🌱 묘목 +1' : ''} (내 가방)` });
         break;
       }
       case 'till': case 'water': case 'fillCan': case 'sapling': case 'hole': { // 텃밭: 괭이질 · 물 주기 · 물뿌리개 채우기 · 묘목 심기 · 삽으로 땅 파기
