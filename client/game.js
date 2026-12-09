@@ -195,6 +195,24 @@
   }
   // 건물 그림 (닌자 어드벤처 CC0, assets/na/bld): 중립 광장 = 꾸미기 가게 + 집 두 채, 몬스터 지역 = 이끼 낀 폐가
   // 안 부서지는 장식. 아래 두 줄만 막고(지붕 뒤로는 지나감), 서버는 벽 충돌을 따로 안 봄
+  // 중립 광장 꾸미기 (좀비고 맵에서 배운 원칙: 구역은 1칸 테두리로 감싸고 · 가운데는 비우고 장식은 가장자리 · 좌우 대칭 · 빛 웅덩이로 길 안내)
+  // 바닥: 돌길(cobble) 17×7칸 + 둘레 1칸 벽돌 연석(아래·좌·우 가운데는 3칸 입구) · 네 귀퉁이 + 가게 양옆 등불 · 아래 줄 화분 · 둘레 나무 비움. 모두 지나갈 수 있는 장식
+  const PAVE = new Map(); // 칸 번호 → 바닥 그림 (관리자가 깐 타일이 있으면 그게 먼저)
+  function plazaSquare(sx, sy, groundOk) {
+    const x0 = sx - 8, x1 = sx + 8, y0 = sy - 2, y1 = sy + 4;
+    for (let y = sy - 7; y <= y1 + 4; y++) for (let x = x0 - 3; x <= x1 + 3; x++) if (x >= 0 && y >= 0 && x < W && y < H) noTree[y * W + x] = 1; // 큰 나무 윗부분이 광장을 덮지 않게 아래로 넉넉히
+    const ok = (x, y) => x > 0 && y > 0 && x < W - 1 && y < H - 1 && groundOk(x, y) && zoneAt(x, y) === 1;
+    const gate = (x, y) => (y === y1 + 1 && Math.abs(x - sx) <= 1) || ((x === x0 - 1 || x === x1 + 1) && Math.abs(y - (y0 + 3)) <= 1);
+    for (let y = y0 - 1; y <= y1 + 1; y++) for (let x = x0 - 1; x <= x1 + 1; x++) {
+      if (!ok(x, y)) continue; const edge = x < x0 || x > x1 || y > y1 || y < y0;
+      if (y < y0) continue; // 위쪽은 건물 앞이라 테두리 없음
+      PAVE.set(y * W + x, edge && !gate(x, y) ? 'base:20' : 'base:19');
+    }
+    const lamp = (x, y) => { if (!ok(x, y)) return; sprites.push({ x: x * TILE + 16, y: y * TILE + 26, draw: (g, X, Y) => { lantern(g, X, Y); addLight(g, X, Y - 34, 'd_lantern'); } }); };
+    for (const [x, y] of [[x0, y0], [x1, y0], [x0, y1], [x1, y1], [sx - 2, y0], [sx + 2, y0]]) lamp(x, y);
+    const pot = (x, y) => { if (!ok(x, y)) return; sprites.push({ x: x * TILE + 16, y: y * TILE + 28, draw: (g, X, Y) => { g.fillStyle = 'rgba(0,0,0,0.16)'; ell(g, X, Y, 12, 4); spr(g, 'bush', X, Y); } }); };
+    for (const dx of [-5, 5]) { pot(sx + dx, y1); pot(sx + dx, y0); }
+  }
   function placeBuildings() {
     VILLAGE = [];
     if (!zone) return;
@@ -203,8 +221,10 @@
     const put = (key, x0, yb, w, onDraw) => { const im = ART['x_b_' + key], rows = im ? Math.ceil(im.height * 2 / TILE) : 3;
       block(x0, yb - 1, w, 2); for (let y = yb - rows; y <= yb + 1; y++) for (let x = x0 - 1; x <= x0 + w; x++) clearTrees(x, y, 0);
       sprites.push({ x: (x0 + w / 2) * TILE, y: (yb + 1) * TILE, draw: (g, x, y) => { pix(g, 'b_' + key, x, y, 2); if (onDraw) onDraw(g, x, y, rows * TILE); } }); };
+    PAVE.clear();
     for (const [sx, sy] of (ZINFO && ZINFO.spawns) || []) {
       clearTrees(sx, sy, 4); // 광장
+      plazaSquare(sx, sy, groundOk);
       if (fits(sx - 1, sy - 3, 3, 3, [1])) { put('shop', sx - 1, sy - 3, 3, (g, x, y, h) => sign(g, x, y - h - 14, '꾸미기 가게')); VILLAGE.push({ door: [sx, sy - 3] }); }
       if (fits(sx - 7, sy - 3, 4, 3, [1])) put('house', sx - 7, sy - 3, 4);
       if (fits(sx + 4, sy - 3, 4, 3, [1])) put('house', sx + 4, sy - 3, 4);
@@ -852,7 +872,7 @@
             if ((x + y) % 2 === 0) { g.fillStyle = '#5a3f9e'; g.fillRect(px + 4, py + 18, TILE - 8, 3); }
             break;
         }
-        { const gf = GFLOOR.get(y * W + x); if (gf) drawSheetTile(g, gf, px, py, TILE, x * TILE, y * TILE); } // 관리자가 깐 타일
+        { const gf = GFLOOR.get(y * W + x) || PAVE.get(y * W + x); if (gf) drawSheetTile(g, gf, px, py, TILE, x * TILE, y * TILE); } // 관리자가 깐 타일 · 광장 돌바닥
         if (x >= PILOT.x0 && y >= PILOT.y0 && x < PILOT.x1 && y < PILOT.y1) drawCliff(g, x, y, px, py); // 단차
         { const e = TILES[y * W + x]; if (e && (e.k === 'floor' || e.under)) g.drawImage(floorArtId(e.k === 'floor' ? tileItem(e) : e.under), px, py, TILE, TILE); else if (e && e.k === 'farm') g.drawImage(farmArt(nearCanal(x, y) || (e.wet || 0) > Date.now() || WEATHER === 'rain'), px, py, TILE, TILE); else if (e && e.k === 'water') g.drawImage(canalArt(canalMask(x, y)), px, py, TILE, TILE); else if (e && e.k === 'hole') g.drawImage(HOLE_CV, px, py, TILE, TILE); else if (e && e.k === 'bridge') { if (e.canal) g.drawImage(canalArt(canalMask(x, y)), px, py, TILE, TILE); drawBridgeTile(g, x, y, px, py, e.id); } } // 벽·장식 밑의 바닥도 · 밭 · 수로
         // 영토 색 + 국경선: 우리 나라는 진하게, 경계는 우리 나라 색 띠 / 나머지 경계는 흰 선
@@ -890,6 +910,7 @@
         const og = terrAt(x, y);
         if (og > 0 && gone[og]) continue;
         if (treeAt(x, y)) continue;
+        if (PAVE.has(y * W + x)) continue; // 광장 돌바닥 위엔 풀·그루터기 없음
         if (t === T.FOREST) {
           if (h >= 0.26 && h < 0.29) pix(g, h < 0.275 ? 'stump' : 'berry', px + 16, py + 30);
         } else if (t === T.GRASS) {
@@ -1018,6 +1039,10 @@
   // 각 나라 수도의 포털로 올라오고, 내려갈 땐 올라온 포털(=자기 나라 수도)로만 내려간다.
   // 직접 그린 바닥 무늬 (64×64, 2px 도트): 잔디·꽃밭·자갈길·나무 판자
   const GEN_FLOOR = {
+    // 광장 돌길: 따뜻한 돌색 · 검은 테두리 없이 더 어두운 같은 색으로 틈 · 왼쪽 위 밝은 면 (좀비고 맵에서 배운 칠하기)
+    plaza: (g) => { g.fillStyle = '#8f7f6f'; g.fillRect(0, 0, 64, 64); const C = ['#c4b19a', '#b8a48c', '#cdbba3', '#bfab93'];
+      for (let r = 0; r < 4; r++) for (let k = -1; k < 4; k++) { const w = 14 + ((hash(k, r, 51) * 3) | 0) * 2, x = k * 16 + (r % 2) * 8 + 1, y = r * 16 + 1; g.fillStyle = C[(hash(k, r, 52) * 4) | 0]; g.fillRect(x, y, w, 14); g.fillStyle = 'rgba(255,244,222,0.35)'; g.fillRect(x, y, w, 2); g.fillRect(x, y, 2, 14); g.fillStyle = 'rgba(80,60,40,0.22)'; g.fillRect(x, y + 12, w, 2); if (hash(k, r, 53) > 0.7) { g.fillStyle = 'rgba(120,150,80,0.45)'; g.fillRect(x + w - 4, y + 10, 4, 2); } } },
+    plaza_edge: (g) => { g.fillStyle = '#6f5a4a'; g.fillRect(0, 0, 64, 64); for (let r = 0; r < 4; r++) for (let k = -1; k < 3; k++) { const x = k * 32 + (r % 2) * 16 + 1, y = r * 16 + 1; g.fillStyle = hash(k, r, 54) > 0.5 ? '#9a7a62' : '#8c6e58'; g.fillRect(x, y, 30, 14); g.fillStyle = 'rgba(255,230,200,0.25)'; g.fillRect(x, y, 30, 2); g.fillStyle = 'rgba(40,25,15,0.25)'; g.fillRect(x, y + 12, 30, 2); } },
     lawn: (g) => { g.fillStyle = '#9edb86'; g.fillRect(0, 0, 64, 64); for (let i = 0; i < 70; i++) { const x = (hash(i, 1, 41) * 32 | 0) * 2, y = (hash(i, 2, 41) * 32 | 0) * 2; g.fillStyle = hash(i, 3, 41) > 0.5 ? '#8fd078' : '#b2e69a'; g.fillRect(x, y, 2, hash(i, 4, 41) > 0.6 ? 4 : 2); } },
     meadow: (g) => { GEN_FLOOR.lawn(g); g.fillStyle = 'rgba(70,140,60,0.18)'; g.fillRect(0, 0, 64, 64); const cols = ['#ff8fb1', '#ffd84d', '#ffffff', '#b197fc', '#ff6b6b']; for (let i = 0; i < 16; i++) { const x = (hash(i, 5, 41) * 30 | 0) * 2, y = (hash(i, 6, 41) * 30 | 0) * 2; g.fillStyle = cols[i % cols.length]; g.fillRect(x + 2, y, 2, 2); g.fillRect(x, y + 2, 2, 2); g.fillRect(x + 4, y + 2, 2, 2); g.fillRect(x + 2, y + 4, 2, 2); g.fillStyle = '#ffe066'; g.fillRect(x + 2, y + 2, 2, 2); } },
     cobble: (g) => { g.fillStyle = '#e9e2d4'; g.fillRect(0, 0, 64, 64); for (let y = 0; y < 64; y += 16) for (let x = (y / 16 % 2) * 8; x < 72; x += 16) { g.fillStyle = hash(x, y, 43) > 0.5 ? '#f6f1e6' : '#ddd4c2'; g.fillRect(x - 6, y + 2, 12, 12); g.fillStyle = '#c9bea8'; g.fillRect(x - 6, y + 12, 12, 2); } },
@@ -2483,7 +2508,7 @@
   const GFLOOR = new Map(), GWALL = new Set(), GPROPS = new Map(); // GPROPS: 칸 → { r: 'x:그림'|'u:동물', b: 막힘 } // 땅 지도에 관리자가 깐 타일·장벽 (칸 번호)
   const SHEETS = { town: { key: 'k_town', cols: 12, name: '타이니 타운' }, dungeon: { key: 'k_dungeon', cols: 12, name: '타이니 던전' }, onebit: { key: 'k_onebit', cols: 49, name: '1비트 팩' }, ninja: { key: 'floor', cols: 22, name: '닌자 바닥' }, winter: { key: 'k_winter', cols: 10, name: '겨울' }, water: { key: 'water', cols: 0, name: '물가' }, base: { key: 'base_gen', cols: 8, name: '기본 지형' } };
   // '기본 지형' 탭: 원래 지도·방에 그려지던 바닥(신전 바닥·보라 벽·허공·방 바닥 무늬)을 타일처럼 깔 수 있게 함. 무늬는 칸 위치에 맞춰 이어짐
-  const BASE_PATS = ['holy', 'holy_edge', 'wall', 'void', 'lawn', 'meadow', 'cobble', 'planks', 'stonefloor', 'carpet', 'grass', 'dirt', 'marble', 'floor_palace', 'brick', 'marble_w', 'aisle', 'cloud', 'silver'];
+  const BASE_PATS = ['holy', 'holy_edge', 'wall', 'void', 'lawn', 'meadow', 'cobble', 'planks', 'stonefloor', 'carpet', 'grass', 'dirt', 'marble', 'floor_palace', 'brick', 'marble_w', 'aisle', 'cloud', 'silver', 'plaza', 'plaza_edge'];
   const patCache = {};
   function patCanvas(key) {
     if (patCache[key]) return patCache[key];
