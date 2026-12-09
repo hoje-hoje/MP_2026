@@ -289,6 +289,61 @@
     }
     return { road, clear };
   }
+  // 돌 계단식 고원 (12/10 다시 만듦): 화면(충돌·그림)과 서버(나무 자리)가 같은 걸 씀. 높이는 원래 지형(raw)으로만 계산
+  // 1. 큰 덩어리 잡음 ➔ 얇은 곳 깎기(열기) ➔ 좁은 틈 메우기(닫기, 낮은 통로는 7칸 이상) ➔ 흙길·제단 둘레는 평지
+  // 2. 2단은 1단 안쪽 3칸 이상 (둘레 길) · 3. 남쪽 절벽은 3칸 너비 계단(12칸마다), 북·동·서 가장자리는 2칸 돌층계
+  const TERRACE_BOX = { x0: 424, y0: 520, x1: 496, y1: 592 };
+  function makeTerrace(tileAt, altars, roads) {
+    const { x0, y0, x1, y1 } = TERRACE_BOX, w = x1 - x0, h = y1 - y0, N = w * h, FH = 2;
+    const sm = (t) => t * t * (3 - 2 * t), vn = (x, y, sc, salt) => { const gx = Math.floor(x / sc), gy = Math.floor(y / sc), u = sm(x / sc - gx), v = sm(y / sc - gy), a = hash(gx, gy, salt), b = hash(gx + 1, gy, salt), c = hash(gx, gy + 1, salt), e = hash(gx + 1, gy + 1, salt); return (a + (b - a) * u) * (1 - v) + (c + (e - c) * u) * v; };
+    const flat = new Uint8Array(N); // 평지로 둘 칸 (흙길 둘레 3칸 · 제단 둘레 6칸)
+    for (const r of roads || []) for (let k = 0; k + 1 < r.length; k += 2) for (let dy = -3; dy <= 3; dy++) for (let dx = -3; dx <= 3; dx++) { const x = r[k] + dx - x0, y = r[k + 1] + dy - y0; if (x >= 0 && y >= 0 && x < w && y < h) flat[y * w + x] = 1; }
+    for (const [ax, ay] of altars || []) for (let dy = -6; dy <= 6; dy++) for (let dx = -6; dx <= 6; dx++) { const x = ax + dx - x0, y = ay + dy - y0; if (x >= 0 && y >= 0 && x < w && y < h && dx * dx + dy * dy < 36) flat[y * w + x] = 1; }
+    const val = new Float32Array(N);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const t = tileAt(x0 + x, y0 + y), edge = Math.min(x, y, w - 1 - x, h - 1 - y), land = t === T.GRASS || t === T.FOREST || t === T.SAND;
+      val[y * w + x] = land && !flat[y * w + x] ? vn(x0 + x, y0 + y, 18, 91) * 0.75 + vn(x0 + x, y0 + y, 7, 92) * 0.25 - Math.max(0, 7 - edge) * 0.07 : -1; }
+    const morph = (src, grow) => { const o = new Uint8Array(N); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { let any = 0, all = 1; for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const xx = x + dx, yy = y + dy, v = xx < 0 || yy < 0 || xx >= w || yy >= h ? 0 : src[yy * w + xx]; any |= v; all &= v; } o[y * w + x] = grow ? any : all; } return o; };
+    const rep = (m, n, grow) => { for (let i = 0; i < n; i++) m = morph(m, grow); return m; };
+    const mask = (m) => { for (let k = 0; k < N; k++) if (val[k] < 0) m[k] = 0; return m; };
+    const level = (th) => { let m = new Uint8Array(N); for (let k = 0; k < N; k++) m[k] = val[k] > th ? 1 : 0; m = rep(rep(m, 2, 0), 2, 1); m = rep(rep(m, 3, 1), 3, 0); m = mask(m); return rep(rep(m, 1, 0), 1, 1); };
+    const A = level(0.52), Ain = rep(A, 4, 0), B0 = level(0.7), L = new Uint8Array(N);
+    let L2 = new Uint8Array(N); for (let k = 0; k < N; k++) L2[k] = B0[k] && Ain[k] ? 1 : 0; L2 = rep(rep(L2, 2, 0), 2, 1); // 2단 작은 조각 없애기 (5칸 미만)
+    for (let k = 0; k < N; k++) L[k] = A[k] ? 1 + (L2[k] && Ain[k] ? 1 : 0) : 0;
+    const hgt = (x, y) => (x < x0 || y < y0 || x >= x1 || y >= y1 ? 0 : L[(y - y0) * w + (x - x0)]);
+    const wallRow = (x, y) => { if (x < x0 || x >= x1 || y < y0 || y >= y1 + FH * 2) return 0; const h0 = hgt(x, y); for (let k = 1; k <= FH * 2; k++) if (hgt(x, y - k) - h0 >= Math.ceil(k / FH)) return k; return 0; }; // 몇 번째 줄 절벽인지 (1 = 맨 윗줄)
+    const walk = (x, y) => { const t = tileAt(x, y); return t === T.GRASS || t === T.FOREST || t === T.SAND; };
+    const wallH = (x, y) => { let k = 0; while (wallRow(x, y + k) === k + 1) k++; return k; }; // 맨 윗줄에서 아래로 절벽 몇 줄
+    // 계단: 남쪽 절벽 맨 윗줄 이어진 칸들마다 가운데(긴 건 12칸마다) 3칸 너비. 아래·위가 걸을 수 있는 자리로
+    const STAIR = new Set(), RN = new Set(), RE = new Set(), RW = new Set(), K = (x, y) => y * 65536 + x;
+    const pick = (len, every) => { const n = Math.max(1, Math.round(len / every)), out = []; for (let i = 0; i < n; i++) out.push(Math.floor((i + 0.5) * len / n)); return out; };
+    for (let y = y0; y < y1 + FH * 2; y++) { let x = x0; while (x < x1) { if (wallRow(x, y) !== 1) { x++; continue; } const hu = hgt(x, y - 1); let xb = x; while (xb + 1 < x1 && wallRow(xb + 1, y) === 1 && hgt(xb + 1, y - 1) === hu) xb++;
+      const len = xb - x + 1; if (len < 3) { x = xb + 1; continue; } /* 모서리 짧은 절벽엔 계단 없음 */ for (const c of pick(len, 12)) { let best = -1; for (let d = 0; d <= len && best < 0; d++) for (const cc of [x + c + d, x + c - d]) { if (best >= 0 || cc - 1 < x && len >= 3 || cc + 1 > xb && len >= 3 || cc < x || cc > xb) continue; const bh = wallH(cc, y); if (walk(cc, y - 1) && walk(cc, y + bh)) best = cc; }
+        if (best < 0) best = x + c; for (let q = -1; q <= 1; q++) if (best + q >= x && best + q <= xb) STAIR.add(K(best + q, y)); }
+      x = xb + 1; } }
+    const isStair = (x, y) => { const r = wallRow(x, y); return r > 0 && STAIR.has(K(x, y - r + 1)); };
+    // 돌층계(경사): 절벽 없는 가장자리. 높은 칸 기준 N = 위쪽(북)으로 내려감, E·W = 옆으로
+    const upEdge = (x, y, dx, dy) => { const a = hgt(x, y); return a > 0 && hgt(x + dx, y + dy) === a - 1 && !wallRow(x, y) && !wallRow(x + dx, y + dy) && walk(x + dx, y + dy); };
+    for (let y = y0; y < y1; y++) { let x = x0; while (x < x1) { if (!upEdge(x, y, 0, -1)) { x++; continue; } let xb = x; while (xb + 1 < x1 && upEdge(xb + 1, y, 0, -1)) xb++; const len = xb - x + 1; if (len >= 3) for (const c of pick(len, 14)) for (const q of [0, 1]) if (x + c + q <= xb) RN.add(K(x + c + q, y)); x = xb + 1; } }
+    for (const [S, dx] of [[RE, 1], [RW, -1]]) for (let x = x0; x < x1; x++) { let y = y0; while (y < y1) { if (!upEdge(x, y, dx, 0)) { y++; continue; } let yb = y; while (yb + 1 < y1 && upEdge(x, yb + 1, dx, 0)) yb++; const len = yb - y + 1; if (len >= 3) for (const c of pick(len, 14)) for (const q of [0, 1]) if (y + c + q <= yb) S.add(K(x, y + c + q)); y = yb + 1; } }
+    const ramp = (x, y) => (RN.has(K(x, y)) ? 'n' : RE.has(K(x, y)) ? 'e' : RW.has(K(x, y)) ? 'w' : null);
+    function blocked(cx, cy, nx, ny) { // 한 칸 걸음이 높이 때문에 막히나
+      if (wallRow(nx, ny) && !isStair(nx, ny)) return true;
+      if (isStair(cx, cy) || isStair(nx, ny)) return cx !== nx; // 계단은 위아래로만
+      const a = hgt(cx, cy), b = hgt(nx, ny); if (a === b) return false; if (Math.abs(a - b) !== 1) return true;
+      const [ux, uy, lx, ly] = a > b ? [cx, cy, nx, ny] : [nx, ny, cx, cy];
+      if (lx === ux && ly === uy - 1 && RN.has(K(ux, uy))) return false; if (ly === uy && lx === ux + 1 && RE.has(K(ux, uy))) return false; if (ly === uy && lx === ux - 1 && RW.has(K(ux, uy))) return false;
+      return true;
+    }
+    const nearRamp = (x, y) => ramp(x, y) || ramp(x, y + 1) || ramp(x - 1, y) || ramp(x + 1, y) || ramp(x, y - 1);
+    const treeOK = (x, y) => { // 나무를 둘 수 있나: 절벽·바로 위·2단 돌바닥·가장자리·계단 앞·층계 둘레는 비움, 1단 위는 절반만
+      if (x < x0 - 1 || y < y0 - 1 || x > x1 || y > y1 + FH * 2) return true;
+      if (wallRow(x, y) || wallRow(x, y + 1) === 1 || nearRamp(x, y) || isStair(x, y - 1)) return false;
+      const a = hgt(x, y); if (!a) return true; if (a >= 2) return false;
+      if (hgt(x - 1, y) < a || hgt(x + 1, y) < a || hgt(x, y - 1) < a) return false;
+      return hash(x, y, 95) < 0.28;
+    };
+    return { box: TERRACE_BOX, FH, hgt, wallRow, isStair, ramp, blocked, treeOK };
+  }
   // 수도 저장소 위치: 제단 둘레에서 걸을 수 있는 첫 칸 (깃발 자리 ±2,0 과 포털은 피함)
   const STORE_OFFS = [[-3, 1], [3, 1], [-3, -1], [3, -1], [-2, -2], [2, -2], [0, -3], [-3, 2], [3, 2], [-4, 0], [4, 0]];
   function storageSpot(t, tileAt) {
@@ -1035,5 +1090,5 @@
   // 예전 가방(개수)·도구(있음/없음) → 새 칸 가방. 넘치는 건 버림 (행사 전에 전체 초기화하니까)
   function invFromOld(bag, tools) { const inv = newInv(); for (const k of Object.keys(tools || {})) if (tools[k] && OLD_TOOL[k]) invAdd(inv, OLD_TOOL[k], 1); for (const [k, v] of Object.entries(bag || {})) if (v > 0) invAdd(inv, k, v); return inv; }
 
-  return { Z, isMonZone, ZONE_NAME, MINE_ORE_MON, CONTRIB, CONTRIB_TEXT, BITS, BIT_MIN, groundBit, bitGone, MINE_REST, MINE_ORE, INV, TOOL_ITEMS, OLD_TOOL, isTool, stackMax, newInv, normInv, invCount, invCounts, invRoom, invAdd, slotsAdd, invTake, invTakeMany, slotMove, slotSort, heldSlot, heldTool, invFromOld, MAGIC_COMBAT, MAGIC_PFX, MAGIC_PAL, GARDEN, LIGHT_OF, FISH_W0, applyTune, magicCost, fishOdds, applyRecipes, normGrid, lastRegen, stillPicked, SDK, GRID_KEY, BUILD_RECIPE, matchGrid, gridKey, STATS, statsOf, MANA, MAGIC, MAGIC_BASE, MAGIC_HIDDEN, MAGIC_EL, MAGIC_TIER, magicEl, stoneKey, stoneName, hiddenOpen, magicPre, canLearn, RECIPES, RECIPE_BY, MATS, MAT_NAME, costOf, costText, plantKind, STORY, WEAPONS, JOBS, HAT_PRICE, TOOLS, weatherOf, FISH, COLORS, CROPS, BUILD, BUILD_BY, THEMES, normItems, tileItem, World, NUM, RACES, FRONTS, notorietyTier, notorietyBadge, frontName, terrName, nameAll, genSudoku, checkSudoku, genSlide, checkSlide, slideNext, minPerFront, okMin, portalSpot, teamColor, emptyState, sameAnswer, hash, treeKind, roadCells, storageSpot, mineSpot, T };
+  return { Z, isMonZone, ZONE_NAME, MINE_ORE_MON, CONTRIB, CONTRIB_TEXT, BITS, BIT_MIN, groundBit, bitGone, MINE_REST, MINE_ORE, INV, TOOL_ITEMS, OLD_TOOL, isTool, stackMax, newInv, normInv, invCount, invCounts, invRoom, invAdd, slotsAdd, invTake, invTakeMany, slotMove, slotSort, heldSlot, heldTool, invFromOld, MAGIC_COMBAT, MAGIC_PFX, MAGIC_PAL, GARDEN, LIGHT_OF, FISH_W0, applyTune, magicCost, fishOdds, applyRecipes, normGrid, lastRegen, stillPicked, SDK, GRID_KEY, BUILD_RECIPE, matchGrid, gridKey, STATS, statsOf, MANA, MAGIC, MAGIC_BASE, MAGIC_HIDDEN, MAGIC_EL, MAGIC_TIER, magicEl, stoneKey, stoneName, hiddenOpen, magicPre, canLearn, RECIPES, RECIPE_BY, MATS, MAT_NAME, costOf, costText, plantKind, STORY, WEAPONS, JOBS, HAT_PRICE, TOOLS, weatherOf, FISH, COLORS, CROPS, BUILD, BUILD_BY, THEMES, normItems, tileItem, World, NUM, RACES, FRONTS, notorietyTier, notorietyBadge, frontName, terrName, nameAll, genSudoku, checkSudoku, genSlide, checkSlide, slideNext, minPerFront, okMin, portalSpot, teamColor, emptyState, sameAnswer, hash, treeKind, roadCells, makeTerrace, TERRACE_BOX, storageSpot, mineSpot, T };
 });

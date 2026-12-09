@@ -88,29 +88,13 @@
   // 나무: 바닥에 굽지 않고 따로 그려서(깊이 정렬) 뒤로 지나갈 수 있게, 줄기 칸은 못 지나가게.
   let noTree = new Uint8Array(1);
   // ------------------------------------------------------------ 단차 (시험 구역): 산 둘레가 고원(1·2단), 남쪽으로 떨어지는 곳에 돌 절벽, 군데군데 계단
-  const PILOT = { x0: 424, y0: 520, x1: 496, y1: 592 };
-  let HGT = null;
-  function buildHeights() { // 큰 덩어리 잡음(약 14칸)으로 넓은 고원 → 얇은 부분 깎기 → 가운데만 2단. 제단 둘레·구역 가장자리는 평지
-    const { x0, y0, x1, y1 } = PILOT, w = x1 - x0, h = y1 - y0;
-    const vn = (x, y, s, salt) => { const gx = Math.floor(x / s), gy = Math.floor(y / s), fx = x / s - gx, fy = y / s - gy, sm = (t) => t * t * (3 - 2 * t), u = sm(fx), v = sm(fy), a = hash(gx, gy, salt), b = hash(gx + 1, gy, salt), c = hash(gx, gy + 1, salt), e = hash(gx + 1, gy + 1, salt); return a * (1 - u) * (1 - v) + b * u * (1 - v) + c * (1 - u) * v + e * u * v; };
-    const alt = terrs.filter((t) => t && t.altar[0] >= x0 - 6 && t.altar[0] < x1 + 6 && t.altar[1] >= y0 - 6 && t.altar[1] < y1 + 6).map((t) => t.altar);
-    const land = (x, y) => { const t = tileAt(x0 + x, y0 + y); return t === T.GRASS || t === T.FOREST || t === T.SAND; };
-    const val = new Float32Array(w * h);
-    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const edge = Math.min(x, y, w - 1 - x, h - 1 - y), nearAlt = alt.some(([ax, ay]) => Math.hypot(x0 + x - ax, y0 + y - ay) < 6);
-      val[y * w + x] = land(x, y) && !nearAlt ? vn(x0 + x, y0 + y, 14, 91) * 0.75 + vn(x0 + x, y0 + y, 6, 92) * 0.25 - Math.max(0, 8 - edge) * 0.06 : -1; }
-    const level = (th) => { let m = new Uint8Array(w * h); for (let k = 0; k < m.length; k++) m[k] = val[k] > th ? 1 : 0;
-      const morph = (src, grow) => { const o = new Uint8Array(w * h); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { let any = 0, all = 1; for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const v = (x + dx < 0 || y + dy < 0 || x + dx >= w || y + dy >= h) ? 0 : src[(y + dy) * w + x + dx]; any |= v; all &= v; } o[y * w + x] = grow ? any : all; } return o; };
-      m = morph(morph(m, 0), 0); m = morph(morph(m, 1), 1); /* 두 칸 깎고 두 칸 키우기 → 얇은 곳 없어짐 */ for (let k = 0; k < m.length; k++) if (val[k] < 0) m[k] = 0; return m; };
-    const A = level(0.56), B = level(0.68), L = new Uint8Array(w * h);
-    for (let k = 0; k < L.length; k++) L[k] = A[k] + (A[k] && B[k] ? 1 : 0);
-    HGT = { L, w, h };
-  }
-  function hgt(x, y) { if (x < PILOT.x0 || y < PILOT.y0 || x >= PILOT.x1 || y >= PILOT.y1) return 0; if (!HGT) buildHeights(); return HGT.L[(y - PILOT.y0) * HGT.w + (x - PILOT.x0)]; }
-  const FH = 2; /* 한 단 = 절벽 2칸 높이 */ const wallRow = (x, y) => { const h0 = hgt(x, y); for (let k = 1; k <= FH * 2; k++) { const up = hgt(x, y - k) - h0; if (up >= Math.ceil(k / FH)) { let top = k; while (top < FH * 2 && hgt(x, y - top - 1) - h0 >= Math.ceil((top + 1) / FH)) top++; return k; } } return 0; }; // 몇 번째 줄 벽인지 (1 = 맨 윗줄, 잔디 끝이 걸침)
-  const isStair = (x, y) => wallRow(x, y) > 0 && ((x + Math.floor(hash(0, y - wallRow(x, y), 83) * 9)) % 11) < 2; // 절벽 11칸마다 2칸 너비 계단
-  function heightBlocked(cx, cy, nx, ny) { if (wallRow(nx, ny) && !isStair(nx, ny)) return true; const a = isStair(cx, cy) ? -1 : hgt(cx, cy) + (wallRow(cx, cy) ? 0 : 0), b = isStair(nx, ny) ? -1 : hgt(nx, ny); if (a === -1 || b === -1) return cx !== nx; /* 계단은 위아래로만 */ return a !== b; }
+  // 높이·절벽·계단·돌층계·나무 자리는 MPRules.makeTerrace (서버와 같음). 원래 지형으로만 계산
+  const PILOT = MPRules.TERRACE_BOX, FH = 2; let TER = null;
+  const ter = () => TER || (TER = MPRules.makeTerrace((x, y) => (x < 0 || y < 0 || x >= W || y >= H ? T.VOID : terrain[y * W + x]), terrs.filter((t) => t && t.altar).map((t) => t.altar), ZINFO && ZINFO.roads));
+  const hgt = (x, y) => ter().hgt(x, y), wallRow = (x, y) => ter().wallRow(x, y), isStair = (x, y) => ter().isStair(x, y), rampAt = (x, y) => ter().ramp(x, y);
+  const heightBlocked = (cx, cy, nx, ny) => ter().blocked(cx, cy, nx, ny);
   function treeAt(x, y) {
-    if (x < 0 || y < 0 || x >= W || y >= H || noTree[y * W + x] || GCLEAR.has(y * W + x) || wallRow(x, y) || wallRow(x, y + 1) === 1) return null; // 절벽과 바로 위 칸엔 나무 없음
+    if (x < 0 || y < 0 || x >= W || y >= H || noTree[y * W + x] || GCLEAR.has(y * W + x) || !ter().treeOK(x, y)) return null; // 절벽·바로 위·2단 돌바닥·층계 둘레엔 나무 없음
     const t = tileAt(x, y);
     if (t !== T.FOREST && t !== T.GRASS) return null;
     if (ART.w_wsh && (!isLand(x - 1, y) || !isLand(x + 1, y) || !isLand(x, y - 1) || !isLand(x, y + 1) || !isLand(x - 1, y + 1) || !isLand(x + 1, y + 1))) return null; // 물가 바로 옆엔 나무 없음 (물 위에 선 것처럼 보임)
@@ -154,7 +138,7 @@
     W = data.width; H = data.height;
     terrain = b64bytes(data.terrain_b64);
     terr = new Uint16Array(b64bytes(data.territory_u16le_b64).buffer);
-    terrs = [null];
+    terrs = [null]; TER = null;
     zone = data.zone_u8_b64 ? b64bytes(data.zone_u8_b64) : null; ZINFO = data.zoneInfo || null;
     gone = new Uint8Array(data.territories.reduce((m, t) => Math.max(m, t.id), 0) + 2);
     const NM = MPRules.nameAll(data.territories);
@@ -232,7 +216,7 @@
     VILLAGE = [];
     if (!zone) return;
     const groundOk = (x, y) => { const t = tileAt(x, y); return t !== T.VOID && t !== T.WATER && t !== T.MOUNTAIN && t !== T.HOLY && t !== T.WALL && !solid[y * W + x]; };
-    const fits = (x0, yb, w, rows, zs) => { for (let y = yb - rows + 1; y <= yb; y++) for (let x = x0; x < x0 + w; x++) if (x < 1 || y < 1 || x >= W - 1 || y >= H - 1 || !groundOk(x, y) || !zs.includes(zoneAt(x, y))) return false; return true; };
+    const fits = (x0, yb, w, rows, zs) => { for (let y = yb - rows + 1; y <= yb; y++) for (let x = x0; x < x0 + w; x++) if (x < 1 || y < 1 || x >= W - 1 || y >= H - 1 || !groundOk(x, y) || !zs.includes(zoneAt(x, y)) || hgt(x, y) || wallRow(x, y)) return false; return true; }; // 돌 고원 위·절벽엔 안 놓음
     const put = (key, x0, yb, w, onDraw) => { const im = ART['x_b_' + key], rows = im ? Math.ceil(im.height * 2 / TILE) : 3;
       block(x0, yb - 1, w, 2); for (let y = yb - rows; y <= yb + 1; y++) for (let x = x0 - 1; x <= x0 + w; x++) clearTrees(x, y, 0);
       sprites.push({ x: (x0 + w / 2) * TILE, y: (yb + 1) * TILE, draw: (g, x, y) => { pix(g, 'b_' + key, x, y, 2); if (onDraw) onDraw(g, x, y, rows * TILE); } }); };
@@ -255,6 +239,24 @@
       placed.push([x0, yb]); put(key, x0, yb, 4);
     }
     RUINS = placed;
+    // 돌 고원 2단: 가장자리 안쪽 한 바퀴에 돌기둥 (6칸 간격 · 몇 개는 부러짐). 기둥 칸만 막힘
+    const d2 = (x, y) => { for (let r = 1; r < 4; r++) for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) if (Math.max(Math.abs(dx), Math.abs(dy)) === r && hgt(x + dx, y + dy) < 2) return r; return 9; }, pil = [];
+    for (let y = PILOT.y0; y < PILOT.y1; y++) for (let x = PILOT.x0; x < PILOT.x1; x++) {
+      if (hgt(x, y) < 2 || (x + y) % 5 || d2(x, y) !== 2 || pil.some(([a, b]) => Math.abs(a - x) + Math.abs(b - y) < 5)) continue;
+      let near = false; for (let dy = -2; dy <= 3; dy++) for (let dx = -2; dx <= 2; dx++) if (rampAt(x + dx, y + dy) || isStair(x + dx, y + dy)) near = true; if (near) continue; // 층계·계단 앞은 비움
+      pil.push([x, y]); block(x, y, 1, 1); const broken = hash(x, y, 93) < 0.35; sprites.push({ x: x * TILE + 16, y: y * TILE + 28, draw: (g, sx, sy) => drawPillar(g, sx, sy, broken, x, y) });
+    }
+  }
+  function drawPillar(g, x, y, broken, tx, ty) { // 이끼 낀 돌기둥 (2px 도트)
+    const R = (c, a, b, w, h) => { g.fillStyle = c; g.fillRect(x + a, y + b, w, h); };
+    g.fillStyle = 'rgba(16,24,36,0.3)'; ell(g, x + 4, y + 2, 22, 7);
+    R('#5c6a72', -14, -8, 28, 8); R('#a9b4b0', -14, -8, 28, 2); R('#3c4a54', -14, -2, 28, 2); // 받침
+    const hgt2 = broken ? 20 + ((hash(tx, ty, 94) * 3) | 0) * 4 : 48;
+    R('#7f8e94', -9, -8 - hgt2, 18, hgt2); R('#b8c2be', -9, -8 - hgt2, 4, hgt2); R('#5c6a72', 3, -8 - hgt2, 6, hgt2); R('#94a2a4', -3, -8 - hgt2, 2, hgt2); // 기둥 (왼쪽 밝게)
+    R('#28343c', -11, -8 - hgt2, 2, hgt2); R('#28343c', 9, -8 - hgt2, 2, hgt2);
+    if (broken) { R('#5c6a72', -9, -10 - hgt2, 6, 2); R('#7f8e94', -3, -12 - hgt2, 6, 4); R('#5c6a72', 3, -10 - hgt2, 6, 2); R('#a9b4b0', -3, -12 - hgt2, 6, 2); R('#7f8e94', 14, -6, 8, 6); R('#a9b4b0', 14, -6, 8, 2); R('#5c6a72', -22, -4, 6, 4); } // 부러진 끝 · 떨어진 돌
+    else { R('#5c6a72', -13, -64, 26, 8); R('#c9d2cc', -13, -64, 26, 2); R('#3c4a54', -13, -58, 26, 2); } // 머리돌
+    R('#6c9a4c', -9, -14, 6, 4); R('#86b45a', 1, -20 - (hgt2 >> 2), 6, 4); R('#6c9a4c', -5, -8 - (hgt2 >> 1), 4, 4); // 이끼
   }
 
   function drawOre(g, x, y, empty) {
@@ -802,26 +804,59 @@
         if (gv > 0.5) return grassPixel(wx, wy); if (gv > 0.42) return BEACH.line; }
       return hh < 0.05 ? BEACH.sand2 : hh < 0.07 ? BEACH.sand3 : BEACH.sand; });
   }
-  // 절벽·계단 그림 (해변·잔디 팔레트에 맞춘 청회색 돌, 2px = 도트 1칸)
-  const CL = { s1: [120, 140, 146], s2: [98, 117, 125], s3: [76, 93, 103], s4: [54, 68, 80], line: [24, 48, 56], hi: [158, 176, 176] };
+  // 돌 고원 그림 (12/10): 절벽 = 엇갈린 돌벽돌 · 아래로 갈수록 어둡게 · 밑동 그림자 / 2단 위 = 이끼 낀 판석 / 1단 둘레 = 돌 턱 / 층계·계단 = 밝은 디딤판
+  // 빛은 왼쪽 위에서: 오른쪽·아래로 그림자. 2px = 도트 1칸
+  const CL = { s1: [128, 146, 150], s2: [106, 124, 131], s3: [84, 100, 110], s4: [60, 74, 86], line: [28, 44, 54], hi: [176, 190, 186], cap: [196, 204, 192] };
+  const FL = { a: [170, 172, 156], b: [158, 162, 146], c: [146, 152, 138], hi: [200, 202, 184], dk: [118, 124, 114], line: [92, 98, 92], moss: [104, 146, 78], moss2: [84, 124, 64] };
+  const dim = (c, k) => [c[0] * k, c[1] * k, c[2] * k];
+  function brickPx(wx, wy, k) { // 엇갈린 돌벽돌 (도트 기준 높이 5 · 너비 9~11)
+    const dy = wy >> 1, course = Math.floor(dy / 5), iy = dy - course * 5, dx = (wx >> 1) + ((course & 1) ? 5 : 0) + Math.floor(hash(course, 0, 86) * 4), col = Math.floor(dx / 10), ix = dx - col * 10, sh = hash(col, course, 87);
+    if (iy === 4) return dim(CL.line, k + 0.1); if (ix === 0) return dim(CL.s4, k); if (iy === 0) return dim(CL.hi, k * 0.95);
+    if (ix === 9 || iy === 3) return dim(CL.s3, k);
+    return dim(sh < 0.3 ? CL.s3 : sh < 0.72 ? CL.s2 : CL.s1, k);
+  }
+  function flagPx(wx, wy) { // 판석 (도트 7×7, 줄마다 엇갈림) + 틈 이끼
+    const dy = wy >> 1, row = Math.floor(dy / 7), dx = (wx >> 1) + Math.floor(hash(row, 0, 88) * 7), col = Math.floor(dx / 7), ix = dx - col * 7, iy = dy - row * 7, h = hash(col, row, 89), m = hash(wx >> 1, wy >> 1, 90);
+    if (ix === 0 || iy === 0) return m < 0.3 ? FL.moss2 : FL.line;
+    if (hash(col >> 1, row >> 1, 91) < 0.22 && m < 0.45) return m < 0.2 ? FL.moss2 : FL.moss; // 이끼 덩이
+    if (ix === 1 || iy === 1) return FL.hi; if (ix === 6 || iy === 6) return FL.dk;
+    return h < 0.33 ? FL.a : h < 0.66 ? FL.b : FL.c;
+  }
   function drawCliff(g, x, y, px, py) {
     const row = wallRow(x, y), h0 = hgt(x, y);
-    if (row) { const stair = isStair(x, y);
+    if (row) { const stair = isStair(x, y), top = y - row + 1, upH = hgt(x, top - 1), bottom = wallRow(x, y + 1) !== row + 1, k = 1 - (row - 1) * 0.07;
+      const endL = !wallRow(x - 1, y), endR = !wallRow(x + 1, y), cheekL = stair && !isStair(x - 1, y), cheekR = stair && !isStair(x + 1, y);
       g.putImageData(tileImage((cx, cy) => { const wx = x * TILE + cx, wy = y * TILE + cy;
-        if (row === 1 && cy < 6 + Math.round((hash(wx >> 1, 0, 84) - 0.5) * 4)) return cy > 3 && hash(wx >> 1, wy >> 1, 85) < 0.5 ? CL.line : grassPixel(wx, wy); // 위 잔디가 절벽 끝에 걸침
-        if (stair) { const band = (cy >> 2) & 1, side = cx < 4 || cx >= TILE - 4; return side ? CL.s4 : (cy & 3) === 3 ? CL.line : band ? CL.s1 : CL.hi; } // 계단: 밝은·어두운 디딤판
-        const col = Math.floor((wx + Math.floor(hash(0, wy >> 3, 86) * 6)) / 8), shade = hash(col, Math.floor(wy / 24), 87); // 세로 돌기둥 무늬
-        if (((wx + Math.floor(hash(0, wy >> 3, 86) * 6)) & 7) === 0) return CL.s4; // 기둥 사이 틈
-        if (cy >= TILE - 6 && wallRow(x, y + 1) === 0) return cy >= TILE - 2 ? CL.line : CL.s4; // 절벽 밑동 어둡게
-        if (row === 1 && cy < 9) return CL.hi; // 윗단 밝은 모서리
-        return shade < 0.3 ? CL.s3 : shade < 0.7 ? CL.s2 : CL.s1; }), px, py);
+        if (row === 1) { const lip = 6 + Math.round((hash(wx >> 1, 0, 84) - 0.5) * 4); // 윗단 모서리: 2단 = 돌 갓돌, 1단 = 잔디가 걸침
+          if (upH >= 2 && !stair) { if (cy < 4) return CL.cap; if (cy < 6) return CL.line; }
+          else if (cy < lip && !stair) return cy > lip - 3 && hash(wx >> 1, wy >> 1, 85) < 0.6 ? CL.line : grassPixel(wx, wy); }
+        if (stair && !((cheekL && cx < 6) || (cheekR && cx >= TILE - 6))) { const ph = (cy + (row - 1) * TILE) & 7; // 계단 디딤판
+          if ((cheekL && cx < 8) || (cheekR && cx >= TILE - 8)) return CL.line; return ph < 4 ? dim(FL.hi, k) : ph < 6 ? dim(CL.s2, k) : dim(CL.s4, k); }
+        if (bottom && cy >= TILE - 4) return CL.line; if (bottom && cy >= TILE - 8) return dim(CL.s4, 0.9); // 밑동
+        if ((endL && cx < 2) || (endR && cx >= TILE - 2)) return CL.line; // 절벽 끝 윤곽
+        return brickPx(wx, wy, k); }), px, py);
       return; }
-    // 절벽 바로 아래 땅: 그림자 띠
-    if (wallRow(x, y - 1) && !isStair(x, y - 1)) { g.fillStyle = 'rgba(20,30,40,0.34)'; g.fillRect(px, py, TILE, 8); g.fillStyle = 'rgba(20,30,40,0.2)'; g.fillRect(px, py + 8, TILE, 6); g.fillStyle = 'rgba(20,30,40,0.1)'; g.fillRect(px, py + 14, TILE, 6); }
-    // 고원 옆·뒤 가장자리: 낮은 쪽으로 어두운 테두리
-    const side = (sx, w2) => { g.fillStyle = 'rgb(98,117,125)'; g.fillRect(sx, py, w2, TILE); g.fillStyle = 'rgb(158,176,176)'; g.fillRect(sx, py, w2, 2); g.fillStyle = 'rgb(24,48,56)'; g.fillRect(sx === px ? px : px + TILE - 2, py, 2, TILE); }; // 고원 옆: 돌 테두리
-    if (hgt(x - 1, y) < h0) side(px, 6); if (hgt(x + 1, y) < h0) side(px + TILE - 6, 6); if (hgt(x, y - 1) < h0 && !wallRow(x, y)) { g.fillStyle = 'rgb(158,176,176)'; g.fillRect(px, py, TILE, 3); g.fillStyle = 'rgb(24,48,56)'; g.fillRect(px, py, TILE, 1); }
-    if (h0 > 0) { g.fillStyle = `rgba(255,250,220,${0.08 * h0})`; g.fillRect(px, py, TILE, TILE); } // 높은 곳은 살짝 밝게
+    // 절벽 바로 아래 땅: 그림자 (높은 절벽일수록 길게)
+    const above = wallRow(x, y - 1); if (above && !isStair(x, y - 1)) { const big = above >= 3 ? 1.35 : 1; g.fillStyle = `rgba(16,24,36,${0.4 * big})`; g.fillRect(px, py, TILE, 6); g.fillStyle = `rgba(16,24,36,${0.24 * big})`; g.fillRect(px, py + 6, TILE, 8); g.fillStyle = `rgba(16,24,36,${0.1 * big})`; g.fillRect(px, py + 14, TILE, 10); }
+    // 높은 칸 오른쪽 낮은 땅: 왼쪽 가장자리에 그림자 (빛이 왼쪽 위)
+    if ((hgt(x - 1, y) > h0 && !wallRow(x - 1, y)) || (wallRow(x - 1, y) && !isStair(x - 1, y))) { const k2 = hgt(x - 1, y) - h0 >= 2 ? 1.4 : 1; g.fillStyle = `rgba(16,24,36,${0.34 * k2})`; g.fillRect(px, py, 8, TILE); g.fillStyle = `rgba(16,24,36,${0.16 * k2})`; g.fillRect(px + 8, py, 8, TILE); }
+    if (!h0) return;
+    if (h0 >= 2) g.putImageData(tileImage((cx, cy) => flagPx(x * TILE + cx, y * TILE + cy)), px, py); // 2단: 판석 바닥
+    else { g.fillStyle = 'rgba(255,246,200,0.1)'; g.fillRect(px, py, TILE, TILE); } // 1단: 살짝 밝게
+    const rp = rampAt(x, y);
+    if (rp) { // 돌층계: 낮은 쪽으로 세 칸 디딤판
+      g.putImageData(tileImage((cx, cy) => { const along = rp === 'n' ? cy : rp === 'e' ? TILE - 1 - cx : cx, across = rp === 'n' ? cx : cy, ph = along & 7, sideA = rampAt(...(rp === 'n' ? [x - 1, y] : [x, y - 1])) !== rp, sideB = rampAt(...(rp === 'n' ? [x + 1, y] : [x, y + 1])) !== rp;
+        if ((sideA && across < 4) || (sideB && across >= TILE - 4)) return across < 2 || across >= TILE - 2 ? CL.line : CL.s3;
+        const lvl = 0.86 + (along >> 3) * 0.05; return ph < 4 ? dim(FL.hi, lvl) : ph < 6 ? dim(CL.s2, lvl) : dim(CL.s4, lvl); }), px, py);
+      return; }
+    // 가장자리 돌 턱 (낮은 쪽이 북·서·동, 절벽 없는 곳)
+    const curb = (sx, sy, cw, chh) => { for (let yy = 0; yy < chh; yy += 2) for (let xx = 0; xx < cw; xx += 2) { const c = brickPx(x * TILE + sx + xx, y * TILE + sy + yy, 1.02); g.fillStyle = `rgb(${c[0] | 0},${c[1] | 0},${c[2] | 0})`; g.fillRect(px + sx + xx, py + sy + yy, 2, 2); } };
+    const lowN = hgt(x, y - 1) < h0 && !wallRow(x, y), lowW = hgt(x - 1, y) < h0 && !wallRow(x - 1, y), lowE = hgt(x + 1, y) < h0 && !wallRow(x + 1, y);
+    const CW = 12; // 돌 턱 두께
+    if (lowN) curb(0, 0, TILE, CW - 2); if (lowW) curb(0, 0, CW, TILE); if (lowE) curb(TILE - CW, 0, CW, TILE);
+    g.fillStyle = 'rgb(176,190,186)'; if (lowN) g.fillRect(px + (lowW ? 2 : 0), py + 2, TILE - (lowW ? 2 : 0) - (lowE ? 2 : 0), 2); if (lowW) g.fillRect(px + 2, py + 2, 2, TILE - 2); // 빛 받는 윗면
+    g.fillStyle = 'rgb(28,44,54)'; if (lowN) g.fillRect(px, py, TILE, 2); if (lowW) g.fillRect(px, py, 2, TILE); if (lowE) g.fillRect(px + TILE - 2, py, 2, TILE); // 바깥 윤곽
+    g.fillStyle = 'rgba(16,24,36,0.25)'; if (lowN) g.fillRect(px + (lowW ? CW : 0), py + CW - 2, TILE - (lowW ? CW : 0) - (lowE ? CW : 0), 2); if (lowW) g.fillRect(px + CW, py + (lowN ? CW - 2 : 0), 2, TILE - (lowN ? CW - 2 : 0)); if (lowE) g.fillRect(px + TILE - CW - 2, py + (lowN ? CW - 2 : 0), 2, TILE - (lowN ? CW - 2 : 0)); // 안쪽 턱 그림자
   }
   function renderChunk(ci, cj) {
     const c = document.createElement('canvas');
@@ -891,8 +926,8 @@
             break;
         }
         { const gf = GFLOOR.get(y * W + x) || PAVE.get(y * W + x); if (gf) drawSheetTile(g, gf, px, py, TILE, x * TILE, y * TILE); else if (ROAD.has(y * W + x)) drawRoad(g, x, y, px, py); } // 관리자가 깐 타일 · 광장 돌바닥 · 흙길
+        if (x >= PILOT.x0 - 1 && y >= PILOT.y0 - 1 && x <= PILOT.x1 && y < PILOT.y1 + 5) drawCliff(g, x, y, px, py); // 돌 고원
         if (t !== T.WATER && t !== T.VOID && zoneAt(x, y) >= 3) { let a = 0; for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const q = zoneAt(x + dx, y + dy); a += q >= 5 ? 0.17 : q >= 3 ? 0.1 : 0; } g.fillStyle = `rgba(52,26,72,${(a / 9).toFixed(3)})`; g.fillRect(px, py, TILE, TILE); } // 몬스터 지역: 어둡고 흐린 보랏빛 (보스 둘레는 더 진하게 · 둘레 9칸 평균이라 경계가 부드러움)
-        if (x >= PILOT.x0 && y >= PILOT.y0 && x < PILOT.x1 && y < PILOT.y1) drawCliff(g, x, y, px, py); // 단차
         { const e = TILES[y * W + x]; if (e && (e.k === 'floor' || e.under)) g.drawImage(floorArtId(e.k === 'floor' ? tileItem(e) : e.under), px, py, TILE, TILE); else if (e && e.k === 'farm') g.drawImage(farmArt(nearCanal(x, y) || (e.wet || 0) > Date.now() || WEATHER === 'rain'), px, py, TILE, TILE); else if (e && e.k === 'water') g.drawImage(canalArt(canalMask(x, y)), px, py, TILE, TILE); else if (e && e.k === 'hole') g.drawImage(HOLE_CV, px, py, TILE, TILE); else if (e && e.k === 'bridge') { if (e.canal) g.drawImage(canalArt(canalMask(x, y)), px, py, TILE, TILE); drawBridgeTile(g, x, y, px, py, e.id); } } // 벽·장식 밑의 바닥도 · 밭 · 수로
         // 영토 색 + 국경선: 우리 나라는 진하게, 경계는 우리 나라 색 띠 / 나머지 경계는 흰 선
         const o = terrAt(x, y);
@@ -930,6 +965,7 @@
         if (og > 0 && gone[og]) continue;
         if (treeAt(x, y)) continue;
         if (PAVE.has(y * W + x) || ROAD.has(y * W + x)) continue; // 광장 돌바닥·흙길 위엔 풀·그루터기 없음
+        if (x >= PILOT.x0 && y >= PILOT.y0 && x < PILOT.x1 && y < PILOT.y1 + 5 && (wallRow(x, y) || hgt(x, y) >= 2 || rampAt(x, y))) continue; // 절벽·돌바닥·층계 위엔 풀 없음
         if (t === T.FOREST) {
           if (h >= 0.26 && h < 0.29) pix(g, h < 0.275 ? 'stump' : 'berry', px + 16, py + 30);
         } else if (t === T.GRASS) {
@@ -3727,6 +3763,7 @@
       }
       d[i * 4] = c3[0]; d[i * 4 + 1] = c3[1]; d[i * 4 + 2] = c3[2]; d[i * 4 + 3] = 255;
     }
+    for (let y = PILOT.y0; y < PILOT.y1 + 5; y++) for (let x = PILOT.x0; x < PILOT.x1; x++) { const i = (y * W + x) * 4, r = wallRow(x, y), h = hgt(x, y), m = r ? (isStair(x, y) ? 0.9 : 0.5) : 1; if (r || h) for (let c = 0; c < 3; c++) d[i + c] = h >= 2 && !r ? d[i + c] * 0.45 + [178, 180, 166][c] * 0.55 : Math.min(255, d[i + c] * m + (r ? 0 : 12)); } // 돌 고원: 절벽 진하게 · 2단 돌빛
     g.putImageData(img, 0, 0);
     g.fillStyle = '#b48a58'; for (const r of (ZINFO && ZINFO.roads) || []) for (let k = 0; k + 1 < r.length; k += 2) g.fillRect(r[k] - 1, r[k + 1] - 1, 3, 3); // 흙길
     for (const [sx, sy] of (ZINFO && ZINFO.spawns) || []) { g.fillStyle = '#8f7f6f'; g.fillRect(sx - 9, sy - 3, 19, 9); g.fillStyle = '#d8c7ad'; g.fillRect(sx - 8, sy - 2, 17, 7); } // 중립 광장

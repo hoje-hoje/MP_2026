@@ -348,7 +348,8 @@ function rebuildClear() { CLEAR_SET = new Set(Object.keys((state.groundEdits || 
 const tileAt = (x, y) => { if (x < 0 || y < 0 || x >= MAP.width || y >= MAP.height) return TT.VOID; const i = y * MAP.width + x, t = TERRAIN[i]; return t === TT.MOUNTAIN && CLEAR_SET.has(i) ? TT.GRASS : t; };
 for (const t of MAP.territories) if (t && t.portal) { const q = MPRules.portalSpot(Object.assign({}, t, { portal: null }), tileAt); t.portal = q; if (world.t[t.id]) world.t[t.id].portal = q; } // 비석이 커져서 하늘 포털 기본 자리를 비석 옆으로
 const ROAD_CLEAR = MPRules.roadCells((MAP.zoneInfo || {}).roads, MAP.width).clear; // 흙길 둘레엔 나무 없음 (화면과 같게)
-const treeHere = (x, y) => !CLEAR_SET.has(y * MAP.width + x) && !ROAD_CLEAR.has(y * MAP.width + x) && treeKind(tileAt(x, y), x, y);
+const TERRACE = MPRules.makeTerrace((x, y) => (x < 0 || y < 0 || x >= MAP.width || y >= MAP.height ? TT.VOID : TERRAIN[y * MAP.width + x]), (MAP.territories || []).filter((t) => t && t.altar).map((t) => t.altar), MAP.zoneInfo && MAP.zoneInfo.roads); // 돌 고원 (화면과 같음)
+const treeHere = (x, y) => !CLEAR_SET.has(y * MAP.width + x) && !ROAD_CLEAR.has(y * MAP.width + x) && TERRACE.treeOK(x, y) && treeKind(tileAt(x, y), x, y);
 const terrAtTile = (x, y) => terrAtPx(x * 32 + 16, y * 32 + 16);
 const walkableTerrain = (k) => k === TT.GRASS || k === TT.FOREST || k === TT.SAND;
 const tileIdx = (x, y) => y * MAP.width + x;
