@@ -3098,7 +3098,8 @@
     if (zNow && zNow !== lastZone) { if (lastZone) zoneBanner(zNow); lastZone = zNow; }
   }
   let lastZone = 0;
-  function zoneBanner(z) { const b = $('zoneBanner'); if (!b) return; b.textContent = MPRules.ZONE_NAME[z]; b.className = 'zb z' + z; b.hidden = false; clearTimeout(b._t); b._t = setTimeout(() => { b.hidden = true; }, 1800); }
+  const ZONE_RULE = { 1: '🪓 채집 ✋ · 🔄 거래 ✅', 2: '🪓 채집 ✅ · 🔄 거래 ✋', 3: '🪓 채집 ✅ · ⛏ 철 30%' };
+  function zoneBanner(z) { const b = $('zoneBanner'); if (!b) return; b.innerHTML = `${MPRules.ZONE_NAME[z]}${ZONE_RULE[z] ? `<small>${ZONE_RULE[z]}</small>` : ''}`; b.className = 'zb z' + z; b.hidden = false; clearTimeout(b._t); b._t = setTimeout(() => { b.hidden = true; }, 1800); }
 
   // ------------------------------------------------------------ 칸 가방 · 도구칸 · R/F/M (12/8 대개편)
   // R = 손에 든 것 쓰기 (빈손 = 줍기) · F = 도구칸 0→1→…→6→0 · M = 말 걸기·열기 (없으면 가방) · E = 비석 던전 (나중)
