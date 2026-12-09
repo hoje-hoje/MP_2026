@@ -1203,16 +1203,16 @@
     plaque(g, x, y - 108, label);
   }
   // ------------------------------------------------------------ NPC 말 걸기 (대화창) · 천상 상점 · 영역전 규칙서
-  const NPCS = {
-    priest: { name: '신의 사제 루미엘', ch: 'Monk', color: '#6b4fb3', lines: ['어서 오세요, 하늘 신전에.', '신탁 제단에 신들의 말씀이 내려와요. 마지막 날 무엇이 오는지 알려 주지요.', '땅으로 내려가려면 남쪽 구름 문으로 가세요. 올라온 수도로 돌아가요.'] },
-    build: { name: '건축 천사 아라엘', ch: 'Woman', color: '#3d5fb8', shop: 'build', lines: ['어서 와요! 천상·숲·겨울·돌 테마로 바닥·벽·기둥·장식이 있어요.', '테마는 모양만 달라요. 효과는 종류마다 똑같아요!', '산 물건은 나라 저장소로 바로 가요. 설치 모드(G)로 우리 땅에 놓아요.', '벽과 기둥은 내구도가 100이에요. 적이 때리면 조금씩 닳아요.'] },
-    vaccine: { name: '치유 천사 세라', ch: 'Princess', color: '#d64f86', lines: ['어서 와요. 이 샘물은 지친 마음을 쉬게 해 줘요.', '도구는 이제 직접 만들어요. 가방에서 나뭇가지와 돌로 만들 수 있어요!', '마지막 날 균열이 열리면 몬스터가 쏟아져 나온대요. 그날을 위해 준비해 두세요.'] },
-    seed: { name: '정원 천사 플로라', ch: 'Villager2', color: '#3fa37a', shop: 'seed', lines: ['어서 와요! 밭·수로·씨앗·비료가 있어요.', '우리 땅에 밭을 갈고(설치 모드 농사 탭) 그 위에 서서 씨앗을 심어요.', '수로 2칸 안은 20% 빨리 자라고, 비료를 주면 남은 시간이 절반!', '다 자라면 E로 수확해서 저한테 팔아요.', '낚시로 잡은 물고기도 사요! 비 오는 날엔 귀한 물고기가 잘 잡힌대요.'] },
-    smith: { name: '대장장이 천사 볼트', ch: 'Knight', color: '#c8503c', shop: 'weapon', from: 3, lines: ['날 선 무기 있습니다! 무기는 직접 사야 해요 · 내 코인(개인 지갑)으로.', '산 무기는 바로 들어요. 여기서 언제든 바꿔 들 수 있어요.', '무기가 없으면 맨주먹이에요. J로 공격, 꾹 누르면 차징!'], closed: ['영역전이 시작되는 3일차에 문을 엽니다.', '그때 날 선 무기를 잔뜩 가져올게요!'] },
-    stylist: { name: '꾸미기 천사 루나', ch: 'Noble', color: '#b07ae6', shop: 'hat', lines: ['어머, 모자 하나 써 볼래요? 머리 장식은 내 코인(개인 지갑)으로 사요.', '내 코인은 물고기를 팔거나(100%), 작물을 팔면(20%) 모여요.', '산 모자는 꾸미기 창에서 언제든 바꿔 쓸 수 있어요!'] },
-    war: { name: '전쟁의 천사 미카', ch: 'KnightGold', color: '#c22f53', rules: true, lines: ['나는 전쟁의 규칙을 지키는 천사.', '3일차부터 영역전이 열린다. 그때 규칙서를 보여 주지.'] },
-    clerk: { name: '등록 천사 노엘', ch: 'Villager', color: '#277a58', desk: true, lines: ['나라가 없나요? 여기서 귀화·용병·건국을 등록해요.', '나라가 있다면 나라 이름으로 인재 모집을 올릴 수도 있어요.'] },
-    rest: { name: '쉼터지기 하루', ch: 'Monk2', color: '#4bb3c4', lines: ['조용히 쉬어 가요.', '여긴 나중에 쓰일지도 몰라요. 지금은 쉼터예요.'] },
+  const NPCS = { // 말은 짧게: [조건] ➔ [결과] · 한 줄에 하나
+    priest: { name: '신의 사제 루미엘', ch: 'Monk', color: '#6b4fb3', lines: ['어서 오세요, 하늘 신전에.', '신탁 제단 ➔ 마지막 날 소식', '남쪽 구름 문 ➔ 올라온 자리로 내려가요'] },
+    build: { name: '건축 천사 아라엘', ch: 'Woman', color: '#3d5fb8', shop: 'build', lines: ['어서 와요! 바닥 · 벽 · 기둥 · 장식이 있어요.', '테마 = 모양만 달라요 · 효과는 같아요', '산 물건 ➔ 나라 저장소 ➔ 설치(G)로 우리 땅에', '벽 · 기둥 내구도 100 · ⚔ 맞으면 닳아요'] },
+    vaccine: { name: '치유 천사 세라', ch: 'Princess', color: '#d64f86', lines: ['어서 와요. 여기선 쉬어 가요.', '도구 = 가방 ➔ 🔨 만들기 (나뭇가지 · 돌)', '마지막 날 ➔ 레이드 · 미리 준비해요'] },
+    seed: { name: '정원 천사 플로라', ch: 'Villager2', color: '#3fa37a', shop: 'seed', lines: ['어서 와요! 밭 · 수로 · 씨앗 · 비료가 있어요.', '우리 땅 풀밭 + 괭이 ➔ 밭 ➔ 씨앗 심기', '수로 2칸 안 ➔ 20% 빨리 · 비료 ➔ 남은 시간 ½', '다 자람 ➔ R 수확 ➔ 저한테 팔기', '물고기도 사요 · 🌧 비 ➔ 귀한 물고기 ↑'] },
+    smith: { name: '대장장이 천사 볼트', ch: 'Knight', color: '#c8503c', shop: 'weapon', from: 3, lines: ['무기 있습니다! 값 = 내 코인', '산 무기 ➔ 바로 들어요 · 여기서 바꿔 들기', '무기 없음 ➔ 맨주먹 · J 공격 · 꾹 = 차징'], closed: ['3일차에 문을 엽니다.', '그때 무기를 잔뜩 가져올게요!'] },
+    stylist: { name: '꾸미기 천사 루나', ch: 'Noble', color: '#b07ae6', shop: 'hat', lines: ['어머, 모자 하나 써 볼래요? 값 = 내 코인', '물고기 · 작물 팔기 ➔ 100% 내 코인', '산 모자 ➔ 꾸미기 창에서 언제든 바꿔 써요'] },
+    war: { name: '길잡이 천사 미카', ch: 'KnightGold', color: '#c22f53', rules: true, lines: ['모르는 게 있으면 나한테 와.', '아래 [📖 게임 방법] · 아무 데서나 H'] },
+    clerk: { name: '등록 천사 노엘', ch: 'Villager', color: '#277a58', desk: true, lines: ['나라가 없나요? ➔ 귀화 · 용병 · 건국 등록', '나라가 있나요? ➔ 인재 모집 올리기'] },
+    rest: { name: '쉼터지기 하루', ch: 'Monk2', color: '#4bb3c4', lines: ['조용히 쉬어 가요.', '지금은 쉼터예요.'] },
   };
   const npcProp = (id, x, y) => ({ x, y, w: 1, h: 1, npc: id, draw: (g, X, Y) => { drawAngel(g, NPCS[id].ch, X, Y); nameTag(g, X, Y - 64, NPCS[id].name.split(' ').pop(), NPCS[id].color); } });
   const TALK = { npc: null, i: 0 };
@@ -1246,12 +1246,13 @@
     facePortrait($('talkFace'), npc); showTalkLine(); $('talk').hidden = false; SND.play('ok');
   }
   function showTalkLine() { // 스페이스(또는 E·클릭)로 다음 줄, 마지막 줄에서 누르면 대화 끝 (다시 말 걸면 처음부터)
-    const npc = NPCS[TALK.npc], lines = npc.from && DAY < npc.from ? npc.closed : npc.rules && DAY >= 3 ? ['영역전이 열렸다. 규칙을 모르고 싸우면 진다.', '아래 버튼으로 규칙서를 읽어 보아라.'] : npc.lines;
+    const npc = NPCS[TALK.npc], lines = npc.from && DAY < npc.from ? npc.closed : npc.lines;
     TALK.lines = lines; const text = lines[Math.min(TALK.i, lines.length - 1)], last = TALK.i >= lines.length - 1;
     $('talkText').textContent = text;
     $('talkMore').textContent = last ? '■ Space 닫기' : `▼ Space (${TALK.i + 1}/${lines.length})`;
     const btn = [];
     if (npc.shop && !(npc.from && DAY < npc.from && MPRules.NUM.pvp.on)) btn.push([npc.shop === 'weapon' && !MPRules.NUM.pvp.on ? '🔨 만들기' : '물건 보기', () => { const id = TALK.npc; closeTalk(); openShop(npc.shop, id); }]);
+    if (npc.rules) btn.push(['📖 게임 방법', () => { closeTalk(); openGuide(); }]);
     if (npc.desk) btn.push(['등록 창구', () => { closeTalk(); $('wanderMsg').textContent = '나라가 없다면 여기서 등록하세요.'; renderWander(); $('wanderBox').hidden = false; }]);
     btn.push(['잘 있어요', closeTalk]);
     const box = $('talkBtns'); box.innerHTML = ''; btn.forEach(([label, fn], k) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = label; if (k === 0 && btn.length > 1) b.className = 'main'; b.onclick = (e) => { e.stopPropagation(); fn(); }; box.appendChild(b); });
@@ -1269,10 +1270,10 @@
   };
   let SHOP_KIND = 'build', SHOP_TAB = 'all', SHOP_NPC = 'build'; // 상점마다 자기 물건만 (건축 상점 안의 탭은 종류: 전체·바닥·방벽·덫, 나중에 테마)
   function openShop(tab = 'build', npcId) {
-    if (tab === 'build') { toast('건축 자재는 이제 우리 저장소 옆 제작대에서 재료로 만들어요 (만든 건 저장소로)'); return; }
+    if (tab === 'build') { toast('건축 자재 = 저장소 옆 제작대 ➔ 저장소로'); return; }
     if (tab === 'craft' || (tab === 'weapon' && !MPRules.NUM.pvp.on)) { openCraft(); return; } // 작업대는 나라 없어도 됨
     const me = myView && myView.me;
-    if (!me && tab !== 'hat' && tab !== 'weapon') { toast('나라가 있어야 살 수 있어요 (나라 공용 저장소에서 내요)'); return; } // 모자·무기는 내 코인이라 나라 없어도 됨
+    if (!me && tab !== 'hat' && tab !== 'weapon') { toast('나라 있어야 ✅ (나라 저장소에서 내요)'); return; } // 모자·무기는 내 코인이라 나라 없어도 됨
     if (tab === 'weapon' && !MPRules.NUM.pvp.on) { openCraft(); return; } // 싸우기 꺼 두면 이 자리는 작업대
     SHOP_KIND = tab; SHOP_TAB = 'all'; SHOP_NPC = npcId || ({ weapon: 'smith', hat: 'stylist' }[tab]) || tab;
     const npc = NPCS[SHOP_NPC]; $('shopWho').textContent = npc.name; facePortrait($('shopFace'), npc);
@@ -1302,7 +1303,7 @@
     else if (SHOP_KIND === 'hat') html = Object.entries(HATS).map(([k, H]) => { const owned = MY_HATS[k], wearing = player.look.hat === k, price = MPRules.HAT_PRICE[k]; return `<div class="hvCard"><canvas data-hat-ico="${k}" width="64" height="64"></canvas><div class="hvInfo"><b>${H.name}</b><small>머리 위에 써요 · 다른 사람에게도 보여요</small>${owned ? `<i>${wearing ? '✔ 쓰고 있어요' : '✔ 가지고 있어요'}</i>` : ''}</div><div class="hvBuy"><span class="price">${money(price)}</span><div>${owned ? `<button type="button" data-wear="${wearing ? '' : k}">${wearing ? '벗기' : '쓰기'}</button>` : `<button type="button" data-buyhat="${k}" ${MY_PCOIN < price ? 'disabled' : ''}>사기</button>`}</div></div></div>`; }).join('');
     else if (SHOP_TAB === 'buy') html = '<p class="stEmpty">밭·수로는 우리 저장소 옆 제작대에서 재료로 만들어요</p>' + [['fert', '심은 작물에 주면 남은 시간이 절반!', [1, 5]]].map(([id, d, c]) => card(id, BUILD_BY[id].name, d, BUILD_BY[id].price, c, me.items[id] || 0)).join('')
       + Object.entries(CROPS).map(([k, c]) => card('s_' + k, c.name + ' 씨앗', `${fmtLeft(c.min * 60e3)} ➔ ${c.yield}개 수확 · 1개 ${money(c.sell)}`, c.seed, [1, 5, 9], me.items['s_' + k] || 0)).join('');
-    else { const owned = MPRules.BUILD.filter((b) => b.cat === 'crop' && (b.fish ? MY_BAG[b.id] > 0 : me.items[b.id] > 0)); html = owned.length ? owned.map((b) => { const n2 = b.fish ? MY_BAG[b.id] : me.items[b.id]; return `<div class="hvCard"><canvas data-ico="${b.id}" width="64" height="64"></canvas><div class="hvInfo"><b>${b.name}</b><small>1개 ${money(b.sell)} · ${b.fish ? '내 가방 ➔ 100% 나' : '나라 저장소 ➔ 나라 80% · 나 20%'}</small><i>가진 것 ${n2}개</i></div><div class="hvBuy"><span class="price">${money(b.sell * n2)}<small> 전부</small></span><div><button type="button" data-sell="${b.id}" data-n="1">1개</button><button type="button" data-sell="${b.id}" data-n="${n2}">전부</button></div></div></div>`; }).join('') : '<div class="hvSoon"><p><b>팔 작물·물고기가 없어요</b><br>밭에서 키우거나 물가에서 낚시해 보세요!<br><small>작물: 나라 80% · 판 사람 20% · 물고기: 100% 내 코인</small></p></div>'; }
+    else { const owned = MPRules.BUILD.filter((b) => b.cat === 'crop' && (b.fish ? MY_BAG[b.id] > 0 : me.items[b.id] > 0)); html = owned.length ? owned.map((b) => { const n2 = b.fish ? MY_BAG[b.id] : me.items[b.id]; return `<div class="hvCard"><canvas data-ico="${b.id}" width="64" height="64"></canvas><div class="hvInfo"><b>${b.name}</b><small>1개 ${money(b.sell)} · ${b.fish ? '내 가방 ➔ 100% 나' : '나라 저장소 ➔ 100% 나'}</small><i>가진 것 ${n2}개</i></div><div class="hvBuy"><span class="price">${money(b.sell * n2)}<small> 전부</small></span><div><button type="button" data-sell="${b.id}" data-n="1">1개</button><button type="button" data-sell="${b.id}" data-n="${n2}">전부</button></div></div></div>`; }).join('') : '<div class="hvSoon"><p><b>팔 것이 없어요</b><br>🌾 밭에서 키우기 · 🎣 물가에서 낚시<br><small>팔면 ➔ 100% 내 코인</small></p></div>'; }
     $('shopBody').innerHTML = html;
     for (const c of $('shopBody').querySelectorAll('[data-hat-ico]')) { const H = HATS[c.dataset.hatIco], g = c.getContext('2d'), k = Math.min(4, Math.floor(56 / H.cv.width), Math.floor(56 / H.cv.height)); g.imageSmoothingEnabled = false; g.drawImage(H.cv, (64 - H.cv.width * k) / 2, (64 - H.cv.height * k) / 2, H.cv.width * k, H.cv.height * k); }
     for (const c of $('shopBody').querySelectorAll('[data-wpn]')) { const S2 = TOOL[WPN_SPR[c.dataset.wpn]], g = c.getContext('2d'); g.imageSmoothingEnabled = false; if (!S2) { g.font = '34px sans-serif'; g.textAlign = 'center'; g.fillText('👊', 32, 44); continue; } const k = Math.max(1, Math.min(56 / S2.cv.width, 56 / S2.cv.height) | 0); g.save(); g.translate(32, 32); g.rotate(S2.noRot ? 0 : 0.6); g.drawImage(S2.cv, -S2.cv.width * k / 2, -S2.cv.height * k / 2, S2.cv.width * k, S2.cv.height * k); g.restore(); }
@@ -1315,20 +1316,32 @@
     for (const b of $('shopBody').querySelectorAll('[data-sell]')) b.onclick = () => { ws.send(JSON.stringify({ t: 'sell', item: b.dataset.sell, n: +b.dataset.n })); $('shopSay').textContent = '싱싱하네요! 판 돈은 내 코인으로 들어갔어요.'; SND.play('coin'); setTimeout(() => { if (!$('shopBox').hidden) renderShop(); }, 500); };
     for (const b of $('shopBody').querySelectorAll('[data-buy]')) b.onclick = () => { ws.send(JSON.stringify({ t: 'buy', item: b.dataset.buy, n: +b.dataset.n })); $('shopSay').textContent = ['다 만들었어요! 저장소로 보냈어요.', '좋은 선택이에요!', '또 와요~'][(Math.random() * 3) | 0]; SND.play('coin'); setTimeout(() => { if (!$('shopBox').hidden) renderShop(); }, 500); };
   }
-  // 영역전 규칙서 (전쟁의 천사에게서, 3일차부터)
-  const RULEBOOK = [
-    ['기본', ['전선 수 = 공격받는 나라의 영역 수 k로 2k+1개', '모든 전선에 (보낼 병력 ÷ 전선 수)의 20% 이상 배치', '한 전투 시간에 한 나라를 선전포고할 수 있는 나라는 최대 2나라', '전투 30분 전까지 한 선전포고만 그 전투에 들어가요', '한 나라는 한 전투 시간에 최대 2번 선전포고', '전투는 매일 13시와 22시']],
-    ['⚔ 공격팀', ['왕만 경계선이 붙은 영역에 선전포고 (양쪽에 알림)', '보낼 병력을 고르고 모든 전선에 배치', '선전포고 뒤 팀원 누구나 전선 근처(E)에서 충원·빼기 (선전포고 때 병력은 못 뺌)', '충원은 선전포고 병력의 10%까지']],
-    ['🛡 방어팀', ['전선 수는 방어팀 영역 수로 정해져요', '왕만 막을 병력과 배치를 전투 전까지 몇 번이든 바꿀 수 있어요', '배치 안 하면 기본 방어 비율로 자동 배치', '방어 병력은 1.1배로 계산', '여러 나라가 공격하면 전투마다 따로 배치']],
-    ['📊 판정', ['전선마다 병력 비교 (방어 ×1.1)', '전선 절반 넘게 이긴 팀이 승리', '같으면 방어 승']],
-    ['🏆 결과', ['공격 승: 잃는 영역 = ⌈방어 영역 수 × (공격 이긴 전선 − 방어 이긴 전선) ÷ 전선 수⌉', '넘어가는 순서: 선전포고한 영역 → 공격팀 땅에서 가까운 곳 → 같으면 수도가 아닌 곳', '재료: 잃은 비율만큼의 10%를 공격팀이 가져가요', '모든 영역을 잃으면 멸망 → 유랑민', '방어 승: 영역·재료 그대로, 공격팀이 잃은 병력의 10%를 포로로']],
-    ['💀 병력 손실 (란체스터 제곱 법칙)', ['이긴 쪽 남는 병력 = √(이긴 쪽² − 진 쪽²)', '진 쪽은 20%만 살아 돌아와요']],
-    ['🤝 동맹', ['왕끼리 합의, 최대 3나라', '동맹끼리 선전포고 불가', '동맹이 싸우면 참전 가능: 병력을 정해 직접 배치 (한 번만, 못 뺌)', '살아남은 참전 병력은 도와준 나라 병력']],
-    ['🏛 천도', ['왕이 1000코인으로 우리 영역 아무 곳으로 수도 이동', '선전포고 받은 동안은 불가 · 하면 하루 동안 다시 못 함', '수도를 빼앗기면 공격팀에게서 가장 먼 곳으로 강제 천도']],
-  ];
-  function renderRulebook() {
-    $('ruleBody').innerHTML = RULEBOOK.map(([h, items]) => `<section><h3>${h}</h3><ul>${items.map((t) => `<li>${t}</li>`).join('')}</ul></section>`).join('');
+  // 게임 방법 (H): 설명 규칙 = [조건] ➔ [결과] · 기호(⚔ 🛡 🔄 ✋ ✅) · 갈래는 표 · 순서는 1.➔2.➔3.
+  const G_TBL = (head, rows) => `<table class="gTbl"><tr>${head.map((h) => `<th>${h}</th>`).join('')}</tr>${rows.map((r) => `<tr>${r.map((c) => `<td>${c}</td>`).join('')}</tr>`).join('')}</table>`;
+  const G_FLOW = (steps) => `<ol class="gFlow">${steps.map((s2) => `<li>${s2}</li>`).join('')}</ol>`;
+  const G_IF = (pairs) => `<ul class="gIf">${pairs.map(([a, b]) => `<li><span>${a}</span><i>➔</i><b>${b}</b></li>`).join('')}</ul>`;
+  function guideBook() {
+    const N = MPRules.NUM, C = N.crystal, T2 = MPRules.INV;
+    return [
+      ['🎮 조작', G_TBL(['키', '하는 일'], [['WASD · 방향키', '걷기'], ['<kbd>R</kbd>', '손에 든 것 쓰기 · 빈손 = 줍기'], ['<kbd>F</kbd> · <kbd>0</kbd>~<kbd>6</kbd> · 휠', '도구칸 바꾸기'], ['<kbd>M</kbd>', '말 걸기 · 열기'], ['<kbd>I</kbd> · <kbd>Tab</kbd>', '가방'], ['<kbd>Q</kbd>', '든 물건 1개 버리기'], ['<kbd>N</kbd> · <kbd>T</kbd>', '지도 · 집(수도)으로'], ['<kbd>B</kbd> · <kbd>K</kbd> · <kbd>G</kbd>', '나라 · 마법 · 설치'], ['<kbd>C</kbd>', '옆 사람과 거래'], ['<kbd>H</kbd>', '이 책']])],
+      ['🔁 하루 흐름', G_FLOW(['바닥 재료 줍기 (빈손 <kbd>R</kbd>)', '가방 ➔ 🔨 만들기 = 도구', '도구 손에 들기 (<kbd>F</kbd>)', '나무 · 산 · 물 앞에서 <kbd>R</kbd>', '저장소에 넣기 ➔ ⭐ 기여도 · 팔기 ➔ 코인'])],
+      ['🗺 세 영역', G_TBL(['영역', '🪓 채집', '🔄 거래', '특징'], [['중립 (광장)', '✋', '✅', '안전 · 모자 가게'], ['나라', '✅', '✋', '우리 땅 · 제단 · 저장소'], ['몬스터', '✅', '✋', '산에서 철 30% (보통 15%)']])],
+      ['🛠 도구', G_TBL(['손에 들고', '어디서 <kbd>R</kbd>', '얻는 것'], [['🪓 도끼', '나무', '목재'], ['⛏ 곡괭이', '산 · 바위', '돌 2 (+철 가끔)'], ['🪏 삽', '풀밭', '구덩이 ➔ 묘목 심기'], ['괭이', '우리 땅 풀밭', '밭'], ['🎣 낚싯대', '물', '물고기'], ['🚿 물뿌리개', '밭 · 묘목', '빨리 자람'], ['🪄 지팡이', '어디서나', '마법']]) + `<p class="gNote">내구도 · 돌 20 · 철 40 · 지팡이 10 ➔ 0 되면 사라져요</p>`],
+      ['🎒 가방', G_IF([[`가방 ${T2.bag}칸 + 도구칸 ${T2.hot}칸`, `1칸 = ${T2.stack}개 (도구는 1개)`], ['바닥에 떨어진 물건', '60분 ➔ 사라짐'], ['⚔ 적 나라 땅에서 쓰러짐', '가방 18칸 ➔ 보자기로 떨어짐'], ['도구칸 · 코인', '🛡 그대로'], ['꾹 누르기 (칸)', '개수 고르기']])],
+      ['🏳 나라', G_IF([['1~2일차', `건국 ✅ · 최대 ${N.maxMembersEarly}명`], ['3일차~', '인원 제한 없음'], ['초대 코드', '우리 나라에 들어옴'], ['나라 나감', '24시간 가입 ✋'], ['늦게 옴', '유랑민 ➔ 하늘 쉼터에서 귀화']])],
+      ['🧩 제단 퍼즐', G_TBL(['어느 제단', '퍼즐 맞히면'], [['붙어 있는 빈 땅', '➔ 우리 땅 (행동력 1)'], [`⚔ 다른 나라 (${C.day}일차~)`, `➔ 수정 −${C.dmg.sudoku} 스도쿠 · −${C.dmg.slide} 슬라이딩`], ['🛡 우리 땅', `➔ 우리 수정 +${C.repair} (꽉 차면 ✋)`], ['🤝 동맹 나라', '✋ 공격 못 함']]) + `<p class="gNote">행동력 = 나라 공용 · 하루 ${N.actionsPerDay} · 빈 땅은 2일차~ 하루 5곳, 5일차~ 무제한</p>`],
+      ['💎 수정', G_IF([[`일반 ${C.hp} · 수도 ${C.capHp}`, `시간당 +${C.regenPerH} 저절로 참`], ['일반 수정 0', '붙어 있으면 공격 나라 땅 · 아니면 빈 땅'], ['수도 수정 0', '나라 멸망 ➔ 국민 모두 유랑민']])],
+      ['💰 코인', G_TBL(['하는 일', '코인'], [['🐟 물고기 팔기 (하늘 정원 천사)', '➔ 100% 나'], ['🌾 작물 팔기 (저장소 작물)', '➔ 100% 판 사람'], ['🎟 쿠폰 코드', '➔ 선물'], ['🔄 거래', '➔ 서로 주고받기']]) + `<p class="gNote">코인으로 사는 것 · 모자 · 무기 · 보석금</p>`],
+      ['🔄 거래', G_FLOW(['중립 · 하늘에서 상대 누르기 (또는 <kbd>C</kbd>)', '물건 · 코인 올리기', '둘 다 확인 ✅', '바꿔짐'])],
+      ['🕵 훔치기 · 체포', G_IF([[`적 저장소 앞 <kbd>R</kbd> ${N.stealSec}초`, '훔침 ➔ 들고 걸어서 우리 저장소로'], ['훔친 걸 든 동안', '🐢 느려짐 · 포털 · 순간이동 ✋'], ['우리 땅 안의 적 <kbd>R</kbd>', '체포 ➔ 내 악명 −20'], [`${N.arrestJail}번 잡힘`, `하늘 감옥 ${N.jailMin}분 · 보석금 = 코인`]])],
+      ['🤝 동맹 · 🏛 천도', G_IF([['두 왕이 3칸 안에서 <kbd>M</kbd>', `계약서 ➔ 서명 = 동맹 (최대 ${N.maxAlly}나라)`], ['동맹 나가기', '언제든 ✅ ➔ 다시 공격 가능'], ['왕 · 천도', `${MPRules.costText(N.capitalMoveCost)} ➔ 수도 옮김 (하루 1번)`]])],
+      ['⭐ 기여도', G_TBL(['한 일', '점수'], MPRules.CONTRIB_TEXT.map(([a, b]) => [a, b])) + `<p class="gNote">행사 끝 ➔ 이긴 나라 안에서 기여도 순서로 상품</p>`],
+    ];
   }
+  function renderRulebook() {
+    $('ruleBody').innerHTML = guideBook().map(([h, body]) => `<section><h3>${h}</h3>${body}</section>`).join('');
+  }
+  function openGuide() { renderRulebook(); $('rulebook').hidden = false; }
   // ------------------------------------------------------------ 건축물 그림 (테마별 바닥·벽·기둥·장식, 직접 그림)
   const BUILD_BY = MPRules.BUILD_BY, tileItem = MPRules.tileItem, BHP = MPRules.NUM.buildHp;
   const floorIdCache = {};
@@ -1633,7 +1646,7 @@
   function canAttack() { return MPRules.NUM.pvp.on && ONLINE && netOn && player.scene === 'ground' && !amDead() && !(jailUntil > Date.now()) && !build.on && $('talk').hidden && !FISHING.on && !document.querySelector('.modalbox:not([hidden]), #closet:not([hidden])'); }
   let LAST_WEAPON = null;
   function swapWeapon() { // 주먹 ↔ 무기 (여러 개면 차례로)
-    if (!ONLINE || !netOn) return; const owned = Object.keys(MY_WEAPONS || {}); if (!owned.length) { toast(`가진 무기가 없어요 · ${MPRules.NUM.weaponDay}일차부터 하늘 상점가 무기 상점에서 사요`); return; }
+    if (!ONLINE || !netOn) return; const owned = Object.keys(MY_WEAPONS || {}); if (!owned.length) { toast(`무기 없음 ➔ ${MPRules.NUM.weaponDay}일차~ 하늘 무기 상점`); return; }
     const cur = myWeapon(); let next;
     if (cur === 'fist') next = LAST_WEAPON && MY_WEAPONS[LAST_WEAPON] ? LAST_WEAPON : owned[0];
     else { LAST_WEAPON = cur; const i = owned.indexOf(cur); next = i >= 0 && i < owned.length - 1 && owned.length > 1 ? owned[i + 1] : ''; }
@@ -1749,7 +1762,7 @@
   function setFrags(list) {
     const before = new Set(FRAGS.map((f) => f.i)); FRAGS = list || [];
     const fresh = FRAGS.filter((f) => !before.has(f.i) && !MY_FRAGS.has(f.i) && f.day === DAY);
-    if (before.size && fresh.length && !TITLE.on) toast(`✨ 오늘의 멸망 조각이 ${((terrs[f0(fresh).tid] || {}).name || "어딘가")} 근처에 떨어졌어요 · 지도(N)에 보라색 ◆`);
+    if (before.size && fresh.length && !TITLE.on) toast(`✨ 오늘의 조각 ➔ ${((terrs[f0(fresh).tid] || {}).name || "어딘가")} 근처 · 지도(N) 보라 ◆`);
   }
   const f0 = (a) => a[0];
   function drawFrag(g, X, Y, t, i) { // 빛기둥 + 떠다니는 보랏빛 조각
@@ -1918,7 +1931,7 @@
   }
   let WEATHER = 'clear', lastAct = null, FISHPOP = null, MY_TOOLS = {}, MY_CAN = 10, MY_PCOIN = 0, MY_HATS = {}, MY_JOB = null;
   const jobIcon = (j) => (j && MPRules.JOBS[j] ? MPRules.JOBS[j].icon + ' ' : '');
-  const TOOL_HINT = (k) => `${MPRules.TOOLS[k].name}이(가) 있어야 해요 · 작업대(하늘 상점가·우리 저장소)에서 재료로 만들어요`;
+  const TOOL_HINT = (k) => `${MPRules.TOOLS[k].name} 필요 ➔ 가방 🔨 만들기 ➔ 손에 들기(F)`;
   // ------------------------------------------------------------ 동맹 계약서 (두 왕이 만나서 서명)
   const CONTRACT = { cid: null, me: null, signed: {}, drawing: false, dirty: false };
   const CONTRACT_ARTICLES = [
@@ -2168,7 +2181,7 @@
     // 내 재료
     $('craftMats').innerHTML = Object.keys(MPRules.MATS).map((k) => `<button type="button" class="cfMat${cfFree(k) <= 0 ? ' zero' : ''}" data-mat="${k}" aria-pressed="${CRAFT.brush === k}" title="${mname(k)}"><canvas width="48" height="48"></canvas><i>${Math.max(0, cfFree(k))}</i></button>`).join('');
     for (const b of $('craftMats').querySelectorAll('[data-mat]')) { persIcon(b.querySelector('canvas'), b.dataset.mat); b.onclick = () => { CRAFT.brush = CRAFT.brush === b.dataset.mat ? null : b.dataset.mat; openCraft(); }; }
-    $('cfNote').textContent = CRAFT.tab === 'build' ? (MY_NID ? '건축 자재는 우리 저장소로 들어가요 · 저장소 옆 제작대에서 만들고, 설치 모드(G)에서 꺼내 놓아요' : '건축 자재는 나라가 있어야 만들 수 있어요') : CRAFT.tab === 'tool' ? '도구·나뭇가지·풀실은 어디서나 만들어요 (가방 → 🔨 만들기) · 돌 도구 내구도 20 · 철 도구 40' : '빛·가구는 작업대에서 만들어요 · 내 가방으로 들어가요';
+    $('cfNote').textContent = CRAFT.tab === 'build' ? (MY_NID ? '제작대(저장소 옆) ➔ 건축 자재 ➔ 저장소 ➔ G로 놓기' : '건축 자재는 나라가 있어야 만들 수 있어요') : CRAFT.tab === 'tool' ? '도구 · 나뭇가지 · 풀실 = 어디서나 (가방 ➔ 🔨) · 내구도 돌 20 · 철 40' : '빛·가구는 작업대에서 만들어요 · 내 가방으로 들어가요';
     $('craftBox').hidden = false;
   }
   function cfMake(times) { const r = MPRules.matchGrid(CRAFT.cells); if (!r || !netOn) return; CRAFT.after = r; ws.send(JSON.stringify({ t: 'craft', id: r.id, n: times })); SND.play('coin'); }
@@ -2205,7 +2218,7 @@
   function openBag() {
     const list = myTradables();
     $('bagCoin').innerHTML = `${MY_JOB ? `<span class="bagJob">${jobIcon(MY_JOB)}${MPRules.JOBS[MY_JOB].name} · ${MPRules.JOBS[MY_JOB].perk}</span>` : '<span class="bagJob">직업 없음 (오프라인 점심 전직)</span>'} 내 코인 ${money(MY_PCOIN)}`;
-    $('bagBody').innerHTML = list.length ? list.map((q) => `<div class="stItem"><canvas data-pk="${q.k}" width="56" height="56"></canvas><span>${esc(persName(q.k))}</span>${q.n > 1 || !q.k.includes(':') ? `<i>${q.n}</i>` : ''}</div>`).join('') : '<p class="stEmpty">가방이 비었어요 · 낚시로 물고기를 잡거나, 상점에서 도구·모자를 사요</p>';
+    $('bagBody').innerHTML = list.length ? list.map((q) => `<div class="stItem"><canvas data-pk="${q.k}" width="56" height="56"></canvas><span>${esc(persName(q.k))}</span>${q.n > 1 || !q.k.includes(':') ? `<i>${q.n}</i>` : ''}</div>`).join('') : '<p class="stEmpty">가방이 비었어요 · 🎣 낚시 · 🔨 만들기</p>';
     for (const c of $('bagBody').querySelectorAll('[data-pk]')) persIcon(c, c.dataset.pk);
     $('bagDonate').hidden = true; /* 나라 코인 없음 */ $('bagFrag').textContent = `📜 멸망 조각 ${MY_FRAGS.size}/${FRAG_N}${ONLINE && DAY >= SIDE_DAY && !MY_SIDE ? ' · ⚖ 편 고르기' : ''}`; $('bagFrag').hidden = !DOOM; $('bagBox').hidden = false;
   }
@@ -2693,7 +2706,7 @@
     if (build.on) setBuild(false); // 하늘에 가면 설치 모드 자동으로 끄기
   }
   function ascend(portalTerr) {
-    if (player.carry) { toast('훔친 걸 들고 있으면 포털을 쓸 수 없어요 · 걸어서 우리 저장소로!'); return; }
+    if (player.carry) { toast('훔친 걸 든 동안 ➔ 포털 ✋ · 걸어서 우리 저장소로'); return; }
     player.entry = portalTerr;
     player.skyLeft = SKY_LIMIT;
     enterRoom('temple', 'ground');
@@ -2927,8 +2940,9 @@
     if (k === 'c' && !e.repeat) pressC();
     if (k === 'k' && !TITLE.on) { if ($('skillBox').hidden) openSkills(); else closeSkills(); }
     if ((k === 'i' || k === 'tab') && !TITLE.on && !OP.on) { e.preventDefault(); if ($('invBox').hidden) { if (!modalOpen()) openInv(); } else closeInv(); }
+    if (k === 'h' && !TITLE.on) { if ($('rulebook').hidden) openGuide(); else $('rulebook').hidden = true; }
     if (k === 'b') toggleWar();
-    if (k === 't') { if (player.carry) toast('훔친 걸 들고 있으면 순간이동할 수 없어요'); else goHome(); }
+    if (k === 't') { if (player.carry) toast('훔친 걸 든 동안 ➔ 순간이동 ✋'); else goHome(); }
     if ((k === 'e' || k === ' ') && !$('talk').hidden) { e.preventDefault(); if (!e.repeat) talkNext(); return; }
     if ((k === 'e' || k === ' ') && FISHING.on) { e.preventDefault(); if (!e.repeat) fishPress(); return; } // 낚시 중: E(스페이스)로 당기기
     if (k === 'e' && !e.repeat && !modalOpen()) { if (near && near.kind === 'altar') pressE(); else if (near && !R_KINDS.has(near.kind) && near.kind !== 'info') toast('말 걸기는 M'); } // E = 비석 (던전은 나중에)
@@ -3471,6 +3485,8 @@
   $('chatHide').addEventListener('click', () => setChatTuck(true)); $('chatTab').addEventListener('click', () => setChatTuck(false));
   if (store('mp2026.chatTuck')) setTimeout(() => setChatTuck(true), 0);
   $('ruleClose').addEventListener('click', () => { $('rulebook').hidden = true; });
+  $('sGuide').addEventListener('click', () => { $('setBox').hidden = true; openGuide(); });
+  $('help').addEventListener('click', openGuide);
   contractPad();
   $('btnBag').addEventListener('click', () => openInv()); $('pfClose').addEventListener('click', () => closeProfile()); for (const b of document.querySelectorAll('#pfTabs [data-pf]')) b.addEventListener('click', () => openProfile(b.dataset.pf)); $('bagClose').addEventListener('click', () => { $('bagBox').hidden = true; });
   $('bagGive').addEventListener('click', () => { const n = parseInt($('bagGiveN').value, 10) || 0; if (n > 0 && confirm(`내 코인 ${n}을(를) 나라에 기부할까요? (돌려받을 수 없어요)`)) ws.send(JSON.stringify({ t: 'donate', n })); });
@@ -3497,7 +3513,7 @@
     if (near.kind === 'allyMeet') { ws.send(JSON.stringify({ t: 'allyMeet', id: near.id })); toast('동맹 계약서를 펼쳤어요 · 두 왕 모두 서명해 주세요'); return; }
     if (near.kind === 'bail') { if (netOn) ws.send(JSON.stringify({ t: 'bailList' })); return; }
     if (near.kind === 'hit') { HITFX.set(near.t.id, performance.now() + 120); if (netOn) ws.send(JSON.stringify({ t: 'hit', terr: near.t.id })); return; }
-    if (near.kind === 'pickB') { build.moving = near.what; near = null; toast('옮길 자리 바로 앞에서 E를 누르세요 (우리 땅, 다른 건물과 2칸 이상)'); return; }
+    if (near.kind === 'pickB') { build.moving = near.what; near = null; toast('옮길 자리 앞에서 E · [우리 땅 + 건물과 2칸↑] ➔ ✅'); return; }
     if (near.kind === 'dropB') { if (netOn) ws.send(JSON.stringify(Object.assign({ t: 'moveB', x: near.x, y: near.y }, build.moving))); build.moving = null; near = null; return; }
     if (near.kind === 'place' || near.kind === 'pickup') { if (netOn) ws.send(JSON.stringify({ t: near.kind, tiles: near.tiles, id: build.id })); return; }
     if (near.kind === 'plant' || near.kind === 'fert' || near.kind === 'harvest') { farmFlash = performance.now() + 700; if (netOn) ws.send(JSON.stringify({ t: near.kind, tiles: near.tiles, id: build.id })); SND.play(near.kind === 'harvest' ? 'coin' : 'place'); return; }
@@ -3692,7 +3708,7 @@
     });
     const own = (k) => !k || !ONLINE || MY_HATS[k];
     $('hatSw').innerHTML = [['', '없음'], ...Object.entries(HATS).map(([k, h]) => [k, h.name])].map(([k, nm]) => `<button type="button" class="hatbtn${own(k) ? '' : ' lock'}" data-hat="${k}" aria-pressed="${(player.look.hat || '') === k}" title="${nm}"><canvas width="40" height="34"></canvas><small>${own(k) ? nm : '🔒 ' + MPRules.HAT_PRICE[k]}</small></button>`).join('');
-    for (const b of $('hatSw').querySelectorAll('[data-hat]')) { const H = HATS[b.dataset.hat], g = b.querySelector('canvas').getContext('2d'); g.imageSmoothingEnabled = false; if (H) { const k = Math.min(3, Math.floor(38 / H.cv.width), Math.floor(30 / H.cv.height)); g.drawImage(H.cv, (40 - H.cv.width * k) / 2, (34 - H.cv.height * k) / 2, H.cv.width * k, H.cv.height * k); } else { g.strokeStyle = '#c9b79a'; g.lineWidth = 3; g.beginPath(); g.arc(20, 17, 10, 0, 7); g.moveTo(13, 10); g.lineTo(27, 24); g.stroke(); } b.onclick = () => { if (!own(b.dataset.hat)) { toast(`${HATS[b.dataset.hat].name}은(는) 하늘 천상 상점가 '꾸미기 상점'에서 내 코인으로 사요`); return; } player.look.hat = b.dataset.hat; closetUI(); saveLook(); }; }
+    for (const b of $('hatSw').querySelectorAll('[data-hat]')) { const H = HATS[b.dataset.hat], g = b.querySelector('canvas').getContext('2d'); g.imageSmoothingEnabled = false; if (H) { const k = Math.min(3, Math.floor(38 / H.cv.width), Math.floor(30 / H.cv.height)); g.drawImage(H.cv, (40 - H.cv.width * k) / 2, (34 - H.cv.height * k) / 2, H.cv.width * k, H.cv.height * k); } else { g.strokeStyle = '#c9b79a'; g.lineWidth = 3; g.beginPath(); g.arc(20, 17, 10, 0, 7); g.moveTo(13, 10); g.lineTo(27, 24); g.stroke(); } b.onclick = () => { if (!own(b.dataset.hat)) { toast(`${HATS[b.dataset.hat].name} ➔ 꾸미기 가게에서 코인으로`); return; } player.look.hat = b.dataset.hat; closetUI(); saveLook(); }; }
     $('skinSw').innerHTML = SKINS_PAL.map((c, i) => `<button type="button" class="sw" data-sk="${i}" title="${SKIN_NAME[i]}" aria-pressed="${(player.look.sk | 0) === i}" style="background:${c || 'conic-gradient(#ffe2c8, #e9a879, #7a4a2c, #ffe2c8)'}"></button>`).join('');
     for (const b of $('skinSw').querySelectorAll('[data-sk]')) b.onclick = () => { player.look.sk = +b.dataset.sk; closetUI(); saveLook(); };
     const hw = $('outfitSw'); hw.textContent = '';
@@ -3790,14 +3806,15 @@
   function onNet(m) {
     switch (m.t) {
       case 'welcome': {
-        myId = m.id; netOn = true; store('mp2026.token', m.token); MY_ADMIN = !!m.admin; if (m.recipes) MPRules.applyRecipes(m.recipes); MPRules.applyTune(m.tune); window.MP_TUNE = m.tune; if (m.texts && window.MP_TX) MP_TX.set(m.texts); if (MY_ADMIN) setTimeout(() => toast('🛠 관리자 계정이에요 · 마법·도구 전부, 마나·쿨타임·재료 제한 없음'), 1500);
+        myId = m.id; netOn = true; store('mp2026.token', m.token); MY_ADMIN = !!m.admin; if (m.recipes) MPRules.applyRecipes(m.recipes); MPRules.applyTune(m.tune); window.MP_TUNE = m.tune; if (m.texts && window.MP_TX) MP_TX.set(m.texts); if (MY_ADMIN) setTimeout(() => toast('🛠 관리자 · 마법 · 도구 전부 · 제한 없음'), 1500);
         MY_SKILLS = m.skills || {}; MY_SLOTS = m.slots || [null, null]; setTimeout(renderSkillPad, 500); if (m.mana != null) { MANA.v = m.mana; MANA.at = Date.now(); }
         BIT_AT.clear(); ROCK_AT.clear(); { const t0 = Date.now(); for (const [i, age] of m.bits || []) bitPicked(i, t0 - age, true); for (const [i, age] of m.rest || []) ROCK_AT.set(i, t0 - age); if ((m.bits || []).length) invalidateChunks(); }
         if (m.picked) { PICKED.clear(); const t0 = Date.now(); for (const i of m.picked) PICKED.set(i, t0); } // 뜯긴 풀·꽃
         if (m.bgm) { SND.setFiles(m.bgm.files); BGM_CUR = m.bgm.cur && m.bgm.cur.startsWith('f:') ? 'f:/bgm/' + m.bgm.cur.slice(2) : (m.bgm.cur || 'peace'); }
         if (m.name) { player.name = m.name; nameSet = !!m.nameSet; renamesLeft = m.renamesLeft; tagW.clear(); renderNameBox(); }
         player.carry = m.carry || null; player.look.red = m.red | 0; jailUntil = m.jailUntil || 0; MY_TOOLS = m.tools || {}; if (m.inv) MY_INV = m.inv; setTimeout(onInv, 0); MY_CAN = m.can ?? MPRules.GARDEN.canMax; CHP.clear(); for (const [k, v] of Object.entries(m.chp || {})) CHP.set(+k, v); MY_JOB = m.job || null; PV.hp = m.hp ?? HPMAX; player.hp = PV.hp; loadPfxW(); /* 전투 이펙트 미리 불러 둠 (첫 공격부터 보이게) */ MY_FRAGS = new Set(m.myFrags || []); MY_SIDE = m.side || null; FRAGS = m.frags || []; LOOTS.clear(); for (const L of m.loot || []) LOOTS.set(L.id, L); MY_PCOIN = m.pcoin | 0; MY_HATS = m.hats || {}; MY_BAG = m.bag || {}; if (player.look.hat && !MY_HATS[player.look.hat]) player.look.hat = ''; renderInv();
-        setTimeout(() => { if ((MY_BAG.ms_root_0 | 0) > 0 && !(MY_SKILLS.root > 0)) toast('✨ 가방에 깨달음의 마법석이 있어요 · 오른쪽 아래 작은 마법석 버튼(K)을 눌러 가운데 칸에 끼워 보세요'); }, 4000); // 첫 마법 안내
+        if (!store('mp2026.guideHint')) setTimeout(() => { store('mp2026.guideHint', 1); toast('📖 모르면 H ➔ 게임 방법'); }, 2500);
+        setTimeout(() => { if ((MY_BAG.ms_root_0 | 0) > 0 && !(MY_SKILLS.root > 0)) toast('✨ 마법석 있음 ➔ K ➔ 가운데 칸에 끼우기'); }, 4000); // 첫 마법 안내
         if (m.roomEdits) for (const [id, e] of Object.entries(m.roomEdits)) applyRoomEdit(id, e);
         if (m.groundEdits) { GFLOOR.clear(); GWALL.clear(); GCLEAR.clear(); GPROPS.clear(); applyGroundEdit({ set: m.groundEdits.floor, walls: m.groundEdits.walls, clear: m.groundEdits.clear, props: m.groundEdits.props }); invalidateChunks(); mapSig = ''; }
         if (m.clock) setClock(m.clock); BATTLES = m.battles || []; applyMines(m.mines || {}); TILES = m.tiles || {}; MY_TRAPS = new Set(m.traps || []); for (const i of m.chopped || []) noTree[i] = 1; for (const i of m.dug || []) GCLEAR.add(i); MY_WEAPONS = m.weapons || {}; MY_WEAPON = m.weapon || null; if ((m.dug || []).length) invalidateChunks(); if (m.stun) stunUntil = performance.now() + m.stun;
@@ -3889,7 +3906,7 @@
       }
       case 'mined': mined.add(m.terr); toast(m.text); SND.play('coin'); break;
       case 'pcoin': MY_PCOIN = m.v | 0; renderInv(); toast(`코인 ${m.add >= 0 ? '+' : ''}${m.add} · ${m.why}`); break;
-      case 'hats': MY_HATS = m.hats || {}; MY_PCOIN = m.pcoin | 0; renderInv(); player.look.hat = m.id; saveLook(); toast(`🎩 ${HATS[m.id].name}을(를) 샀어요! 바로 썼어요 (꾸미기에서 바꿀 수 있어요)`); SND.play('coin'); if (!$('shopBox').hidden) renderShop(); break;
+      case 'hats': MY_HATS = m.hats || {}; MY_PCOIN = m.pcoin | 0; renderInv(); player.look.hat = m.id; saveLook(); toast(`🎩 ${HATS[m.id].name} 샀어요 ➔ 바로 씀 (꾸미기에서 바꾸기)`); SND.play('coin'); if (!$('shopBox').hidden) renderShop(); break;
       case 'skills': MY_SKILLS = m.skills || {}; MY_SLOTS = m.slots || [null, null]; renderSkillPad(); if (m.text) { toast(m.text); SND.play('chargeFull'); } try { const f = $('skillFrame').contentWindow; if (f && f.MP_REFRESH) f.MP_REFRESH(); } catch (e) { /* 창이 아직 없음 */ } break;
       case 'cast': playCast(m); break;
       case 'stats': PF.stats = m.stats || {}; if (!$('profile').hidden) renderProfile(); break;
@@ -4417,7 +4434,7 @@
   let CONTRIB_LIST = null;
   function renderWar() {
     const v = myView, box = $('warBody');
-    if (!v) { $('warHead').textContent = ''; box.innerHTML = '<p class="msg">아직 나라가 없어요. 하늘의 유랑민 등록소에서 귀화하거나, 건국 기간(1~2일차)에는 나라를 세울 수 있어요.</p>'; return; }
+    if (!v) { $('warHead').textContent = ''; box.innerHTML = '<p class="msg">나라 없음 ➔ 하늘 등록소에서 귀화 · 1~2일차 ➔ 건국</p>'; return; }
     const me = v.me, king = me.isKing;
     $('warHead').innerHTML = `<b style="color:${me.color}">■</b> ${esc(me.name)} · 왕 ${esc(me.kingName || '')}<br><span>영토 ${me.territories}곳 · 수도 수정 ${crystalHpC(me.capital)}/${crystalMaxC(me.capital)} · 행동력 ${me.actions}</span>`;
     for (const b of document.querySelectorAll('#warTabs button')) b.setAttribute('aria-pressed', String(b.dataset.tab === warTab));
@@ -4429,27 +4446,27 @@
     if (warTab === 'contrib') { // ⭐ 기여도: 우리 나라를 위해 한 점수 (나라 안 공개 순위)
       if (!CONTRIB_LIST || Date.now() - CONTRIB_LIST.at > 8000) { if (netOn) ws.send(JSON.stringify({ t: 'contribList' })); if (CONTRIB_LIST) CONTRIB_LIST.at = Date.now(); }
       const rows = (CONTRIB_LIST && CONTRIB_LIST.nid === me.id && CONTRIB_LIST.rows) || null;
-      h += `<div class="plan"><h3>⭐ ${esc(me.name)} 기여도</h3><p class="msg">우리 나라를 위해 한 일이 점수로 쌓여요. 행사가 끝나면 이긴 나라 안에서 기여도로 상품을 나눠요. 나라를 옮겨도 예전 나라 점수는 그 나라 기록으로 남아요.</p>` +
+      h += `<div class="plan"><h3>⭐ ${esc(me.name)} 기여도</h3><p class="msg">나라를 위해 한 일 ➔ ⭐ 점수 · 행사 끝 ➔ 이긴 나라 안에서 순서대로 상품 · 나라를 옮겨도 예전 점수는 그 나라에 남아요</p>` +
         (rows ? (rows.length ? rows.map((r, i) => `<div class="row${r.me ? ' meRow' : ''}"><span>${i < 3 && r.v > 0 ? ['🥇', '🥈', '🥉'][i] : (i + 1) + '.'} ${esc(r.name)}${r.me ? ' (나)' : ''}${r.mem ? '' : ' <small>(전 국민)</small>'}</span><b>${r.v.toLocaleString()}</b></div>`).join('') : '<p class="msg">아직 아무도 점수가 없어요.</p>') : '<p class="msg">불러오는 중…</p>') + '</div>';
       h += `<h3>점수 얻는 법</h3>${MPRules.CONTRIB_TEXT.map(([a, b]) => `<div class="row"><span>${a}</span><span>${b}</span></div>`).join('')}`;
     }
     if (warTab === 'nation') {
-      h += `<div class="plan"><div class="row"><span>초대 코드</span><b class="code">${esc(me.code || '')}</b></div><p class="msg">팀원에게 이 코드를 알려 주면 [초대 코드로 들어가기]로 우리 나라에 들어와요.</p></div>`;
+      h += `<div class="plan"><div class="row"><span>초대 코드</span><b class="code">${esc(me.code || '')}</b></div><p class="msg">이 코드 ➔ 팀원 [초대 코드로 들어가기] ➔ 우리 나라</p></div>`;
       h += `<h3>국민 (${me.members}${DAY < 3 ? ` / ${MPRules.NUM.maxMembersEarly}` : ''})</h3>` + (me.memberList || []).map((m) => `<div class="row"><span>${m.king ? '👑 ' : ''}${esc(m.name)}${m.me ? ' (나)' : ''}</span><span>${king && !m.king ? `<button data-king="${m.idx}">왕 넘기기</button> <button data-kick="${m.idx}">내보내기</button>` : ''}</span></div>`).join('');
-      h += `<div class="row"><span class="msg">나라를 나가면 유랑민이 되고 24시간 동안 다른 나라에 가입할 수 없어요${king && me.members > 1 ? ' · 왕은 먼저 왕을 넘겨야 해요' : ''}</span><button id="btnLeave">나라 나가기</button></div>`;
+      h += `<div class="row"><span class="msg">나가면 ➔ 유랑민 · 24시간 가입 ✋${king && me.members > 1 ? ' · 왕은 먼저 왕을 넘겨야 해요' : ''}</span><button id="btnLeave">나라 나가기</button></div>`;
       /* 병영(종족)은 영역전과 함께 없앰 */
       h += `<h3>나라 정보</h3><div class="msg">수도 ${esc(terrLabel(me.capital))} · 영토 ${me.territories}곳 · 병력 ${me.army} · 목재 ${me.wood || 0} · 돌 ${me.stone || 0} · 철 ${me.ore || 0} · 행동력 ${me.actions}</div>`;
     }
     if (warTab === 'capital') {
       // 천도: 왕이 코인을 내고 우리 영역 중 아무 곳으로 (전투 대기 중 불가, 하루에 한 번)
       const mineT = Object.keys(owners).filter((k) => owners[k] === me.id && +k !== me.capital).map(Number);
-      h += `<div class="plan"><h3>🏰 천도</h3><p class="msg">수도를 우리 영역 중 다른 곳으로 옮겨요 · ${MPRules.costText(MPRules.NUM.capitalMoveCost)} · 선전포고를 받은 동안은 못 하고, 하루에 한 번만 · 영역을 잃을 땐 공격팀과 가까운 곳부터 넘어가니 수도는 멀리 두는 게 안전해요</p>` +
+      h += `<div class="plan"><h3>🏰 천도</h3><p class="msg">[왕 · ${MPRules.costText(MPRules.NUM.capitalMoveCost)}] ➔ 수도를 우리 땅 다른 곳으로 · 하루 1번 · 수도 수정 0 ➔ 나라 멸망이니 안전한 곳에</p>` +
         (mineT.length ? `<div class="targets">${mineT.map((tid) => `<button class="tgt" data-cap="${tid}" ${king ? '' : 'disabled'}>${esc(terrLabel(tid))}</button>`).join('')}</div>` : '<p class="msg">옮길 수 있는 다른 영역이 없어요.</p>') + (king ? '' : '<p class="note">천도는 왕만 할 수 있어요.</p>') + '</div>';
     } else if (warTab === 'ally') { // 🤝 동맹: 왕끼리 합의, 최대 3나라, 동맹끼리 공격 불가, 동맹 전투에 한 번 참전
       const allies = v.allies || [], inReq = v.allyIn || [], out = new Set(v.allyOut || []);
       h += `<div class="plan"><h3>🤝 우리 동맹 (${allies.length + 1}/${MPRules.NUM.maxAlly}나라)</h3>${allies.length ? allies.map((a) => `<div class="row"><span><b style="color:${a.color}">■</b> ${esc(a.name)}</span></div>`).join('') + (king ? '<div class="row"><span class="msg">동맹에서 나가면 다시 서로 공격할 수 있어요</span><button id="btnAllyLeave">동맹 나가기</button></div>' : '') : '<p class="msg">아직 동맹이 없어요. 아래에서 다른 나라에 동맹을 제안해 보세요.</p>'}
         <p class="msg">동맹끼리는 선전포고할 수 없어요. 동맹이 싸우면 참전해서 병력을 보낼 수 있어요 (한 번만, 뺄 수 없음). 살아남은 참전 병력은 도와준 나라의 병력이 되고, 이기면 재료를 낸 병력 비율로 나눠요.</p></div>`;
-      h += `<div class="plan"><h3>📜 동맹 맺는 법</h3><p class="msg">동맹은 <b>왕끼리 직접 만나야</b> 맺을 수 있어요. 상대 나라 왕 바로 옆(3칸 안)에서 E → 동맹 계약서가 두 왕에게 펼쳐지고, <b>둘 다 서명</b>하면 동맹이 돼요. 하늘 회담장에서 만나는 걸 추천해요.</p>${king ? '' : '<p class="note">동맹 계약은 왕만 할 수 있어요.</p>'}</div>`;
+      h += `<div class="plan"><h3>📜 동맹 맺는 법</h3><p class="msg">1. 두 왕이 만남 (3칸 안) ➔ 2. M ➔ 3. 계약서 <b>둘 다 서명</b> ➔ 🤝 동맹 · 추천 = 하늘 회담장</p>${king ? '' : '<p class="note">동맹 계약은 왕만 할 수 있어요.</p>'}</div>`;
       const ab = v.allyBattles || [];
       h += `<h3>⚔ 동맹의 전투 (${ab.length})</h3>` + (ab.length ? '' : '<p class="msg">지금 동맹국이 싸우는 전투가 없어요.</p>');
       h += ab.map((b) => `<div class="plan"><div class="row"><span>${esc(terrLabel(b.target))} · <b style="color:${natColor(b.att)}">${esc(natName(b.att))}</b> → <b style="color:${natColor(b.def)}">${esc(natName(b.def))}</b></span><span>${slotText(b.slot)} · 전선 ${b.F}곳</span></div>
@@ -4492,8 +4509,8 @@
     if (warTab === 'chat') { const lg = $('nchatLog'); if (lg) lg.scrollTop = lg.scrollHeight; const send2 = () => { const el = $('ncIn'), text = el.value.trim(); if (!text || !netOn) return; ws.send(JSON.stringify({ t: 'chat', text, ch: 'team' })); el.value = ''; }; $('ncSend').onclick = send2; $('ncIn').onkeydown = (e) => { e.stopPropagation(); if (e.key === 'Enter') send2(); }; }
     // 이벤트
     for (const b of box.querySelectorAll('[data-king]')) b.onclick = () => warAction('kingTo', { idx: +b.dataset.king });
-    for (const b of box.querySelectorAll('[data-kick]')) b.onclick = () => { if (confirm('이 팀원을 내보낼까요? 그 사람은 24시간 동안 다른 나라에 가입할 수 없어요.')) warAction('kick', { idx: +b.dataset.kick }); };
-    if ($('btnLeave')) $('btnLeave').onclick = () => { if (confirm(me.members <= 1 ? '혼자 남은 나라예요. 나가면 나라가 해체되고 영토는 주인 없는 땅이 돼요. 나갈까요?' : '나라를 나갈까요? 24시간 동안 다른 나라에 가입할 수 없어요.')) warAction('leave', {}); };
+    for (const b of box.querySelectorAll('[data-kick]')) b.onclick = () => { if (confirm('이 팀원을 내보낼까요? (그 사람 ➔ 24시간 가입 ✋)')) warAction('kick', { idx: +b.dataset.kick }); };
+    if ($('btnLeave')) $('btnLeave').onclick = () => { if (confirm(me.members <= 1 ? '혼자 남은 나라예요. 나가면 ➔ 나라 해체 · 땅 = 빈 땅. 나갈까요?' : '나라를 나갈까요? 24시간 동안 다른 나라에 가입할 수 없어요.')) warAction('leave', {}); };
     for (const b of box.querySelectorAll('[data-tgt]')) b.onclick = () => { warTarget = +b.dataset.tgt; renderWar(); };
     for (const b of box.querySelectorAll('[data-intel]')) b.onclick = () => warAction('intel', { battle: +b.dataset.intel });
     for (const b of box.querySelectorAll('[data-race]')) b.onclick = () => warAction('setRace', { race: b.dataset.race });
@@ -4683,7 +4700,7 @@
     curPuzzle = Object.assign({}, p, { local, t0: performance.now(), moves: [], cur: p.board.slice(), sel: -1 });
     $('pzTitle').textContent = p.kind === 'sudoku' ? '🔢 스도쿠' : '🧩 슬라이딩 퍼즐';
     $('pzMode').textContent = (p.mode === 'claim' ? `풀면 ${terrLabel(p.terr)}을(를) 점령해요` : p.mode === 'crystal' ? `맞히면 ${terrLabel(p.terr)} 수정에 −${p.dmg || ''} 피해`  : p.mode === 'repair' ? `맞히면 우리 수정 +${p.heal || MPRules.NUM.crystal.repair}` : `풀면 병력 +${MPRules.NUM.puzzleArmy}`) + ` · 제한 ${Math.round(p.sec / 60)}분 · 행동력 1을 썼어요`;
-    $('pzMsg').textContent = p.kind === 'sudoku' ? '칸을 누르고 숫자 키(1~8)를 눌러요. 지우기는 0이나 Backspace. 가로·세로·굵은 선 2×4 칸에 1~8이 한 번씩.' : '빈칸 옆 숫자를 누르거나 방향키로 움직여서 1~8 순서로 맞춰요.'; $('pzMsg').className = 'msg';
+    $('pzMsg').textContent = p.kind === 'sudoku' ? '칸 누르기 ➔ 숫자 1~8 · 지우기 0 / ⌫ · [가로 · 세로 · 굵은 2×4 칸] = 1~8 한 번씩' : '빈칸 옆 숫자를 누르거나 방향키로 움직여서 1~8 순서로 맞춰요.'; $('pzMsg').className = 'msg';
     $('pzSend').hidden = p.kind !== 'sudoku';
     renderPuzzle();
     $('puzzle').hidden = false;
@@ -5120,7 +5137,7 @@
   function setClock(c) {
     if (!c) return; CLOCK_MANUAL = !!c.manual; if ('sky' in c) SKY_OVR = c.sky ? { h: c.sky.h, speed: c.sky.speed, at: Date.now() } : null;
     const dayChanged = c.day !== DAY;
-    if (c.weather && c.weather !== WEATHER) { WEATHER = c.weather; whereDirty = true; if (WEATHER === 'rain' && !TITLE.on) toast('🌧 비가 내리기 시작했어요 (30분쯤) · 물고기 입질이 빨라지고 귀한 물고기가 잘 잡혀요'); }
+    if (c.weather && c.weather !== WEATHER) { WEATHER = c.weather; whereDirty = true; if (WEATHER === 'rain' && !TITLE.on) toast('🌧 비 (30분) ➔ 🎣 입질 ↑ · 귀한 물고기 ↑'); }
     DAY = c.day; SLOT = EDIT.on && EDIT.slot ? EDIT.slot : c.slot; DOOM_DAY = c.doomDay || 5; LAST_DAY = c.lastDay || 15; PHASE = phaseOf(DAY);
     DOOM = DAY > DOOM_DAY || (DAY === DOOM_DAY && SLOT !== 'morning'); // 선포일 점심부터
     if (c.gone) setGone(c.gone);
@@ -5729,7 +5746,7 @@
     { who: '여신', text: '먼저…… 당신의 이름은 무엇인가요?', input: true },
     { who: '여신', text: () => `${player.name}님…… 좋은 이름이에요.` },
     { who: '여신', text: '그럼 이 세계에서 지낼 모습도 골라 볼까요? 마음에 드는 모습을 골라 주세요.', closet: true },
-    { who: '여신', text: '이 땅은 227개의 영토로 나뉘어 있어요. 동료들과 나라를 세우고, 제단의 퍼즐을 풀어 땅을 넓혀 주세요.' },
+    { who: '여신', text: '이 땅은 중립 · 나라 · 몬스터, 세 영역으로 나뉘어 있어요. 동료들과 나라를 세우고, 제단의 퍼즐을 풀어 땅을 넓혀 주세요.' },
     { who: '여신', text: '3일차부터는 다른 나라 제단의 수정을 문제로 공격할 수 있어요. 수도 수정이 깨지면 나라가 무너져요!' },
     { who: '여신', text: '그리고…… 아니에요. 그 이야기는 조금 나중에 할게요.' },
     { who: '여신', text: '자, 이제 당신의 나라를 세우러 가 볼까요?' },

@@ -312,6 +312,14 @@ body.titling .hud, body.titling #chat, body.titling #prompt, body.titling #stick
 .hv.book { width: min(820px, 100%); } #ruleBody { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 10px; }
 #ruleBody section { background: #fff; border: 3px solid #e8c260; box-shadow: 3px 3px 0 #b8862b; padding: 8px 12px; } #ruleBody h3 { margin: 0 0 4px; font-family: var(--font-display); font-weight: 400; font-size: 19px; color: #5a3d10; }
 #ruleBody ul { margin: 0; padding-left: 18px; font-size: 13px; line-height: 1.65; }
+/* 📖 게임 방법: 표 · 순서도 · [조건] ➔ [결과] */
+.gTbl { width: 100%; border-collapse: collapse; font-size: 13px; } .gTbl th { text-align: left; background: #f6e7bf; color: #5a3d10; font-weight: 700; padding: 4px 6px; border-bottom: 2px solid #e8c260; } .gTbl td { padding: 4px 6px; border-bottom: 1px dashed #ead9ad; vertical-align: top; } .gTbl tr:last-child td { border-bottom: 0; }
+.gTbl kbd, .gFlow kbd, .gIf kbd { display: inline-block; min-width: 18px; padding: 0 4px; font: 700 11px var(--font-body); text-align: center; color: #2b2340; background: #fffaf0; border: 2px solid #2b2340; border-radius: 4px; box-shadow: 0 2px 0 #2b2340; }
+.gFlow { margin: 0; padding: 0; list-style: none; counter-reset: gf; display: flex; flex-direction: column; gap: 4px; font-size: 13px; } .gFlow li { counter-increment: gf; display: flex; align-items: center; gap: 8px; } .gFlow li::before { content: counter(gf); flex: none; width: 20px; height: 20px; display: grid; place-items: center; background: #e8603c; color: #fff; font: 700 12px var(--font-body); border-radius: 50%; } .gFlow li + li { position: relative; } .gFlow li + li::after { content: '↓'; position: absolute; left: 5px; top: -12px; font-size: 10px; color: #c9a65a; }
+.gIf { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 4px; font-size: 13px; } .gIf li { display: grid; grid-template-columns: 1fr auto 1.2fr; gap: 6px; align-items: center; } .gIf span { background: #f6efdc; padding: 2px 6px; border-left: 3px solid #b8862b; } .gIf i { font-style: normal; color: #e8603c; font-weight: 700; } .gIf b { font-weight: 700; color: #2b2340; }
+.gNote { margin: 6px 0 0; font-size: 12px; color: #7a6a4a; }
+#help { cursor: pointer; } #help b { color: #ffd35a; }
+#ruleBody .gIf, #ruleBody .gFlow { padding: 0; }
 /* NPC 대화창 */
 #talk { position: fixed; z-index: 26; left: 50%; bottom: calc(18px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); width: min(780px, calc(100vw - 24px)); display: flex; gap: 14px; align-items: stretch; background: linear-gradient(180deg, #f4faff, #fffaf0); color: #2b2340; border: 4px solid #b8862b; box-shadow: 0 0 0 3px #fff0b0, 0 0 0 7px #2b2340, 0 12px 30px rgba(20, 10, 50, 0.45); padding: 12px; }
 #talk[hidden] { display: none; }
@@ -913,7 +921,7 @@ body.btnEdit #chat, body.btnEdit #prompt { visibility: hidden; }
   <div class="chatrow"><button id="chatChBtn" type="button" title="전체 / 나라 바꾸기 (Tab)">전체 ▾</button><input id="chatIn" type="text" maxlength="120" placeholder="주변 채팅 (Enter · Tab으로 바꾸기)" autocomplete="off"><button id="btnChatSend" type="button">보내기</button></div>
 </div>
 
-<div id="help" class="hud card">WASD·방향키 이동 · R 손에 든 것 쓰기 (빈손 = 줍기) · F·0~6·휠 도구 바꾸기 · M 말 걸기·열기 (없으면 가방) · I·Tab 가방 · N 지도 · C 거래 · Shift+1~8 감정표현</div>
+<div id="help" class="hud card">WASD 걷기 · <b>R</b> 쓰기·줍기 · <b>F</b> 도구 · <b>M</b> 말 걸기 · <b>I</b> 가방 · <b>N</b> 지도 · <b>H</b> 📖 게임 방법</div>
 
 <div id="prompt" class="hud" hidden><kbd id="promptKey">R</kbd><span id="promptText"></span></div>
 <div id="handTip" class="hud" hidden></div>
@@ -978,7 +986,7 @@ body.btnEdit #chat, body.btnEdit #prompt { visibility: hidden; }
 <div id="storeBox" class="modalbox" hidden><div class="cfPanel stPanel">
   <div class="pfTop"><b id="storeName">우리 저장소</b><div class="pfTabs" id="storeTabs"></div><button id="storeClose" class="scrX" type="button" aria-label="닫기"></button></div>
   <div class="cfCols">
-    <section class="setCard stSide"><canvas id="storeArt" width="120" height="120" aria-hidden="true"></canvas><p class="setNote">나라 모두가 같이 쓰는 저장소예요. 제작대에서 만든 건축 자재와 수확한 작물이 여기 모여요.</p>
+    <section class="setCard stSide"><canvas id="storeArt" width="120" height="120" aria-hidden="true"></canvas><p class="setNote">🏠 나라 공용 · [제작대 건축 자재 · 수확 작물] ➔ 여기</p>
       <h3>함께 쓰는 것</h3><div class="stRes" id="storeRes"></div>
       <div class="setBtns stBtns"><button id="storeCraft" type="button">제작대 열기</button><button id="storeBuild" type="button">설치 모드 (G)</button><button id="storeDeposit" type="button">가방의 목재·돌·철 넣기</button></div></section>
     <section class="setCard stMain"><div class="stGrid" id="storeBody"></div></section>
@@ -1007,9 +1015,9 @@ body.btnEdit #chat, body.btnEdit #prompt { visibility: hidden; }
     <button id="rOk" type="button" class="rMain">들어가기</button>
     <div class="rRow"><button id="rResend" type="button" class="rLink">코드 다시 받기</button><button id="rBack" type="button" class="rLink">처음으로</button></div>
     <small id="rErr2" class="gErr"></small></div>
-  <small>학번 하나에 캐릭터 하나 · 다른 기기에서도 같은 방법으로 이어서 해요</small>
+  <small>학번 1개 = 캐릭터 1명 · 다른 기기 ➔ 같은 방법으로 이어서</small>
 </div></div>
-<div id="gLogin" hidden><div class="gIn"><b>MP</b><p>학교 구글 계정(<span id="gDomain">@kbs.hs.kr</span>)으로 로그인해 주세요.<br><small>계정 하나에 캐릭터 하나예요. 다른 기기에서 로그인해도 이어서 할 수 있어요.</small></p><div id="gBtn"></div><small id="gErr" class="gErr"></small></div></div>
+<div id="gLogin" hidden><div class="gIn"><b>MP</b><p>학교 구글 계정(<span id="gDomain">@kbs.hs.kr</span>)으로 로그인해 주세요.<br><small>계정 1개 = 캐릭터 1명 · 다른 기기 ➔ 이어서</small></p><div id="gBtn"></div><small id="gErr" class="gErr"></small></div></div>
 <div id="boardPanel" hidden>
   <div class="bpHead"><b>BOARD</b><span>자유 게시판 · 인재 모집 · 동맹 구함</span></div>
   <div id="bpList" class="bpList"></div>
@@ -1048,7 +1056,7 @@ body.btnEdit #chat, body.btnEdit #prompt { visibility: hidden; }
 </div></div></div>
 <div id="bagBox" class="modalbox" hidden><div class="hv bagHv"><div class="hvClouds"></div>
   <div class="hvTop"><h2>👜 내 가방</h2><span class="bagCoin" id="bagCoin"></span><button id="bagClose" class="hvX" type="button" aria-label="닫기">✕</button></div>
-  <p class="msg">나만 쓰는 것들이에요. 채집한 재료·만든 물건·물고기가 여기 들어와요. 물고기·작물을 팔면 내 코인이 돼요. 다른 사람을 클릭하면 거래를 신청할 수 있어요.</p>
+  <p class="msg">나만 쓰는 물건 · 🐟🌾 팔기 ➔ 코인 · 사람 누르기 ➔ 🔄 거래</p>
   <div class="stGrid" id="bagBody"></div>
   <button id="bagFrag" type="button" class="bagFrag" hidden>📜 멸망 조각</button>
   <button id="bagCloset" type="button" class="bagFrag">👕 꾸미기 · 이름 바꾸기</button>
@@ -1069,9 +1077,9 @@ body.btnEdit #chat, body.btnEdit #prompt { visibility: hidden; }
   <label class="setRow"><span>효과음</span><input id="sSfx" type="range" min="0" max="100" value="70"><output id="sSfxV">70%</output></label></section>
   <section class="setCard" id="sBtnCard"><h3>버튼 <small>폰·패드</small></h3>
   <div class="setBtns"><button id="sBtnEdit" type="button">위치·크기 바꾸기</button><button id="sBtnReset" type="button">처음대로</button></div></section>
-  <section class="setCard"><h3>쿠폰</h3><p class="setNote">점심시간에 받은 코드를 넣으면 선물을 받아요.</p><div class="setBtns"><button id="sCoupon" type="button">쿠폰 코드 넣기</button></div></section>
+  <section class="setCard"><h3>쿠폰</h3><p class="setNote">🎟 점심 코드 ➔ 선물</p><div class="setBtns"><button id="sCoupon" type="button">쿠폰 코드 넣기</button></div></section>
   <section class="setCard"><h3>기타</h3>
-  <div class="setBtns"><button id="sReplay" type="button">오프닝 다시 보기</button></div></section>
+  <div class="setBtns"><button id="sGuide" type="button">📖 게임 방법 (H)</button><button id="sReplay" type="button">오프닝 다시 보기</button></div></section>
 </div></div>
 <div id="craftBox" class="modalbox" hidden><div class="cfPanel">
   <div class="stallPlate">제작대</div><button id="craftClose" class="stallX" type="button" aria-label="닫기"></button><div class="pfTop"><div class="pfTabs" id="craftTabs"></div></div>
@@ -1081,7 +1089,7 @@ body.btnEdit #chat, body.btnEdit #prompt { visibility: hidden; }
       <div class="cfTable"><div class="cfGrid" id="cfGrid"></div><div class="cfArrow" aria-hidden="true"></div><button type="button" class="cfOut" id="cfOut" aria-label="만들기"><canvas width="64" height="64"></canvas><i></i></button></div>
       <p class="cfName" id="cfName">재료를 칸에 놓아 보세요</p>
       <div class="setBtns cfBtns"><button id="cfMake" class="sOk" type="button" disabled>만들기</button><button id="cfMax" type="button" disabled>최대로</button><button id="cfClear" class="sNo" type="button">비우기</button></div>
-      <h3>내 재료 <small>누르고 → 칸을 눌러 놓기 · 놓인 칸을 누르면 빼기</small></h3>
+      <h3>내 재료 <small>누르기 ➔ 칸 누르기 = 놓기 · 놓인 칸 누르기 = 빼기</small></h3>
       <div class="cfMats" id="craftMats"></div>
       <p class="setNote" id="cfNote"></p>
     </section>
@@ -1106,7 +1114,7 @@ body.btnEdit #chat, body.btnEdit #prompt { visibility: hidden; }
   <div class="trInvT">내 물건 (누르면 칸에 올라가요 · 칸을 누르면 내려와요)</div><div class="trInv" id="trInv"></div>
 </div></div>
 <div id="talk" hidden><div class="tkFace"><canvas id="talkFace" width="120" height="120"></canvas></div><div class="tkMain"><b id="talkName">천사</b><p id="talkText"></p><div class="tkFoot"><span id="talkMore"></span><div id="talkBtns"></div></div></div></div>
-<div id="rulebook" class="modalbox" hidden><div class="hv book"><div class="hvClouds"></div><div class="hvTop"><h2>📜 영역전 규칙서 <small>전쟁의 천사 미카</small></h2><button id="ruleClose" class="hvX" type="button" aria-label="닫기">✕</button></div><div id="ruleBody"></div></div></div>
+<div id="rulebook" class="modalbox" hidden><div class="hv book"><div class="hvClouds"></div><div class="hvTop"><h2>📖 게임 방법 <small>H</small></h2><button id="ruleClose" class="hvX" type="button" aria-label="닫기">✕</button></div><div id="ruleBody"></div></div></div>
 <div id="coupon" hidden>
   <div class="panel card">
     <h2>쿠폰 코드</h2>
@@ -1122,9 +1130,9 @@ body.btnEdit #chat, body.btnEdit #prompt { visibility: hidden; }
       <h2>MP 2026 · 입장</h2>
       <label for="fNick">닉네임</label><input id="fNick" type="text" maxlength="10" autocomplete="off">
       <div class="cards">
-        <button id="fFoundCard" type="button" class="bigcard"><b>👑 나라 세우기</b><small>내가 왕. 나라 이름을 짓고 지도에서 수도를 골라요. 팀원은 초대 코드로 들어와요.</small><small id="fFoundNote" class="warn" hidden>건국 기간(12/14~15)이 끝났어요</small></button>
+        <button id="fFoundCard" type="button" class="bigcard"><b>👑 나라 세우기</b><small>👑 내가 왕 · 이름 짓기 ➔ 수도 고르기 ➔ 초대 코드로 팀원</small><small id="fFoundNote" class="warn" hidden>건국 기간(12/14~15)이 끝났어요</small></button>
         <button id="fJoinCard" type="button" class="bigcard"><b>🔑 초대 코드로 들어가기</b><small>왕에게 받은 5글자 코드를 넣어요.</small><small id="fJoinNote" class="warn" hidden>미리보기에선 서버가 없어서 안 돼요</small></button>
-        <button id="fWanderCard" type="button" class="bigcard"><b>🎒 유랑민으로 시작</b><small>나라 없이 지도 아무 곳에 떨어져요. 나중에 귀화·용병·건국 가능.</small></button>
+        <button id="fWanderCard" type="button" class="bigcard"><b>🎒 유랑민으로 시작</b><small>🧭 나라 없이 중립 광장에서 시작 ➔ 나중에 귀화 · 건국</small></button>
       </div>
     </div>
     <div data-step="found" hidden>

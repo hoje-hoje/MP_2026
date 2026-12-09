@@ -597,7 +597,7 @@ wss.on('connection', (ws) => {
         const room = scene === 'sky' ? clean(m.room, 16) : null;
         const sameArea = scene === s.scene && room === s.room, roomMoved = scene === 'sky' && s.scene === 'sky' && room !== s.room; // 하늘섬: 걸어서 다른 방으로
         // 훔친 걸 들고 있으면 포털·워프·순간이동 불가 (걸어서 가져가야 함)
-        if (s.acc.carry && s.x != null && !roomMoved && (scene !== s.scene || room !== s.room || Math.hypot(x - s.x, y - s.y) > 160)) { send(ws, { t: 'pos', x: s.x, y: s.y, text: '훔친 걸 들고 있으면 포털·순간이동을 쓸 수 없어요 · 걸어서 우리 저장소로!' }); return; }
+        if (s.acc.carry && s.x != null && !roomMoved && (scene !== s.scene || room !== s.room || Math.hypot(x - s.x, y - s.y) > 160)) { send(ws, { t: 'pos', x: s.x, y: s.y, text: '훔친 걸 든 동안 ➔ 포털 · 순간이동 ✋ · 걸어서 우리 저장소로' }); return; }
         const dt = Math.min(2, Math.max(0.05, (now - s.lastMove) / 1000)); // 오래 쉬었다 보내도 2초 몫까지만
         // 순간이동 막기: 크게 건너뛰는 건 [집(수도 포털)·중립 광장·올라간 포털 자리] 로만. 테스트 모드·관리자는 자유
         const free = testMode() || s.acc.admin;
@@ -690,7 +690,7 @@ wss.on('connection', (ws) => {
         if (!n) return send(ws, { t: 'err', text: '나라가 있어야 퍼즐 보상을 받을 수 있어요' });
         const own = world.ownerOf(t.id);
         if (world.s.gone[t.id]) return send(ws, { t: 'err', text: '균열에 삼켜진 땅이에요' });
-        if (own === n.id && crystalHp(t.id) >= crystalMax(t.id)) return send(ws, { t: 'err', text: '우리 수정은 멀쩡해요 · 깎였을 때 문제를 풀면 고칠 수 있어요' });
+        if (own === n.id && crystalHp(t.id) >= crystalMax(t.id)) return send(ws, { t: 'err', text: '우리 수정 꽉 참 · 깎였을 때 ➔ 문제 풀기 = 고치기' });
         if (own && own !== n.id) { const C = NUM.crystal; // 다른 나라 수정 공격 (임시: 퍼즐 · 나중에 수식 던전)
           if (gameClock().day < C.day) return send(ws, { t: 'err', text: `${C.day}일차부터 다른 나라 수정을 공격할 수 있어요` });
           if (world.allyOf(n.id).includes(own)) return send(ws, { t: 'err', text: '동맹국 수정은 공격할 수 없어요' }); }
@@ -710,10 +710,10 @@ wss.on('connection', (ws) => {
       case 'answer': { // 퍼즐 답: 스도쿠는 판 전체, 슬라이딩은 움직인 숫자 순서
         const n = world.nationOfPlayer(s.token), P = s.pending || s.acc.pending;
         if (!n) return send(ws, { t: 'answer', id: m.id, correct: false, done: true, text: '나라가 있어야 퍼즐로 점령할 수 있어요' });
-        if (!P || String(P.id) !== String(m.id)) { if (P && String(P.id) !== String(m.id)) { s.pending = s.acc.pending = null; } return send(ws, { t: 'answer', id: m.id, correct: false, done: true, text: '이 퍼즐 기록을 찾지 못했어요 (서버가 다시 켜졌거나 다른 퍼즐을 열었어요) · 다시 도전해 주세요' }); }
+        if (!P || String(P.id) !== String(m.id)) { if (P && String(P.id) !== String(m.id)) { s.pending = s.acc.pending = null; } return send(ws, { t: 'answer', id: m.id, correct: false, done: true, text: '퍼즐 기록이 없어요 (서버 재시작 · 다른 퍼즐) ➔ 다시 도전' }); }
         s.pending = P;
         if (m.giveUp) { s.pending = s.acc.pending = null; return send(ws, { t: 'answer', id: P.id, correct: false, done: true, text: '퍼즐을 그만뒀어요 (행동력 1은 쓴 걸로 쳐요)' }); }
-        if (now() - P.at > (P.sec + 5) * 1000) { s.pending = s.acc.pending = null; return send(ws, { t: 'answer', id: P.id, correct: false, done: true, text: '시간이 다 됐어요. 다시 도전하려면 행동력 1이 들어요' }); }
+        if (now() - P.at > (P.sec + 5) * 1000) { s.pending = s.acc.pending = null; return send(ws, { t: 'answer', id: P.id, correct: false, done: true, text: '⏰ 시간 끝 · 다시 도전 = 행동력 1' }); }
         const right = P.kind === 'sudoku' ? MPRules.checkSudoku(P.board, m.grid) : MPRules.checkSlide(P.board, m.moves);
         if (!right) return send(ws, { t: 'answer', id: P.id, correct: false, text: P.kind === 'sudoku' ? '아직 틀린 칸이 있어요' : '아직 다 맞추지 못했어요' });
         s.pending = s.acc.pending = null; dirty = true;
@@ -723,7 +723,7 @@ wss.on('connection', (ws) => {
           world.s.chp = world.s.chp || {}; const hp2 = Math.min(crystalMax(P.terr), crystalHp(P.terr) + NUM.crystal.repair); if (hp2 >= crystalMax(P.terr)) delete world.s.chp[P.terr]; else world.s.chp[P.terr] = hp2; dirty = true; sendChp(P.terr);
           return send(ws, { t: 'answer', id: P.id, correct: true, done: true, text: `정답! 수정을 +${NUM.crystal.repair} 고쳤어요 · ${Math.round(hp2)}/${crystalMax(P.terr)}` }); }
         if (P.mode === 'crystal') { const own2 = world.ownerOf(P.terr);
-          if (!own2 || own2 === n.id) { n.actions += 1; sendViews([n.id]); return send(ws, { t: 'answer', id: P.id, correct: true, done: true, text: '정답! 그런데 그새 주인이 바뀌었어요 · 행동력 1을 돌려받았어요' }); }
+          if (!own2 || own2 === n.id) { n.actions += 1; sendViews([n.id]); return send(ws, { t: 'answer', id: P.id, correct: true, done: true, text: '정답! 그새 주인이 바뀜 ➔ 행동력 1 돌려받음' }); }
           return send(ws, { t: 'answer', id: P.id, correct: true, done: true, text: hitCrystal(P.terr, n, NUM.crystal.dmg[P.kind] || 40, s) }); }
         const owner = world.ownerOf(P.terr);
         if (P.mode === 'claim' && owner) { // 푸는 동안 다른 나라(또는 팀원)가 먼저 점령 → 행동력 돌려줌
@@ -886,7 +886,7 @@ wss.on('connection', (ws) => {
           if (now() - (s.lastTill || 0) < G.tillSec * 800) return;
           if (world.ownerOf(terrAtTile(x, y)) !== n.id) return send(ws, { t: 'err', text: '우리 나라 땅에서만 일굴 수 있어요' });
           if (e || tileAt(x, y) !== TT.GRASS || (treeHere(x, y) && !world.s.chopped[i])) return send(ws, { t: 'err', text: '빈 풀밭만 일굴 수 있어요' });
-          s.lastTill = now(); world.s.tiles[i] = { k: 'farm', n: n.id, id: 'farm', till: 1 }; dirty = true; sendTile(i); stat(s.acc, 'till'); wearTool(s, 'hoe'); return send(ws, { t: 'ok', text: '🟫 경작지를 일궜어요 · 씨앗을 심어요 (설치 모드 G)' });
+          s.lastTill = now(); world.s.tiles[i] = { k: 'farm', n: n.id, id: 'farm', till: 1 }; dirty = true; sendTile(i); stat(s.acc, 'till'); wearTool(s, 'hoe'); return send(ws, { t: 'ok', text: '🟫 밭 완성 ➔ 씨앗 심기 (G)' });
         }
         if (!e || !(e.k === 'sapling' || (e.k === 'farm' && n && e.n === n.id))) return send(ws, { t: 'err', text: '우리 밭이나 묘목에만 할 수 있어요' });
         if (m.t === 'water') {
@@ -906,7 +906,7 @@ wss.on('connection', (ws) => {
         if (!needTool(s, 'pick')) return send(ws, { t: 'err', text: '곡괭이가 있어야 산을 캘 수 있어요' });
         if (!nextTo(s, x, y) || tileAt(x, y) !== TT.MOUNTAIN) return send(ws, { t: 'err', text: '캘 수 있는 산이 없어요' });
         if (zoneAt(x, y) === 1) return send(ws, { t: 'err', text: NO_GATHER });
-        { const left = MPRules.MINE_REST - (now() - (ROCK_AT.get(i) || 0)); if (left > 0) return send(ws, { t: 'err', text: `이 바위는 쉬는 중이에요 · ${Math.ceil(left / 1000)}초 뒤에 다시 캘 수 있어요 (옆 칸을 캐 봐요)` }); }
+        { const left = MPRules.MINE_REST - (now() - (ROCK_AT.get(i) || 0)); if (left > 0) return send(ws, { t: 'err', text: `쉬는 바위 · ${Math.ceil(left / 1000)}초 뒤 ✅ (옆 칸 캐기)` }); }
         const ore = Math.random() < (MPRules.isMonZone(zoneAt(x, y)) ? MPRules.MINE_ORE_MON : MPRules.MINE_ORE); s.lastChop = now(); ROCK_AT.set(i, now()); give(s, 'm_stone', 2); if (ore) give(s, 'm_ore', 1); wearTool(s, 'pick'); stat(s.acc, 'dig'); stat(s.acc, 'stone', 2); if (ore) stat(s.acc, 'ore'); dirty = true;
         const msg = JSON.stringify({ t: 'rock', i }); for (const o of online.values()) if (o.ws.readyState === 1) o.ws.send(msg);
         send(ws, { t: 'ok', text: `⛏ 돌 +2${ore ? ' · ✨ 철 +1' : ''} (내 가방) · 이 칸은 3분 쉬어요` });
@@ -937,16 +937,16 @@ wss.on('connection', (ws) => {
       }
       case 'buy': { // 하늘 거래소
         const n = world.nationOfPlayer(s.token);
-        if (!n) return send(ws, { t: 'err', text: '나라가 있어야 살 수 있어요 (나라 공용 저장소에서 내요)' });
+        if (!n) return send(ws, { t: 'err', text: '나라 있어야 ✅ (나라 저장소에서 내요)' });
         if (s.scene !== 'sky' || s.room !== 'market') return;
         const item = String(m.item), cnt = Math.max(1, Math.min(50, m.n | 0));
         let cost, label;
         if (item.startsWith('tool_')) return send(ws, { t: 'err', text: '도구는 작업대에서 재료로 만들어요' });
         const B = BUILD_BY[item], mc = MPRules.costOf(B);
-        if (B && MPRules.BUILD_RECIPE[item]) return send(ws, { t: 'err', text: '건축 자재는 이제 우리 저장소 옆 제작대에서 재료로 만들어요' });
+        if (B && MPRules.BUILD_RECIPE[item]) return send(ws, { t: 'err', text: '건축 자재 = 저장소 옆 제작대에서' });
         if (B && B.cat !== 'crop' && mc) { // 건축물: 나라 저장소의 목재·돌·철으로 만들기 (나라 코인 없음)
           const lack = Object.entries(mc).filter(([k, v]) => (n[k] || 0) < v * cnt).map(([k, v]) => `${MPRules.MAT_NAME[k]} ${v * cnt - (n[k] || 0)}`);
-          if (lack.length) return send(ws, { t: 'err', text: `우리 저장소 재료가 모자라요: ${lack.join(', ')} · 채집해서 저장소에 넣어요` });
+          if (lack.length) return send(ws, { t: 'err', text: `저장소 재료 부족: ${lack.join(', ')} ➔ 채집해서 넣기` });
           for (const [k, v] of Object.entries(mc)) n[k] -= v * cnt;
           n.items = normItems(n.items); n.items[item] = (n.items[item] || 0) + cnt; dirty = true; sendViews([n.id]);
           notifyNation(n.id, `🔨 ${s.acc.name}님이 ${B.name} ${cnt}개를 만들었어요 (${MPRules.costText(mc, cnt)})`); break;
@@ -1017,7 +1017,7 @@ wss.on('connection', (ws) => {
       }
       case 'fishCast': { // 낚시: 물을 바라보고 던짐 → 서버가 입질 시간을 정함
         const n = world.nationOfPlayer(s.token); if (!n) return send(ws, { t: 'err', text: '나라가 있어야 잡은 물고기를 모을 수 있어요' });
-        if (!needTool(s, 'rod')) return send(ws, { t: 'err', text: '낚싯대가 있어야 낚시해요 · 작업대에서 재료로 만들어요' });
+        if (!needTool(s, 'rod')) return send(ws, { t: 'err', text: '낚싯대 필요 ➔ 가방 🔨 만들기' });
         const x = m.x | 0, y = m.y | 0, e = world.s.tiles[tileIdx(x, y)];
         if (!nextTo(s, x, y, 1.8) || !(tileAt(x, y) === TT.WATER || (e && (e.k === 'water' || e.canal)))) return send(ws, { t: 'err', text: '물을 바라보고 던져요' });
         const day = gameDayKey(); s.acc.fished = s.acc.fished && s.acc.fished.day === day ? s.acc.fished : { day, n: 0 };
@@ -1046,7 +1046,7 @@ wss.on('connection', (ws) => {
       }
       case 'plant': case 'fert': case 'harvest': { const G = MPRules.GARDEN; // 농사: 씨앗 심기(여러 칸) · 비료 주기 · 수확
         const n = world.nationOfPlayer(s.token); if (!n) return send(ws, { t: 'err', text: '나라가 있어야 농사지을 수 있어요' });
-        if (!needTool(s, 'shovel')) return send(ws, { t: 'err', text: '삽이 있어야 심고 거둘 수 있어요 · 작업대에서 재료로 만들어요' });
+        if (!needTool(s, 'shovel')) return send(ws, { t: 'err', text: '삽 필요 ➔ 가방 🔨 만들기' });
         n.items = normItems(n.items);
         const list = (Array.isArray(m.tiles) ? m.tiles.slice(0, 9) : [[m.x, m.y]]).map((q) => [q[0] | 0, q[1] | 0]);
         const B = BUILD_BY[String(m.id || '')];
@@ -1130,9 +1130,9 @@ wss.on('connection', (ws) => {
         const R = MPRules.RECIPE_BY[String(m.id || '')], cnt = Math.max(1, Math.min(20, m.n | 0)); if (!R) return;
         const n = world.nationOfPlayer(s.token), here = (s.scene === 'sky' && s.room === 'market') || (s.scene === 'ground' && n && nearStore(s, n, 4.6)); // 저장소 옆 제작대 (저장소에서 3칸 왼쪽)
         const ADMC = !!s.acc.admin;
-        if (!here && !ADMC && R.cat !== 'tool') return send(ws, { t: 'err', text: '빛·가구는 작업대 앞에서 만들어요 (하늘 상점가, 또는 우리 저장소 옆) · 도구는 어디서나' }); // 도구·나뭇가지·풀실은 어디서나 (가방 → 🔨 만들기)
+        if (!here && !ADMC && R.cat !== 'tool') return send(ws, { t: 'err', text: '빛 · 가구 = 작업대 앞에서 (하늘 상점가 · 저장소 옆) · 도구 = 어디서나' }); // 도구·나뭇가지·풀실은 어디서나 (가방 → 🔨 만들기)
         if (R.cat === 'build' && !n) return send(ws, { t: 'err', text: '건축 자재는 나라가 있어야 만들어요' });
-        if (R.cat === 'build' && !ADMC && !(n && s.scene === 'ground' && nearStore(s, n, 4.6))) return send(ws, { t: 'err', text: '건축 자재는 우리 저장소 옆 제작대에서 만들어요 (나라가 있어야 해요)' });
+        if (R.cat === 'build' && !ADMC && !(n && s.scene === 'ground' && nearStore(s, n, 4.6))) return send(ws, { t: 'err', text: '건축 자재 = 저장소 옆 제작대 (나라 필요)' });
         const k2 = R.tool || R.cat === 'magic' ? 1 : cnt; const inv = ensureInv(s.acc), have = (k) => MPRules.invCount(inv, k), outId = R.tool ? (MPRules.TOOL_ITEMS[R.id] ? R.id : MPRules.OLD_TOOL[R.tool] || 't_' + R.tool) : R.out || R.id;
         if (R.hidden && !MPRules.hiddenOpen(s.acc.skills || {}, R.el)) return send(ws, { t: 'err', text: '아직 알 수 없는 힘이에요' });
         if (R.quiz && m.quiz !== 'ok') return send(ws, { t: 'err', text: '문제를 맞혀야 만들어져요' });
@@ -1141,7 +1141,7 @@ wss.on('connection', (ws) => {
         const matName = (k) => (k === 'fish' ? '물고기' : (MPRules.MATS[k] || MPRules.RECIPE_BY[k] || { name: k }).name);
         const lack = Object.entries(R.mats).filter(([k, v]) => (k === 'fish' ? fishHave() : have(k)) < v * k2).map(([k, v]) => `${matName(k)} ${v * k2 - (k === 'fish' ? fishHave() : have(k))}`);
         if (lack.length && !ADMC) return send(ws, { t: 'err', text: `재료가 모자라요: ${lack.join(', ')}` });
-        if (R.cat !== 'build' && MPRules.invRoom(inv, outId) < (R.tool ? 1 : (R.give || 1) * k2)) return send(ws, { t: 'err', text: '가방에 빈칸이 없어요 · 물건을 버리거나 상자에 넣어요' });
+        if (R.cat !== 'build' && MPRules.invRoom(inv, outId) < (R.tool ? 1 : (R.give || 1) * k2)) return send(ws, { t: 'err', text: '가방 꽉 참 ➔ 버리기(Q) · 상자에 넣기' });
         if (!ADMC) for (const [k, v] of Object.entries(R.mats)) { if (k === 'fish') { let left = v * k2; for (const [fk, fv] of Object.entries(MPRules.invCounts(inv))) { if (!fk.startsWith('fi_') || left <= 0) continue; const t2 = Math.min(left, fv); MPRules.invTake(inv, fk, t2); left -= t2; } continue; } MPRules.invTake(inv, k, v * k2); }
         if (R.daily) s.acc.ms3Day = gameDayKey(); stat(s.acc, 'craft'); if (R.tool) stat(s.acc, 'craftTool');
         if (R.cat === 'build') { const g = (R.give || 1) * k2; n.items = normItems(n.items); n.items[R.item] = (n.items[R.item] || 0) + g; sendViews([n.id]); // 건축 자재 → 나라 저장소
@@ -1165,7 +1165,7 @@ wss.on('connection', (ws) => {
         const x = m.x | 0, y = m.y | 0, i = tileIdx(x, y), P = MPRules.plantKind(tileAt(x, y), x, y);
         if (!P || !nextTo(s, x, y) || treeHere(x, y) || now() - (s.lastGather || 0) < NUM.gatherSec * 800) return;
         if (zoneAt(x, y) === 1) return send(ws, { t: 'err', text: NO_GATHER });
-        world.s.picked = world.s.picked || {}; if (MPRules.stillPicked(world.s.picked[i], now())) return send(ws, { t: 'err', text: '아직 다시 안 자랐어요 · 밤 12시·낮 12시에 다시 자라요' });
+        world.s.picked = world.s.picked || {}; if (MPRules.stillPicked(world.s.picked[i], now())) return send(ws, { t: 'err', text: '아직 안 자람 ➔ 밤 12시 · 낮 12시에 다시' });
         s.lastGather = now(); world.s.picked[i] = now(); addMat(s, P.mat, P.n); stat(s.acc, 'gather'); dirty = true;
         const msg = JSON.stringify({ t: 'picked', i }); for (const o of online.values()) if (o.ws.readyState === 1) o.ws.send(msg);
         send(ws, { t: 'ok', text: `${P.mat === 'm_flower' ? '🌸' : '🌿'} ${MPRules.MATS[P.mat].name} +${P.n} (내 가방)` }); break;
@@ -1188,7 +1188,7 @@ wss.on('connection', (ws) => {
       case 'tradeAsk': { // 거래 신청: 바로 옆(2칸 안) 사람에게
         const o = online.get(m.id | 0);
         if (!o || o === s || o.scene !== s.scene || o.room !== s.room || s.x == null || o.x == null || Math.hypot(o.x - s.x, o.y - s.y) > NUM.tradeTiles * 32 + 8) return send(ws, { t: 'err', text: '바로 옆에 있는 사람과만 거래할 수 있어요' });
-        if (zoneOf(s) !== 1 || zoneOf(o) !== 1) return send(ws, { t: 'err', text: '거래는 중립 지역(흰 길)이나 하늘에서만 할 수 있어요' });
+        if (zoneOf(s) !== 1 || zoneOf(o) !== 1) return send(ws, { t: 'err', text: '🔄 거래 = 중립 · 하늘에서만' });
         if ([...trades.values()].some((T) => [T.a, T.b].includes(s) || [T.a, T.b].includes(o))) return send(ws, { t: 'err', text: '이미 거래 중이에요' });
         s.tradeAsk = { to: o.id, at: now() }; send(o.ws, { t: 'tradeReq', from: s.id, name: s.acc.name }); send(ws, { t: 'ok', text: `${o.acc.name}님에게 거래를 신청했어요` }); break;
       }
@@ -1353,7 +1353,7 @@ wss.on('connection', (ws) => {
         if (kind === 'mine' && world.ownerOf(tid) !== n.id) return send(ws, { t: 'err', text: '우리 땅의 금광만 옮길 수 있어요' });
         if (!nextTo(s, x, y, 2.2)) return send(ws, { t: 'err', text: '바로 앞 칸에 놓아요' });
         if (world.ownerOf(terrAtTile(x, y)) !== n.id) return send(ws, { t: 'err', text: '우리 나라 땅에만 놓을 수 있어요' });
-        if (!walkableTerrain(tileAt(x, y)) || (treeHere(x, y) && !world.s.chopped[i]) || world.s.tiles[i] && world.s.tiles[i].k === 'wall' || world.s.traps[i]) return send(ws, { t: 'err', text: '여기엔 놓을 수 없어요 (나무·방벽·덫이 있거나 걸을 수 없는 칸)' });
+        if (!walkableTerrain(tileAt(x, y)) || (treeHere(x, y) && !world.s.chopped[i]) || world.s.tiles[i] && world.s.tiles[i].k === 'wall' || world.s.traps[i]) return send(ws, { t: 'err', text: '여기 ✋ (나무 · 방벽 · 덫 · 못 걷는 칸)' });
         if (reservedTile(x, y)) return send(ws, { t: 'err', text: '제단·포털 바로 옆엔 못 놓아요' });
         if (buildingNear(x, y, kind === 'mine' ? 'mine:' + tid : 'store:' + n.id)) return send(ws, { t: 'err', text: '다른 저장소·금광과 2칸 넘게 떨어져야 해요' });
         if (kind === 'portal' && terrAtTile(x, y) !== n.capital) return send(ws, { t: 'err', text: '하늘 포털은 수도 영토 안에서만 옮길 수 있어요' });
@@ -1382,7 +1382,7 @@ wss.on('connection', (ws) => {
         const n = world.nationOfPlayer(s.token), V = world.nation(String(m.nid || ''));
         if (!n || !V || V.dead || V.id === n.id) return;
         if (!nearStore(s, V)) return send(ws, { t: 'err', text: '저장소 입구 바로 옆에서만 털 수 있어요' });
-        if (s.acc.carry) return send(ws, { t: 'err', text: '이미 훔친 걸 들고 있어요. 우리 저장소에 먼저 넣으세요' });
+        if (s.acc.carry) return send(ws, { t: 'err', text: '이미 훔친 걸 들고 있어요 ➔ 우리 저장소에 먼저' });
         s.acc.stoleAt = s.acc.stoleAt || {};
         const wait = (s.acc.stoleAt[V.id] || 0) + 30 * 60e3 - Date.now();
         if (wait > 0) return send(ws, { t: 'err', text: `이 나라 저장소는 ${Math.ceil(wait / 60e3)}분 뒤에 다시 털 수 있어요` });
@@ -1400,7 +1400,7 @@ wss.on('connection', (ws) => {
         addNotoriety(s.acc, NUM.notoriety.steal); stat(s.acc, 'steals');
         sendViews([V.id]); sendMeta(s);
         notifyNation(V.id, `💰 저장소를 털렸어요! ${lootText(c, '−')} · ${s.acc.name}을(를) 우리 땅에서 잡으면 돌려받아요`);
-        send(ws, { t: 'carry', carry: s.acc.carry, text: `훔쳤어요! ${lootText(c)} · 우리 저장소까지 가져가세요 (잡히면 다 뺏겨요)` });
+        send(ws, { t: 'carry', carry: s.acc.carry, text: `훔쳤어요! ${lootText(c)} ➔ 우리 저장소까지 (잡히면 ✋ 다 뺏김)` });
         break;
       }
       case 'deposit': { // 훔친 것 우리 저장소에 넣기
@@ -1463,7 +1463,7 @@ wss.on('connection', (ws) => {
         if (!kind) return;
         const nat = world.nationOfPlayer(s.token);
         if (kind === 'recruit' && !m.cancel && !nat) return send(ws, { t: 'err', text: '나라가 있어야 인재 모집을 올릴 수 있어요' });
-        if (kind !== 'recruit' && !m.cancel && nat) return send(ws, { t: 'err', text: '이미 나라가 있어요 · 나라 이름으로 인재 모집을 올려 보세요' });
+        if (kind !== 'recruit' && !m.cancel && nat) return send(ws, { t: 'err', text: '이미 나라 있음 ➔ 인재 모집 올리기' });
         let target = clean(m.target, 16);
         if (kind === 'naturalize' && !m.cancel) { const tn = Object.values(world.s.nations).find((n) => !n.dead && n.name === target); if (!tn) return send(ws, { t: 'err', text: '그런 나라가 없어요' }); }
         if (kind === 'recruit') target = clean(m.target, 40); // 모집 한 줄 (예: 용병 2명, 퍼즐 잘하는 사람)
@@ -1479,7 +1479,7 @@ wss.on('connection', (ws) => {
         if (s.scene !== 'sky' || s.room !== 'temple') return;
         const title = clean(m.title, 30), body = clean(m.body, 160); if (!title) return send(ws, { t: 'err', text: '제목을 적어 주세요' });
         if (Date.now() - (s.acc.lastPost || 0) < 30e3) return send(ws, { t: 'err', text: '글은 30초에 하나씩 올릴 수 있어요' });
-        state.board = state.board || []; if (state.board.filter((q) => q.tok === s.token).length >= 3) return send(ws, { t: 'err', text: '글은 한 사람당 3개까지예요 · 예전 글을 지우고 올려 주세요' });
+        state.board = state.board || []; if (state.board.filter((q) => q.tok === s.token).length >= 3) return send(ws, { t: 'err', text: '글은 1인 3개까지 ➔ 예전 글 지우기' });
         const nat = world.nationOfPlayer(s.token), asN = !!m.asNation && !!nat;
         state.board.push({ id: (state.boardSeq = (state.boardSeq || 0) + 1), tok: s.token, name: s.acc.name, nat: nat ? nat.id : null, nation: asN ? nat.name : '', color: asN ? nat.color : '', title, body, ts: Date.now() });
         if (state.board.length > 100) state.board.splice(0, state.board.length - 100);
