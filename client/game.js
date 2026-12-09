@@ -246,6 +246,33 @@
       let near = false; for (let dy = -2; dy <= 3; dy++) for (let dx = -2; dx <= 2; dx++) if (rampAt(x + dx, y + dy) || isStair(x + dx, y + dy)) near = true; if (near) continue; // 층계·계단 앞은 비움
       pil.push([x, y]); block(x, y, 1, 1); const broken = hash(x, y, 93) < 0.35; sprites.push({ x: x * TILE + 16, y: y * TILE + 28, draw: (g, sx, sy) => drawPillar(g, sx, sy, broken, x, y) });
     }
+    placeBossLairs();
+  }
+  // 보스 자리 = 마물 제단: 반지름 5.5칸 원형 돌 무대 + 보라 룬 고리 + 대각선 검은 돌기둥 4개 (기둥 칸만 막힘). 바닥은 renderChunk 의 bossFloor
+  function placeBossLairs() { for (const b of (ZINFO && ZINFO.bosses) || []) { clearTrees(b.x, b.y, 7);
+    for (const [dx, dy] of [[-4, -3], [4, -3], [-4, 3], [4, 3]]) { const x = b.x + dx, y = b.y + dy; if (blocked(x, y)) continue; block(x, y, 1, 1); sprites.push({ x: x * TILE + 16, y: y * TILE + 28, draw: (g, sx, sy) => drawObelisk(g, sx, sy) }); } } }
+  function drawObelisk(g, x, y) {
+    const R = (c, a, b, w, h) => { g.fillStyle = c; g.fillRect(x + a, y + b, w, h); }, t = (Date.now() / 600) % (Math.PI * 2), glow = 0.55 + Math.sin(t) * 0.25;
+    g.fillStyle = 'rgba(10,6,20,0.35)'; ell(g, x + 4, y + 2, 20, 6);
+    R('#2c2440', -12, -8, 24, 8); R('#4a3f66', -12, -8, 24, 2);
+    R('#382e52', -8, -66, 16, 58); R('#4f4470', -8, -66, 4, 58); R('#241c36', 4, -66, 4, 58); R('#382e52', -6, -72, 12, 6); R('#382e52', -4, -76, 8, 4); R('#161024', -10, -66, 2, 58); R('#161024', 8, -66, 2, 58);
+    g.fillStyle = `rgba(200,130,255,${glow.toFixed(2)})`; g.fillRect(x - 2, y - 56, 4, 4); g.fillRect(x - 2, y - 46, 4, 8); g.fillRect(x - 4, y - 42, 8, 2); g.fillRect(x - 2, y - 30, 4, 4);
+    g.fillStyle = `rgba(190,120,255,${(glow * 0.25).toFixed(2)})`; ell(g, x, y - 44, 14, 20);
+  }
+  function bossFloor(g, x, y, px, py) { // 보스 둘레 칸: 원래 그림 위에 돌 고리·어둠·룬
+    let B = null; for (const b of (ZINFO && ZINFO.bosses) || []) if (Math.abs(b.x - x) <= 6 && Math.abs(b.y - y) <= 6) B = b; if (!B) return;
+    const id = g.getImageData(px, py, TILE, TILE), d = id.data, cx0 = B.x * TILE + 16, cy0 = B.y * TILE + 16;
+    for (let cy = 0; cy < TILE; cy += 2) for (let cx = 0; cx < TILE; cx += 2) { const dx = x * TILE + cx + 1 - cx0, dy = y * TILE + cy + 1 - cy0, r = Math.hypot(dx, dy) / TILE; if (r > 5.75) continue;
+      let c; const ang = Math.atan2(dy, dx), i0 = (cy * TILE + cx) * 4, o = [d[i0], d[i0 + 1], d[i0 + 2]];
+      if (r > 5.5) c = [30, 24, 44];
+      else if (r > 4.3) { const band = r > 4.9 ? 1 : 0, seg = Math.floor((ang + Math.PI) / (Math.PI * 2) * 28 + band * 0.5), segF = ((ang + Math.PI) / (Math.PI * 2) * 28 + band * 0.5) % 1, sh = hash(seg, band, 211);
+        c = segF < 0.07 || Math.abs(r - 4.9) < 0.05 ? [34, 28, 48] : r < 4.4 ? [124, 114, 150] : sh < 0.5 ? [78, 72, 98] : [90, 84, 112]; }
+      else { const k = 0.5; c = [o[0] * k + 40 * (1 - k) * 0.6, o[1] * k + 20 * (1 - k) * 0.6, o[2] * k + 60 * (1 - k) * 0.6];
+        if (Math.abs(r - 2.75) < 0.12) c = [184, 120, 250]; else if (Math.abs(r - 2.75) < 0.22) c = [110, 70, 160];
+        else if (r < 2.6 && hash(Math.round(ang * 4), 0, 212) < 0.5 && Math.abs(r - 1.6) < 0.1) c = [140, 90, 200];
+        if (r < 4.2 && r > 3.0 && Math.abs(((ang + Math.PI) * 8 / Math.PI) % 2 - 1) < 0.08) c = [160, 100, 230]; } // 바퀴살 룬
+      for (const [ox, oy] of [[0, 0], [1, 0], [0, 1], [1, 1]]) { const i = ((cy + oy) * TILE + cx + ox) * 4; d[i] = c[0]; d[i + 1] = c[1]; d[i + 2] = c[2]; } }
+    g.putImageData(id, px, py);
   }
   function drawPillar(g, x, y, broken, tx, ty) { // 이끼 낀 돌기둥 (2px 도트)
     const R = (c, a, b, w, h) => { g.fillStyle = c; g.fillRect(x + a, y + b, w, h); };
@@ -858,6 +885,19 @@
     g.fillStyle = 'rgb(28,44,54)'; if (lowN) g.fillRect(px, py, TILE, 2); if (lowW) g.fillRect(px, py, 2, TILE); if (lowE) g.fillRect(px + TILE - 2, py, 2, TILE); // 바깥 윤곽
     g.fillStyle = 'rgba(16,24,36,0.25)'; if (lowN) g.fillRect(px + (lowW ? CW : 0), py + CW - 2, TILE - (lowW ? CW : 0) - (lowE ? CW : 0), 2); if (lowW) g.fillRect(px + CW, py + (lowN ? CW - 2 : 0), 2, TILE - (lowN ? CW - 2 : 0)); if (lowE) g.fillRect(px + TILE - CW - 2, py + (lowN ? CW - 2 : 0), 2, TILE - (lowN ? CW - 2 : 0)); // 안쪽 턱 그림자
   }
+  // 넓은 들판 분위기 (좀비고에서 배운 '덩어리 리듬'): 11칸 크기 잡음으로 밝은 풀밭·짙은 풀밭·모래 언덕 무늬, 7칸 잡음으로 꽃밭·풀숲 무리
+  const fieldN = (x, y, sc, salt) => { const gx = Math.floor(x / sc), gy = Math.floor(y / sc), sm = (t) => t * t * (3 - 2 * t), u = sm(x / sc - gx), v = sm(y / sc - gy), a = hash(gx, gy, salt), b = hash(gx + 1, gy, salt), c = hash(gx, gy + 1, salt), e = hash(gx + 1, gy + 1, salt); return (a + (b - a) * u) * (1 - v) + (c + (e - c) * u) * v; };
+  function fieldTint(g, x, y, px, py, sand) { // 칸을 4×4로 나눠 부드럽게
+    for (let sy = 0; sy < 4; sy++) for (let sx = 0; sx < 4; sx++) { const fx = x + (sx + 0.5) / 4, fy = y + (sy + 0.5) / 4, v = fieldN(fx, fy, 11, 201) * 0.8 + fieldN(fx, fy, 4, 202) * 0.2;
+      let c = null, a = 0; if (v > 0.58) { a = Math.min(0.16, (v - 0.58) * 0.9); c = sand ? '255,236,190' : '236,240,150'; } else if (v < 0.4) { a = Math.min(0.16, (0.4 - v) * 0.9); c = sand ? '150,96,40' : '16,58,44'; }
+      if (c && a > 0.01) { g.fillStyle = `rgba(${c},${a.toFixed(3)})`; g.fillRect(px + sx * 8, py + sy * 8, 8, 8); } }
+  }
+  function meadowDots(g, x, y, px, py, bloom, mon) {
+    const n = 2 + ((hash(x, y, 205) * 4) | 0), cols = mon ? ['#5b4a6e', '#7a6a58', '#3e3550'] : ['#fff6d8', '#ffe066', '#ffb3c7', '#c8b6ff'];
+    for (let k = 0; k < n; k++) { const qx = px + 2 + ((hash(x * 5 + k, y, 206) * 14) | 0) * 2, qy = py + 4 + ((hash(x, y * 5 + k, 207) * 12) | 0) * 2;
+      if (bloom) { g.fillStyle = cols[(hash(x, y, 208 + k) * cols.length) | 0]; g.fillRect(qx, qy, 2, 2); if (!mon) { g.fillStyle = 'rgba(255,255,255,0.5)'; g.fillRect(qx + 2, qy, 2, 2); } }
+      else { g.fillStyle = mon ? 'rgba(40,30,50,0.45)' : 'rgba(30,80,40,0.55)'; g.fillRect(qx, qy, 2, 6); g.fillRect(qx + 2, qy + 2, 2, 4); g.fillStyle = 'rgba(160,210,110,0.5)'; g.fillRect(qx, qy, 2, 2); } }
+  }
   function renderChunk(ci, cj) {
     const c = document.createElement('canvas');
     c.width = c.height = CPX;
@@ -925,8 +965,10 @@
             if ((x + y) % 2 === 0) { g.fillStyle = '#5a3f9e'; g.fillRect(px + 4, py + 18, TILE - 8, 3); }
             break;
         }
+        if ((t === T.GRASS || t === T.FOREST || t === T.SAND) && !nearSea(x, y)) fieldTint(g, x, y, px, py, t === T.SAND); // 들판 무늬
         { const gf = GFLOOR.get(y * W + x) || PAVE.get(y * W + x); if (gf) drawSheetTile(g, gf, px, py, TILE, x * TILE, y * TILE); else if (ROAD.has(y * W + x)) drawRoad(g, x, y, px, py); } // 관리자가 깐 타일 · 광장 돌바닥 · 흙길
         if (x >= PILOT.x0 - 1 && y >= PILOT.y0 - 1 && x <= PILOT.x1 && y < PILOT.y1 + 5) drawCliff(g, x, y, px, py); // 돌 고원
+        if (t !== T.WATER && t !== T.VOID) bossFloor(g, x, y, px, py); // 마물 제단
         if (t !== T.WATER && t !== T.VOID && zoneAt(x, y) >= 3) { let a = 0; for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const q = zoneAt(x + dx, y + dy); a += q >= 5 ? 0.17 : q >= 3 ? 0.1 : 0; } g.fillStyle = `rgba(52,26,72,${(a / 9).toFixed(3)})`; g.fillRect(px, py, TILE, TILE); } // 몬스터 지역: 어둡고 흐린 보랏빛 (보스 둘레는 더 진하게 · 둘레 9칸 평균이라 경계가 부드러움)
         { const e = TILES[y * W + x]; if (e && (e.k === 'floor' || e.under)) g.drawImage(floorArtId(e.k === 'floor' ? tileItem(e) : e.under), px, py, TILE, TILE); else if (e && e.k === 'farm') g.drawImage(farmArt(nearCanal(x, y) || (e.wet || 0) > Date.now() || WEATHER === 'rain'), px, py, TILE, TILE); else if (e && e.k === 'water') g.drawImage(canalArt(canalMask(x, y)), px, py, TILE, TILE); else if (e && e.k === 'hole') g.drawImage(HOLE_CV, px, py, TILE, TILE); else if (e && e.k === 'bridge') { if (e.canal) g.drawImage(canalArt(canalMask(x, y)), px, py, TILE, TILE); drawBridgeTile(g, x, y, px, py, e.id); } } // 벽·장식 밑의 바닥도 · 밭 · 수로
         // 영토 색 + 국경선: 우리 나라는 진하게, 경계는 우리 나라 색 띠 / 나머지 경계는 흰 선
@@ -975,6 +1017,8 @@
           else if (h < 0.016) { const fl = ['flower_r', 'fl_lavender', 'flower_y', 'fl_marigold', 'fl_lily', 'fl_whitelily'][Math.floor((h - 0.010) / 0.001)] || 'flower_r'; if (fl.startsWith('fl_')) pix(g, fl, px + 16, py + 31, 2, fl === 'fl_marigold' ? 22 : 28); else pix(g, fl, px + 16, py + 30); }
           else if (h < 0.019) pix(g, 'mushroom', px + 16, py + 30);
           else if (h < 0.023) pix(g, 'fern', px + 16, py + 30);
+          else { const pn = fieldN(x, y, 7, 203); if (pn > 0.66 || pn < 0.22) meadowDots(g, x, y, px, py, pn > 0.66, zoneAt(x, y) >= 3); } // 무리: 잔꽃 점·풀잎 (배경 무늬, 뜯는 물건 아님)
+        } else if (t === T.SAND && !nearSea(x, y)) { if (h < 0.006) spr(g, 'stone', px + 16, py + 30); else if (h < 0.014 && fieldN(x, y, 7, 203) < 0.35) pix(g, 'fern', px + 16, py + 30, 2, 0, 0.7); // 모래땅: 바위·마른 풀
         } else if (t === T.MOUNTAIN && h < 0.16 && (x + y) % 2 === 0) spr(g, 'stone', px + 16, py + 30);
         if ((t === T.GRASS && h >= 0.023) || (t === T.FOREST && (h < 0.26 || h >= 0.29))) { const hz = hash(x, y, 77); if (hz < 0.012 && zoneAt(x, y) >= 3 && !MPRules.groundBit(tileAt, x, y)) monDeco(g, px + 16, py + 26, hz); } // 몬스터 지역: 해골·뼈·마른 가지 (가끔)
         if (t !== T.MOUNTAIN && ONLINE && !TILES[y * W + x]) { const b = MPRules.groundBit(tileAt, x, y); if (b && !bitGoneC(y * W + x)) drawBit(g, b, px, py, x, y); } // 바닥 재료
@@ -4579,7 +4623,19 @@
     if ($('castAll')) $('castAll').onclick = () => { $('warCast').hidden = true; playBattles(w.reports, () => {}); };
     $('warCast').hidden = false;
   }
-  window.MP_DEBUG = { shop: (t) => { if (testMode) openShop(t); }, ruins: () => (testMode ? RUINS.slice() : null), send: (o) => { if (testMode) ws.send(JSON.stringify(o)); }, near: () => (testMode && near ? { kind: near.kind, text: near.text, x: near.x, y: near.y } : null), tile: (dx, dy) => testMode ? TILES[(Math.floor(player.y / TILE) + dy) * W + Math.floor(player.x / TILE) + dx] || null : null, me: () => testMode ? { room: player.room ? player.room.id : null, x: Math.floor(player.x / TILE), y: Math.floor(player.y / TILE), face: player.face, can: MY_CAN, sap: MY_BAG.m_sapling | 0 } : null, putTile: (dx, dy, e) => { if (!testMode) return; const i = (Math.floor(player.y / TILE) + dy) * W + Math.floor(player.x / TILE) + dx; TILES[i] = e; dirtyTile(i); }, fallNear: () => { if (!testMode) return null; const px = Math.floor(player.x / TILE), py = Math.floor(player.y / TILE); for (let r = 1; r < 12; r++) for (let y = py - r; y <= py + r; y++) for (let x = px - r; x <= px + r; x++) if (treeAt(x, y)) { treeFall(y * W + x); noTree[y * W + x] = 1; dirtyTile(y * W + x); return [x, y]; } return null; }, benchPos: () => { for (const [i, nid] of STORE_AT) if (nid === MY_NID) return [(i % W) + 0.5 + BENCH_DX / TILE, Math.floor(i / W) + 0.5]; return null; }, playBattles: (reps) => { if (testMode || !ONLINE) playBattles(reps, () => {}); }, openStore: () => { if (testMode) openStore(); }, openShop: (k) => { if (testMode) openShop(k); }, pos: () => (testMode ? [player.x, player.y, player.scene] : null), story: () => (testMode ? { FRAGS, have: [...MY_FRAGS], side: MY_SIDE } : null), tp: (x, y) => testMode && teleportTo(x, y), scene: (k) => testMode && startOpening(k), sfx: (n, v) => testMode && SND.play(n, v), room: (id) => testMode && enterRoom(id, 'ground'), face: (f) => { if (testMode) player.face = f; }, near: () => (testMode ? JSON.stringify(near && { kind: near.kind, text: near.text }) + ' ft=' + facingTile() + ' ga=' + JSON.stringify(groundAction()) + ' tA=' + treeAt(...facingTile()) + ' on=' + ONLINE : null), shadeAt: (x, y) => { if (!testMode || !SHADE.cv.width) return -1; const d = SHADE.cv.getContext('2d').getImageData(Math.round(x - SHADE.x0), Math.round(y - SHADE.y0), 1, 1).data; return d[3]; }, noShade: (v) => { if (testMode) SHADE.disabled = !!v; }, cliffSpots: () => { if (!testMode) return null; const out = { l1: 0, l2: 0, walls: 0, stairs: 0, sample: null }; for (let y = PILOT.y0; y < PILOT.y1; y++) for (let x = PILOT.x0; x < PILOT.x1; x++) { const h0 = hgt(x, y); if (h0 === 1) out.l1++; if (h0 === 2) out.l2++; if (wallRow(x, y)) { out.walls++; if (isStair(x, y)) out.stairs++; else if (!out.sample && wallRow(x, y) === 1 && wallRow(x - 1, y) && wallRow(x + 1, y) && !isStair(x - 1, y) && !isStair(x + 1, y)) out.sample = [x, y]; } if (isStair(x, y) && wallRow(x, y) === 1 && !out.stair) out.stair = [x, y]; } out.list = out.list || []; return out; }, quiz: () => testMode && showQuiz('🎣 입질! 정답을 골라 낚아 올려요', 6000, (g) => console.log('grade', g)) }; // 테스트 모드에서만 (전선 많은 장면 확인용)
+  function reachAudit(o) { // 테스트용: 광장에서 걸어서 못 가는 땅 덩어리 (화면 걷기 규칙 그대로, o.swim = 바다 헤엄 포함, o.trees = false 면 나무 무시)
+    const seen = new Uint8Array(W * H), q = [], walk = (x, y) => !(blocked(x, y) && !(o.swim && swimmable(x, y)));
+    for (const [sx, sy] of (ZINFO && ZINFO.spawns) || []) { const i = (sy + 6) * W + sx; seen[i] = 1; q.push(i); }
+    while (q.length) { const i = q.pop(), x = i % W, y = (i / W) | 0; for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const nx = x + dx, ny = y + dy; if (nx < 0 || ny < 0 || nx >= W || ny >= H) continue; const j = ny * W + nx; if (seen[j] || !walk(nx, ny) || heightBlocked(x, y, nx, ny)) continue; seen[j] = 1; q.push(j); } }
+    const comp = new Uint8Array(W * H), out = []; let land = 0, reach = 0;
+    const wallX = (x, y) => wallRow(x, y) && !isStair(x, y); // 절벽 칸은 땅이 아님
+    for (let i = 0; i < W * H; i++) { const x = i % W, y = (i / W) | 0; if (blocked(x, y) || wallX(x, y)) continue; land++; if (seen[i]) { reach++; continue; } if (comp[i]) continue;
+      const st = [i]; comp[i] = 1; let n = 0, x0 = x, x1 = x, y0 = y, y1 = y; while (st.length) { const k = st.pop(), a = k % W, b = (k / W) | 0; n++; x0 = Math.min(x0, a); x1 = Math.max(x1, a); y0 = Math.min(y0, b); y1 = Math.max(y1, b);
+        for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const nx = a + dx, ny = b + dy; if (nx < 0 || ny < 0 || nx >= W || ny >= H) continue; const j = ny * W + nx; if (comp[j] || seen[j] || blocked(nx, ny) || wallX(nx, ny)) continue; comp[j] = 1; st.push(j); } }
+      out.push({ n, x0, y0, x1, y1, z: zoneAt(x, y), t: tileAt(x, y) }); }
+    out.sort((a, b) => b.n - a.n); return { land, reach, pockets: out.length, tiles: out.reduce((m, o) => m + o.n, 0), top: out.slice(0, 40) };
+  }
+  window.MP_DEBUG = { reach: (o) => testMode ? reachAudit(o || {}) : null, around: (cx, cy, r) => { if (!testMode) return null; const out = []; for (let y = cy - r; y <= cy + r; y++) { let row = ''; for (let x = cx - r; x <= cx + r; x++) { const t = tileAt(x, y), tr = treeAt(x, y); row += x === cx && y === cy ? '@' : tr ? 'T' : solid[y * W + x] ? 'B' : t === T.WATER ? '~' : t === T.VOID ? '≈' : t === T.MOUNTAIN ? '^' : t === T.HOLY ? 'H' : wallRow(x, y) ? '#' : blocked(x, y) ? 'X' : '.'; } out.push(row); } return out.join('\n'); }, shop: (t) => { if (testMode) openShop(t); }, ruins: () => (testMode ? RUINS.slice() : null), send: (o) => { if (testMode) ws.send(JSON.stringify(o)); }, near: () => (testMode && near ? { kind: near.kind, text: near.text, x: near.x, y: near.y } : null), tile: (dx, dy) => testMode ? TILES[(Math.floor(player.y / TILE) + dy) * W + Math.floor(player.x / TILE) + dx] || null : null, me: () => testMode ? { room: player.room ? player.room.id : null, x: Math.floor(player.x / TILE), y: Math.floor(player.y / TILE), face: player.face, can: MY_CAN, sap: MY_BAG.m_sapling | 0 } : null, putTile: (dx, dy, e) => { if (!testMode) return; const i = (Math.floor(player.y / TILE) + dy) * W + Math.floor(player.x / TILE) + dx; TILES[i] = e; dirtyTile(i); }, fallNear: () => { if (!testMode) return null; const px = Math.floor(player.x / TILE), py = Math.floor(player.y / TILE); for (let r = 1; r < 12; r++) for (let y = py - r; y <= py + r; y++) for (let x = px - r; x <= px + r; x++) if (treeAt(x, y)) { treeFall(y * W + x); noTree[y * W + x] = 1; dirtyTile(y * W + x); return [x, y]; } return null; }, benchPos: () => { for (const [i, nid] of STORE_AT) if (nid === MY_NID) return [(i % W) + 0.5 + BENCH_DX / TILE, Math.floor(i / W) + 0.5]; return null; }, playBattles: (reps) => { if (testMode || !ONLINE) playBattles(reps, () => {}); }, openStore: () => { if (testMode) openStore(); }, openShop: (k) => { if (testMode) openShop(k); }, pos: () => (testMode ? [player.x, player.y, player.scene] : null), story: () => (testMode ? { FRAGS, have: [...MY_FRAGS], side: MY_SIDE } : null), tp: (x, y) => testMode && teleportTo(x, y), scene: (k) => testMode && startOpening(k), sfx: (n, v) => testMode && SND.play(n, v), room: (id) => testMode && enterRoom(id, 'ground'), face: (f) => { if (testMode) player.face = f; }, near: () => (testMode ? JSON.stringify(near && { kind: near.kind, text: near.text }) + ' ft=' + facingTile() + ' ga=' + JSON.stringify(groundAction()) + ' tA=' + treeAt(...facingTile()) + ' on=' + ONLINE : null), shadeAt: (x, y) => { if (!testMode || !SHADE.cv.width) return -1; const d = SHADE.cv.getContext('2d').getImageData(Math.round(x - SHADE.x0), Math.round(y - SHADE.y0), 1, 1).data; return d[3]; }, noShade: (v) => { if (testMode) SHADE.disabled = !!v; }, cliffSpots: () => { if (!testMode) return null; const out = { l1: 0, l2: 0, walls: 0, stairs: 0, sample: null }; for (let y = PILOT.y0; y < PILOT.y1; y++) for (let x = PILOT.x0; x < PILOT.x1; x++) { const h0 = hgt(x, y); if (h0 === 1) out.l1++; if (h0 === 2) out.l2++; if (wallRow(x, y)) { out.walls++; if (isStair(x, y)) out.stairs++; else if (!out.sample && wallRow(x, y) === 1 && wallRow(x - 1, y) && wallRow(x + 1, y) && !isStair(x - 1, y) && !isStair(x + 1, y)) out.sample = [x, y]; } if (isStair(x, y) && wallRow(x, y) === 1 && !out.stair) out.stair = [x, y]; } out.list = out.list || []; return out; }, quiz: () => testMode && showQuiz('🎣 입질! 정답을 골라 낚아 올려요', 6000, (g) => console.log('grade', g)) }; // 테스트 모드에서만 (전선 많은 장면 확인용)
   $('castClose').addEventListener('click', () => { $('warCast').hidden = true; });
 
   // ---- 전쟁 창
