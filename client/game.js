@@ -3612,6 +3612,34 @@
   }
 
   // ------------------------------------------------------------ 지도 이미지 (미니맵·세계 지도)
+  // 지도 안개 (큰 지도·미니맵만 · 게임 화면은 그대로): 8×8칸 묶음. 안 가 본 곳은 검게, 우리 나라 땅은 늘 보임. 관리자는 다 보임
+  const FOG_C = 8, FOG_R = 12; let FOG = null, FOG_W = 0, FOG_H = 0, fogCv = null, fogG = null, fogT = -1;
+  function setFog(b64) {
+    FOG_W = Math.ceil(W / FOG_C); FOG_H = Math.ceil(H / FOG_C); FOG = new Uint8Array(FOG_W * FOG_H);
+    try { const bin = atob(b64 || ''); for (let k = 0; k < FOG.length; k++) FOG[k] = (bin.charCodeAt(k >> 3) >> (k & 7)) & 1; } catch (e) { /* 깨진 값 = 다 가림 */ }
+    fogT = -1; buildFog();
+  }
+  function revealChunk(k) { if (!FOG || k < 0 || k >= FOG.length || FOG[k]) return; FOG[k] = 1; if (fogG) fogG.clearRect((k % FOG_W) * FOG_C, Math.floor(k / FOG_W) * FOG_C, FOG_C, FOG_C); }
+  function revealAround(tx, ty) { // 서버와 같은 규칙으로 바로 밝힘 (서버가 저장·공유)
+    if (!FOG || fogT === ty * 65536 + tx) return; fogT = ty * 65536 + tx;
+    for (let cy = Math.max(0, Math.floor((ty - FOG_R) / FOG_C)); cy <= Math.min(FOG_H - 1, Math.floor((ty + FOG_R) / FOG_C)); cy++) for (let cx = Math.max(0, Math.floor((tx - FOG_R) / FOG_C)); cx <= Math.min(FOG_W - 1, Math.floor((tx + FOG_R) / FOG_C)); cx++) {
+      const nx = Math.max(cx * FOG_C, Math.min(tx, cx * FOG_C + FOG_C - 1)), ny = Math.max(cy * FOG_C, Math.min(ty, cy * FOG_C + FOG_C - 1));
+      if (Math.hypot(nx - tx, ny - ty) <= FOG_R) revealChunk(cy * FOG_W + cx);
+    }
+  }
+  function buildFog() {
+    if (!FOG || !terrain) return;
+    if (!fogCv) { fogCv = document.createElement('canvas'); fogG = fogCv.getContext('2d'); } fogCv.width = W; fogCv.height = H;
+    const img = fogG.createImageData(W, H), d = img.data;
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      if (FOG[Math.floor(y / FOG_C) * FOG_W + Math.floor(x / FOG_C)]) continue;
+      const o = terr[y * W + x]; if (o > 0 && o !== 65535 && MY_NID && ownerOf(o) === MY_NID) continue;
+      const i = (y * W + x) * 4, dot = ((x * 7 + y * 13) % 97) === 0; d[i] = dot ? 70 : 21; d[i + 1] = dot ? 62 : 17; d[i + 2] = dot ? 96 : 31; d[i + 3] = 255; // 검은 안개 + 드문 별빛 점
+    }
+    fogG.putImageData(img, 0, 0);
+  }
+  const fogOn = () => fogCv && FOG && !MY_ADMIN;
+  const fogHid = (x, y) => { if (!fogOn() || FOG[Math.floor(y / FOG_C) * FOG_W + Math.floor(x / FOG_C)]) return false; const o = terr[Math.floor(y) * W + Math.floor(x)]; return !(o > 0 && o !== 65535 && MY_NID && ownerOf(o) === MY_NID); }; // 안개 속 = 포털 점도 안 보임
   let mapImg = null;
   function buildMapImage() {
     const c = document.createElement('canvas'); c.width = W; c.height = H;
@@ -3649,7 +3677,7 @@
     g.fillStyle = '#b48a58'; for (const r of (ZINFO && ZINFO.roads) || []) for (let k = 0; k + 1 < r.length; k += 2) g.fillRect(r[k] - 1, r[k + 1] - 1, 3, 3); // 흙길
     for (const [sx, sy] of (ZINFO && ZINFO.spawns) || []) { g.fillStyle = '#8f7f6f'; g.fillRect(sx - 9, sy - 3, 19, 9); g.fillStyle = '#d8c7ad'; g.fillRect(sx - 8, sy - 2, 17, 7); } // 중립 광장
     for (const t of terrs) if (t && t.capitalCandidate && !gone[t.id]) { g.fillStyle = '#e5486a'; g.fillRect(t.altar[0] - 3, t.altar[1] - 3, 7, 7); g.fillStyle = '#ffffff'; g.fillRect(t.altar[0] - 1, t.altar[1] - 1, 3, 3); }
-    mapImg = c;
+    mapImg = c; buildFog(); // 우리 땅이 바뀌면 안개도 다시
   }
 
   const mini = $('miniCanvas'), mg = mini.getContext('2d');
@@ -3678,6 +3706,8 @@
     mg.fillStyle = '#1f62c0'; mg.fillRect(0, 0, s, s); // 지도 밖도 바다
     mg.imageSmoothingEnabled = false;
     mg.drawImage(mapImg, tx - span / 2, ty - span / 2, span, span, 0, 0, s, s);
+    if (netOn && lastSent) revealAround(Math.floor(tx), Math.floor(ty));
+    if (fogOn()) mg.drawImage(fogCv, tx - span / 2, ty - span / 2, span, span, 0, 0, s, s);
     const k = s / span;
     mg.fillStyle = 'rgba(255,255,255,0.85)';
     for (const b of others('ground', null)) { const bx = (b.x / TILE - tx + span / 2) * k, by = (b.y / TILE - ty + span / 2) * k; if (bx > 0 && by > 0 && bx < s && by < s) mg.fillRect(bx - 2, by - 2, 4, 4); }
@@ -3713,10 +3743,11 @@
   function drawBig() {
     bg.imageSmoothingEnabled = false;
     bg.drawImage(mapImg, 0, 0, big.width, big.height);
+    if (fogOn()) bg.drawImage(fogCv, 0, 0, big.width, big.height);
     const k = big.width / W;
     bg.fillStyle = '#ffffff';
     if (player.scene === 'ground') for (const b of others('ground', null)) bg.fillRect(b.x / TILE * k - 1.5, b.y / TILE * k - 1.5, 3, 3);
-    for (const t of terrs) { const q = t && !gone[t.id] && portalOf(t); if (q) { bg.fillStyle = '#ffec8c'; bg.beginPath(); bg.arc(q[0] * k, q[1] * k, 3, 0, Math.PI * 2); bg.fill(); } }
+    for (const t of terrs) { const q = t && !gone[t.id] && portalOf(t); if (q && !fogHid(q[0], q[1])) { bg.fillStyle = '#ffec8c'; bg.beginPath(); bg.arc(q[0] * k, q[1] * k, 3, 0, Math.PI * 2); bg.fill(); } }
     for (const f of FRAGS) if (!MY_FRAGS.has(f.i)) { const X = f.x / TILE * k, Y = f.y / TILE * k, pu = 5 + Math.sin(performance.now() / 200) * 1.5; bg.fillStyle = '#2b2340'; bg.beginPath(); bg.moveTo(X, Y - pu - 2); bg.lineTo(X + pu + 2, Y); bg.lineTo(X, Y + pu + 2); bg.lineTo(X - pu - 2, Y); bg.fill(); bg.fillStyle = '#b48aff'; bg.beginPath(); bg.moveTo(X, Y - pu); bg.lineTo(X + pu, Y); bg.lineTo(X, Y + pu); bg.lineTo(X - pu, Y); bg.fill(); } // 멸망 조각
     const px = player.scene === 'sky' ? MPRules.portalSpot(player.entry || home, tileAt)[0] * TILE : player.x, py = player.scene === "sky" ? MPRules.portalSpot(player.entry || home, tileAt)[1] * TILE : player.y;
     pix(bg, 'pin', px / TILE * k, py / TILE * k + 2, 0, 40);
@@ -3855,7 +3886,7 @@
   function onNet(m) {
     switch (m.t) {
       case 'welcome': {
-        myId = m.id; netOn = true; store('mp2026.token', m.token); MY_ADMIN = !!m.admin; if (m.recipes) MPRules.applyRecipes(m.recipes); MPRules.applyTune(m.tune); window.MP_TUNE = m.tune; if (m.texts && window.MP_TX) MP_TX.set(m.texts); if (MY_ADMIN) setTimeout(() => toast('🛠 관리자 · 마법 · 도구 전부 · 제한 없음'), 1500);
+        myId = m.id; netOn = true; store('mp2026.token', m.token); MY_ADMIN = !!m.admin; if (m.fog != null) setFog(m.fog); if (m.recipes) MPRules.applyRecipes(m.recipes); MPRules.applyTune(m.tune); window.MP_TUNE = m.tune; if (m.texts && window.MP_TX) MP_TX.set(m.texts); if (MY_ADMIN) setTimeout(() => toast('🛠 관리자 · 마법 · 도구 전부 · 제한 없음'), 1500);
         MY_SKILLS = m.skills || {}; MY_SLOTS = m.slots || [null, null]; setTimeout(renderSkillPad, 500); if (m.mana != null) { MANA.v = m.mana; MANA.at = Date.now(); }
         BIT_AT.clear(); ROCK_AT.clear(); { const t0 = Date.now(); for (const [i, age] of m.bits || []) bitPicked(i, t0 - age, true); for (const [i, age] of m.rest || []) ROCK_AT.set(i, t0 - age); if ((m.bits || []).length) invalidateChunks(); }
         if (m.picked) { PICKED.clear(); const t0 = Date.now(); for (const i of m.picked) PICKED.set(i, t0); } // 뜯긴 풀·꽃
@@ -3927,6 +3958,8 @@
       case 'redeem': $('couponMsg').textContent = m.text; if (m.ok) $('couponIn').value = ''; break;
       case 'tile': { const prev = TILES[m.i]; if (m.e && prev && m.e.hp != null && m.e.hp !== (prev.hp ?? (prev.max || MPRules.NUM.buildHp))) { HPSEEN.set(m.i, performance.now()); SND.play(m.e.hp < (prev.hp ?? 1e9) ? 'hit' : 'place'); } else if (m.e && m.e.n === MY_NID && !prev) SND.play('place'); const wasW = prev && (prev.k === 'water' || prev.k === 'bridge'), isW = m.e && (m.e.k === 'water' || m.e.k === 'bridge'); if (m.e) TILES[m.i] = m.e; else delete TILES[m.i]; dirtyTile(m.i); if (m.e && m.e.wet > Date.now()) { const ii = m.i; setTimeout(() => dirtyTile(ii), m.e.wet - Date.now() + 500); } if (wasW || isW) { for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) if (dx || dy) dirtyTile(m.i + dy * W + dx); if ((m.e || prev).k === 'bridge') for (let k = 3; k <= 16; k++) { dirtyTile(m.i + k); dirtyTile(m.i - k); dirtyTile(m.i + k * W); dirtyTile(m.i - k * W); } } break; } // 수로가 바뀌면 이웃 밭·수로 다시 그림
       case 'trap': if (m.on) MY_TRAPS.add(m.i); else MY_TRAPS.delete(m.i); break;
+      case 'fog': for (const k of m.add || []) revealChunk(k); break; // 나·우리 나라 사람이 새로 밝힌 곳
+      case 'fogAll': setFog(m.fog); break;
       case 'chopped': treeFall(m.i, m.how); noTree[m.i] = 1; dirtyTile(m.i); SND.play(m.how === 'burn' ? 'boom' : m.how === 'bolt' ? 'hit' : 'chop'); break;
       case 'frost': for (const i of m.list || []) FROST.set(i, performance.now() + Math.max(0, (m.until || 0) - Date.now())); break; // 얼음 마법: 나무에 서리
       case 'treeBack': for (const i of m.list || []) { noTree[i] = 0; dirtyTile(i); GROW.set(i, performance.now()); } break; // 자연 마법: 다시 자람 // 쓰러지는 그림은 나무가 사라지기 전에 기억

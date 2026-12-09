@@ -528,6 +528,28 @@ const jailPos = (acc, token) => { const k = jailCell(acc, token); return { x: (2
 const inCell = (acc, token, x, y) => { const k = jailCell(acc, token), tx = Math.floor(x / 32), ty = Math.floor(y / 32); return tx >= 1 + k * JAIL_CELL_W && tx <= 4 + k * JAIL_CELL_W && ty >= 9 && ty <= 14; };
 const JAIL_POS = { x: 3 * 32 + 16, y: 5 * 32 + 16, scene: 'sky', room: 'jail' };
 // 개인 기록 (칭호용): 최고 악명, 체포 수, 털기 수, 정찰 수, 감옥 수, 퍼즐 수
+// 지도 안개: 8×8칸 묶음 = 1비트 (720×720 ➔ 90×90 = 8,100비트 ≈ 1KB, acc.fog 에 base64). 둘레 12칸을 지나가면 밝아지고 계속 밝음. 같은 나라끼리 공유
+const FOG_C = 8, FOG_R = 12, FOG_W = Math.ceil(MAP.width / FOG_C), FOG_H = Math.ceil(MAP.height / FOG_C), FOG_BYTES = Math.ceil(FOG_W * FOG_H / 8), FOG_BUF = new WeakMap();
+function fogOf(acc) { let b = FOG_BUF.get(acc); if (!b) { b = Buffer.alloc(FOG_BYTES); if (typeof acc.fog === 'string') Buffer.from(acc.fog, 'base64').copy(b); FOG_BUF.set(acc, b); } return b; }
+function fogReveal(s, tx, ty) {
+  if (s.fogT === ty * 65536 + tx) return; s.fogT = ty * 65536 + tx;
+  const b = fogOf(s.acc), add = [];
+  for (let cy = Math.max(0, Math.floor((ty - FOG_R) / FOG_C)); cy <= Math.min(FOG_H - 1, Math.floor((ty + FOG_R) / FOG_C)); cy++) for (let cx = Math.max(0, Math.floor((tx - FOG_R) / FOG_C)); cx <= Math.min(FOG_W - 1, Math.floor((tx + FOG_R) / FOG_C)); cx++) {
+    const nx = Math.max(cx * FOG_C, Math.min(tx, cx * FOG_C + FOG_C - 1)), ny = Math.max(cy * FOG_C, Math.min(ty, cy * FOG_C + FOG_C - 1));
+    if (Math.hypot(nx - tx, ny - ty) > FOG_R) continue;
+    const k = cy * FOG_W + cx; if (b[k >> 3] & (1 << (k & 7))) continue; b[k >> 3] |= 1 << (k & 7); add.push(k);
+  }
+  if (!add.length) return;
+  s.acc.fog = b.toString('base64'); stat(s.acc, 'explore', add.length); dirty = true;
+  const n = world.nationOfPlayer(s.token), msg = JSON.stringify({ t: 'fog', add });
+  for (const o of online.values()) if (o.ws.readyState === 1 && (o === s || (n && o.token && world.nationOfPlayer(o.token) === n))) o.ws.send(msg);
+}
+function nationFog(token) { // 나 + 같은 나라 사람들이 밝힌 곳을 합친 것
+  const acc = state.accounts[token]; if (!acc) return ''; const out = Buffer.from(fogOf(acc)), n = world.nationOfPlayer(token);
+  if (n) for (const t of n.members || []) { const a = state.accounts[t]; if (a && a !== acc && typeof a.fog === 'string') { const b = fogOf(a); for (let i = 0; i < FOG_BYTES; i++) out[i] |= b[i]; } }
+  return out.toString('base64');
+}
+function sendNationFog(nid) { for (const o of online.values()) { const n = o.token && world.nationOfPlayer(o.token); if (n && n.id === nid) send(o.ws, { t: 'fogAll', fog: nationFog(o.token) }); } }
 function stat(acc, k, d = 1) { acc.stats = acc.stats || {}; acc.stats[k] = (acc.stats[k] || 0) + d; }
 function statMax(acc, k, v) { acc.stats = acc.stats || {}; if (v > (acc.stats[k] || 0)) acc.stats[k] = v; }
 // 기여도: 어느 나라를 위해 한 일 (나라를 옮겨도 예전 나라 점수는 그 나라 기록으로 남음) · cap: 하루 상한 이름 (게임 날짜 기준)
@@ -581,7 +603,7 @@ wss.on('connection', (ws) => {
       send(ws, {
         t: 'welcome', _d: markDay(acc), admin: !!acc.admin, chp: Object.fromEntries(Object.entries(world.s.chp || {}).map(([k, v]) => [k, Math.round(v)])), tune: state.tune, recipes: state.recipes, texts: state.texts, bgm: bgmMsg(), id: s.id, token, name: acc.name, nameSet: !!acc.nameSet, renamesLeft: NAME_CHANGES - (acc.renames || 0), pos: jailed(acc) ? jailPos(acc, token) : acc.x == null ? null : { x: acc.x, y: acc.y, scene: s.scene, room: s.room }, carry: acc.carry || null, red: acc.arrestStack | 0, jailUntil: jailed(acc) ? acc.jailUntil : 0,
         chat: nat ? (state.chats['nation:' + nat.id] || []).slice(-30) : [], emotes: EMOTES, wander: state.wander.map(({ token, ...r }) => r), board: boardPub(),
-        view: nat ? world.view(nat.id, token) : null, owners: world.s.owner, nations: pubNations(), testMode: testMode(), foundingOpen: foundingOpen(), notice: state.notice || null,
+        view: nat ? world.view(nat.id, token) : null, fog: nationFog(token), owners: world.s.owner, nations: pubNations(), testMode: testMode(), foundingOpen: foundingOpen(), notice: state.notice || null,
         frags: fragList(), myFrags: myFrags(acc), side: acc.side || null, hp: acc.hp ?? NUM.pvp.hp, loot: [...LOOT.values()], picked: Object.entries(world.s.picked || {}).filter(([, t]) => MPRules.stillPicked(t, now())).map(([i]) => +i), bits: [...BIT_AT].filter(([, t]) => MPRules.bitGone(t, now())).map(([i, t]) => [i, now() - t]), rest: [...ROCK_AT].filter(([, t]) => now() - t < MPRules.MINE_REST).map(([i, t]) => [i, now() - t]), job: acc.job || null, tools: toolKinds(acc.inv), inv: acc.inv, can: acc.can ?? MPRules.GARDEN.canMax, skills: acc.skills || {}, slots: acc.slots || [null, null], mana: Math.min(MPRules.MANA.max, (acc.mana ?? MPRules.MANA.max) + (Date.now() - (acc.manaAt || 0)) / 1000 * MPRules.MANA.rate), pcoin: acc.pcoin || 0, hats: acc.hats || {}, bag: MPRules.invCounts(acc.inv), roomEdits: state.roomEdits, groundEdits: state.groundEdits, clock: clockMsg(), battles: world.publicBattles(), mines: world.s.mines, tiles: world.s.tiles, chopped: Object.keys(world.s.chopped).map(Number), dug: Object.keys(world.s.dug || {}).map(Number), weapons: acc.weapons || {}, weapon: acc.weapon || null, startDay: gameClock().day, traps: nat ? trapsOf(nat.id) : [], stun: Math.max(0, (acc.stunUntil || 0) - Date.now()),
       });
       if (nat && nat.king === token && nat.kingName !== acc.name) { nat.kingName = acc.name; broadcastOwners(); } // 접속할 때마다 모두에게 나라 정보를 다시 보내지 않음 (전송량 절약)
@@ -615,6 +637,7 @@ wss.on('connection', (ws) => {
         if (scene === 'ground') {
           const tx = Math.floor(x / 32), ty = Math.floor(y / 32), i = tileIdx(tx, ty), e = world.s.tiles[i];
           const myN = world.nationOfPlayer(s.token);
+          if (!jump || free) fogReveal(s, tx, ty);
           // 남의 나라 방벽은 못 지나감 → 원래 자리로
           if (e && ((e.k === 'wall' && (!myN || myN.id !== e.n)) || e.k === 'water')) { send(ws, { t: 'pos', x: s.x, y: s.y }); return; } // 수로는 아무도 못 지나감
           if (Date.now() < (s.acc.stunUntil || 0) && s.x != null && sameArea && Math.hypot(x - s.x, y - s.y) > 40) { send(ws, { t: 'pos', x: s.x, y: s.y }); return; }
@@ -680,7 +703,7 @@ wss.on('connection', (ws) => {
         world.refreshActions(r.nation, actionDayKey());
         dirty = true; broadcastOwners(); sendViews([r.nation.id]);
         send(ws, { t: 'joined', founded: m.t === 'found', chat: (state.chats['nation:' + r.nation.id] || []).slice(-30) });
-        sendMeta(s);
+        sendMeta(s); sendNationFog(r.nation.id); // 새 국민 ↔ 나라가 밝힌 지도 합치기
         if (m.t === 'join') notifyNation(r.nation.id, `${s.acc.name}님이 우리 나라에 들어왔어요`);
         break;
       }
@@ -2029,7 +2052,7 @@ async function adminOp(m) {
       for (const a of Object.values(state.accounts)) { a.solved = []; a.carry = null; a.arrests = null; a.jailUntil = 0; a.stunUntil = 0; a.mined = null; a.stoleAt = null; if (m.positions) { a.x = null; a.y = null; a.scene = 'ground'; a.room = null; } }
       for (const a of Object.values(state.accounts)) { a.hp = NUM.pvp.hp; a.frags = {}; a.side = null; a.notoriety = 0; a.arrestStack = 0; if (m.personal) { a.pcoin = 0; a.inv = MPRules.newInv(); INV_OK.add(a.inv); delete a.bag; delete a.tools; a.hats = {}; a.job = null; } }
       state.story = { frags: {} }; LOOT.clear(); trades.clear(); contracts.clear(); state.weather = null;
-      state.terrLog = []; state.landDaily = {}; state.natNames = {}; OWN_SNAP = null; for (const a of Object.values(state.accounts)) { a.stats = {}; a.contrib = {}; a.daysSeen = {}; a.cday = null; } // 통계·기여도·영역 기록도 새로 (1일차부터)
+      state.terrLog = []; state.landDaily = {}; state.natNames = {}; OWN_SNAP = null; for (const a of Object.values(state.accounts)) { a.stats = {}; a.contrib = {}; a.daysSeen = {}; a.cday = null; delete a.fog; FOG_BUF.delete(a); } for (const o of online.values()) o.fogT = null; // 통계·기여도·영역 기록·지도 안개도 새로 (1일차부터)
       if (m.accounts) { for (const k of Object.keys(state.accounts)) delete state.accounts[k]; state.emails = {}; for (const r of Object.values(state.roster || {})) { r.token = null; r.code = null; r.lv = (r.lv | 0) + 1; } }
       dirty = true; await saveState();
       console.log(`[관리자] 초기화 (계정 ${m.accounts ? '삭제' : '유지'}, 쿠폰 ${m.coupons ? '삭제' : '유지'})`);
