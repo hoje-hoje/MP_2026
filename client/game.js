@@ -941,7 +941,7 @@
           else if (h < 0.023) pix(g, 'fern', px + 16, py + 30);
         } else if (t === T.MOUNTAIN && h < 0.16 && (x + y) % 2 === 0) spr(g, 'stone', px + 16, py + 30);
         if ((t === T.GRASS && h >= 0.023) || (t === T.FOREST && (h < 0.26 || h >= 0.29))) { const hz = hash(x, y, 77); if (hz < 0.012 && zoneAt(x, y) >= 3 && !MPRules.groundBit(tileAt, x, y)) monDeco(g, px + 16, py + 26, hz); } // 몬스터 지역: 해골·뼈·마른 가지 (가끔)
-        if (t !== T.MOUNTAIN && ONLINE && !TILES[y * W + x] && zoneAt(x, y) !== 1) { const b = MPRules.groundBit(tileAt, x, y); if (b && !bitGoneC(y * W + x)) drawBit(g, b, px, py, x, y); } // 바닥 재료
+        if (t !== T.MOUNTAIN && ONLINE && !TILES[y * W + x]) { const b = MPRules.groundBit(tileAt, x, y); if (b && !bitGoneC(y * W + x)) drawBit(g, b, px, py, x, y); } // 바닥 재료
       }
     }
     c.seaFull = deepN === CHUNK * CHUNK; return c;
@@ -1386,7 +1386,7 @@
     return [
       ['🎮 조작', G_TBL(['키', '하는 일'], [['WASD · 방향키', '걷기'], ['<kbd>R</kbd>', '손에 든 것 쓰기 · 빈손 = 줍기'], ['<kbd>F</kbd> · <kbd>0</kbd>~<kbd>6</kbd> · 휠', '도구칸 바꾸기'], ['<kbd>M</kbd>', '말 걸기 · 열기'], ['<kbd>I</kbd> · <kbd>Tab</kbd>', '가방'], ['<kbd>Q</kbd>', '든 물건 1개 버리기'], ['<kbd>N</kbd> · <kbd>T</kbd>', '지도 · 집(수도)으로'], ['<kbd>B</kbd> · <kbd>K</kbd> · <kbd>G</kbd>', '나라 · 마법 · 설치'], ['<kbd>C</kbd>', '옆 사람과 거래'], ['<kbd>H</kbd>', '이 책']])],
       ['🔁 하루 흐름', G_FLOW(['바닥 재료 줍기 (빈손 <kbd>R</kbd>)', '가방 ➔ 🔨 만들기 = 도구', '도구 손에 들기 (<kbd>F</kbd>)', '나무 · 산 · 물 앞에서 <kbd>R</kbd>', '저장소에 넣기 ➔ ⭐ 기여도 · 팔기 ➔ 코인'])],
-      ['🗺 세 영역', G_TBL(['영역', '🪓 채집', '🔄 거래', '특징'], [['중립 (광장)', '✋', '✅', '안전 · 모자 가게'], ['나라', '✅', '✋', '우리 땅 · 제단 · 저장소'], ['몬스터', '✅', '✋', '산에서 철 30% (보통 15%)']])],
+      ['🗺 세 영역', G_TBL(['영역', '🪓 채집', '🏗 설치', '🔄 거래', '특징'], [['중립 (광장·길)', '✅', '✋', '✅', '싸움 ✋ · 모자 가게'], ['나라', '✅', '우리 땅만', '✋', '제단 · 저장소'], ['몬스터', '✅', '🌱 구덩이·묘목', '✋', '산에서 철 30% (보통 15%)']])],
       ['🛠 도구', G_TBL(['손에 들고', '어디서 <kbd>R</kbd>', '얻는 것'], [['🪓 도끼', '나무', '목재'], ['⛏ 곡괭이', '산 · 바위', '돌 2 (+철 가끔)'], ['🪏 삽', '풀밭', '구덩이 ➔ 묘목 심기'], ['괭이', '우리 땅 풀밭', '밭'], ['🎣 낚싯대', '물', '물고기'], ['🚿 물뿌리개', '밭 · 묘목', '빨리 자람'], ['🪄 지팡이', '어디서나', '마법']]) + `<p class="gNote">내구도 · 돌 20 · 철 40 · 지팡이 10 ➔ 0 되면 사라져요</p>`],
       ['🎒 가방', G_IF([[`가방 ${T2.bag}칸 + 도구칸 ${T2.hot}칸`, `1칸 = ${T2.stack}개 (도구는 1개)`], ['바닥에 떨어진 물건', '60분 ➔ 사라짐'], ['⚔ 적 나라 땅에서 쓰러짐', '가방 18칸 ➔ 보자기로 떨어짐'], ['도구칸 · 코인', '🛡 그대로'], ['꾹 누르기 (칸)', '개수 고르기']])],
       ['🏳 나라', G_IF([['1~2일차', `건국 ✅ · 최대 ${N.maxMembersEarly}명`], ['3일차~', '인원 제한 없음'], ['초대 코드', '우리 나라에 들어옴'], ['나라 나감', '24시간 가입 ✋'], ['늦게 옴', '유랑민 ➔ 하늘 쉼터에서 귀화']])],
@@ -3136,7 +3136,7 @@
     if (zNow && zNow !== lastZone) { if (lastZone) zoneBanner(zNow); lastZone = zNow; }
   }
   let lastZone = 0;
-  const ZONE_RULE = { 1: '🪓 채집 ✋ · 🔄 거래 ✅', 2: '🪓 채집 ✅ · 🔄 거래 ✋', 3: '🪓 채집 ✅ · ⛏ 철 30%' };
+  const ZONE_RULE = { 1: '🪓 채집 ✅ · 🏗 설치 ✋ · 🔄 거래 ✅ · ⚔ 싸움 ✋', 2: '🪓 채집 ✅ · 🏗 설치 = 우리 땅 · 🔄 거래 ✋', 3: '🪓 채집 ✅ · ⛏ 철 30% · 👹 몬스터' };
   function zoneBanner(z) { const b = $('zoneBanner'); if (!b) return; b.innerHTML = `${MPRules.ZONE_NAME[z]}${ZONE_RULE[z] ? `<small>${ZONE_RULE[z]}</small>` : ''}`; b.className = 'zb z' + z; b.hidden = false; clearTimeout(b._t); b._t = setTimeout(() => { b.hidden = true; }, 1800); }
 
   // ------------------------------------------------------------ 칸 가방 · 도구칸 · R/F/M (12/8 대개편)
@@ -3437,7 +3437,6 @@
         if (MY_BAG.m_sapling > 0 || MY_ADMIN) return { kind: 'sapling', x: fx, y: fy, text: '묘목 심기' };
         return MY_TOOLS.shovel ? { kind: 'hole', x: fx, y: fy, text: '메우기' } : { kind: 'info', text: '구덩이' }; } }
     if (MY_TOOLS.shovel && ONLINE && !build.on && !TILES[fy * W + fx] && !treeAt(fx, fy) && tileAt(fx, fy) === T.GRASS && zoneAt(fx, fy) !== 1) { const ow = ownerOf(terrAt(fx, fy)); if (!ow || ow === MY_NID) return { kind: 'hole', x: fx, y: fy, text: '땅 파기' }; } // 삽을 들면 땅 파기가 먼저
-    if (treeAt(fx, fy) && ONLINE && !build.on && zoneAt(fx, fy) === 1) return { kind: 'info', text: '중립 지역 · 채집 불가' };
     if (treeAt(fx, fy) && ONLINE && !build.on) return MY_TOOLS.axe ? { kind: 'chop', x: fx, y: fy, hold: MPRules.NUM.chopSec * 1000, text: '🪓 나무 베기 · E 꾹 (목재 ➔ 가방)' } : { kind: 'info', text: '🪓 도끼를 손에 들기 (F · 숫자키) ➔ 베기' }; // 맨손으론 못 벰
     { const P = ONLINE && !build.on && !treeAt(fx, fy) && MPRules.plantKind(tileAt(fx, fy), fx, fy); if (P && !pickedNow(fy * W + fx)) return { kind: 'gather', x: fx, y: fy, hold: MPRules.NUM.gatherSec * 1000, text: `${P.mat === 'm_flower' ? '🌸 꽃 따기' : '🌿 ' + P.name + ' 뜯기'} · E 꾹` }; } // 풀·꽃 채집
     if (ONLINE && !build.on && !TILES[fy * W + fx] && !treeAt(fx, fy) && tileAt(fx, fy) === T.GRASS) { const ow = ownerOf(terrAt(fx, fy)); // 빈 풀밭: 괭이질(꾹)

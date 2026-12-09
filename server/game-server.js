@@ -183,7 +183,7 @@ const zoneAtPx = (x, y) => zoneAt(Math.floor(x / 32), Math.floor(y / 32));
 const zoneOf = (s) => (!s || s.scene !== 'ground' || s.x == null ? 1 : zoneAtPx(s.x, s.y)); // 하늘도 중립
 const SPAWNS = ((MAP.zoneInfo || {}).spawns || []).map(([x, y]) => ({ x: x * 32 + 16, y: y * 32 + 16, scene: 'ground', room: null }));
 const spawnPos = (token) => (SPAWNS.length ? SPAWNS[[...String(token || '')].reduce((a, c) => a + c.charCodeAt(0), 0) % SPAWNS.length] : { x: 20 * 32, y: 20 * 32, scene: 'ground', room: null }); // 유랑민·나라 없는 사람: 중립 출발 자리
-const NO_GATHER = '중립 지역에서는 채집할 수 없어요 · 나라 영역이나 몬스터 영역으로 가요';
+const NO_BUILD = '중립 지역 = 설치 ✋ (구덩이·묘목·건물 ➔ 나라·몬스터 땅에서)'; // 중립: 채집 ✅ · 설치 ✋ (12/10 선생님)
 const terrAtPx = (x, y) => { const tx = Math.floor(x / 32), ty = Math.floor(y / 32); if (tx < 0 || ty < 0 || tx >= MAP.width || ty >= MAP.height) return -1; const v = TERR[ty * MAP.width + tx]; return v === 65535 ? -1 : v; };
 const world = new World(MAP, state.world || null);
 if (state.world && state.mapVersion !== MAP.version) { // 지도가 바뀌면 (영토 번호가 달라짐) 나라·땅 기록만 새로 · 계정·가방·돈은 그대로 (바꾸기 전 상태는 백업)
@@ -867,7 +867,6 @@ wss.on('connection', (ws) => {
       }
       case 'chop': { // 나무 베기 (화면에서 2초 게이지가 찬 뒤 보냄)
         const x = m.x | 0, y = m.y | 0, i = tileIdx(x, y);
-        if (zoneAt(x, y) === 1 && !world.s.tiles[i]) return send(ws, { t: 'err', text: NO_GATHER });
         const axe = needTool(s, 'axe'); // 도끼를 손에 들어야만 벰
         if (!axe) return send(ws, { t: 'err', text: '🪓 도끼를 손에 들기 (F · 숫자키) ➔ 베기' });
         if (now() - (s.lastChop || 0) < NUM.chopSec * 900) return;
@@ -890,7 +889,7 @@ wss.on('connection', (ws) => {
         const n = world.nationOfPlayer(s.token);
         if (m.t === 'hole') { // 삽: 빈 풀밭을 파서 구덩이 (묘목은 구덩이에만) · 구덩이에 다시 R = 메우기
           if (!needTool(s, 'shovel')) return send(ws, { t: 'err', text: '삽을 손에 들어요' });
-          if (zoneOf(s) === 1 || zoneAt(x, y) === 1) return send(ws, { t: 'err', text: NO_GATHER });
+          if (zoneOf(s) === 1 || zoneAt(x, y) === 1) return send(ws, { t: 'err', text: NO_BUILD });
           if (now() - (s.lastTill || 0) < 450) return;
           if (e && e.k === 'hole') { delete world.s.tiles[i]; s.lastTill = now(); dirty = true; sendTile(i); return; }
           const own = world.ownerOf(terrAtTile(x, y)); if (own && (!n || own !== n.id)) return send(ws, { t: 'err', text: '다른 나라 땅이에요' });
@@ -930,7 +929,6 @@ wss.on('connection', (ws) => {
         if (now() - (s.lastChop || 0) < NUM.chopSec * 900) return;
         if (!needTool(s, 'pick')) return send(ws, { t: 'err', text: '곡괭이가 있어야 산을 캘 수 있어요' });
         if (!nextTo(s, x, y) || tileAt(x, y) !== TT.MOUNTAIN) return send(ws, { t: 'err', text: '캘 수 있는 산이 없어요' });
-        if (zoneAt(x, y) === 1) return send(ws, { t: 'err', text: NO_GATHER });
         { const left = MPRules.MINE_REST - (now() - (ROCK_AT.get(i) || 0)); if (left > 0) return send(ws, { t: 'err', text: `쉬는 바위 · ${Math.ceil(left / 1000)}초 뒤 ✅ (옆 칸 캐기)` }); }
         const ore = Math.random() < (MPRules.isMonZone(zoneAt(x, y)) ? MPRules.MINE_ORE_MON : MPRules.MINE_ORE); s.lastChop = now(); ROCK_AT.set(i, now()); give(s, 'm_stone', 2); if (ore) give(s, 'm_ore', 1); wearTool(s, 'pick'); stat(s.acc, 'dig'); stat(s.acc, 'stone', 2); if (ore) stat(s.acc, 'ore'); dirty = true;
         const msg = JSON.stringify({ t: 'rock', i }); for (const o of online.values()) if (o.ws.readyState === 1) o.ws.send(msg);
@@ -1178,7 +1176,6 @@ wss.on('connection', (ws) => {
       case 'bit': { // 바닥 재료 줍기 (나뭇가지·돌멩이·잡초): 아무 손으로나 R · 주운 칸은 10분 뒤 다시 생김
         const x = m.x | 0, y = m.y | 0, i = tileIdx(x, y), k = !world.s.tiles[i] && MPRules.groundBit(tileAt, x, y);
         if (!k || !nextTo(s, x, y) || now() - (s.lastBit || 0) < 180) return;
-        if (zoneAt(x, y) === 1) return send(ws, { t: 'err', text: NO_GATHER });
         if (MPRules.bitGone(BIT_AT.get(i), now())) return send(ws, { t: 'err', text: '누가 먼저 주웠어요 · 10분 뒤에 다시 생겨요' });
         const B = MPRules.BITS[k], inv = ensureInv(s.acc);
         if (MPRules.invRoom(inv, B.mat) < 1) return send(ws, { t: 'err', text: '가방이 꽉 찼어요 · 물건을 버리거나 상자에 넣어요' });
@@ -1189,7 +1186,6 @@ wss.on('connection', (ws) => {
       case 'gather': { // 풀·꽃 채집 → 내 가방 (20분 뒤 다시 자람)
         const x = m.x | 0, y = m.y | 0, i = tileIdx(x, y), P = MPRules.plantKind(tileAt(x, y), x, y);
         if (!P || !nextTo(s, x, y) || treeHere(x, y) || now() - (s.lastGather || 0) < NUM.gatherSec * 800) return;
-        if (zoneAt(x, y) === 1) return send(ws, { t: 'err', text: NO_GATHER });
         world.s.picked = world.s.picked || {}; if (MPRules.stillPicked(world.s.picked[i], now())) return send(ws, { t: 'err', text: '아직 안 자람 ➔ 밤 12시 · 낮 12시에 다시' });
         s.lastGather = now(); world.s.picked[i] = now(); addMat(s, P.mat, P.n); stat(s.acc, 'gather'); dirty = true;
         const msg = JSON.stringify({ t: 'picked', i }); for (const o of online.values()) if (o.ws.readyState === 1) o.ws.send(msg);

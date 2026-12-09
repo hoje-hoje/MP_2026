@@ -253,7 +253,7 @@
     return h < 0.005 ? 'pebble' : null; // 모래
   }
   const bitGone = (pt, t = Date.now()) => pt != null && t - pt < BIT_MIN * 60e3;
-  // 지도 세 영역 (12/8): 칸마다 영역 값 (maps/world.json 의 zone_u8_b64). 중립 = PvP 없음 · 채집 안 됨 · 거래는 여기서 / 몬스터 = 좋은 재료
+  // 지도 세 영역 (12/8): 칸마다 영역 값 (maps/world.json 의 zone_u8_b64). 중립 = PvP 없음 · 채집 ✅ · 설치 ✋ · 거래는 여기서 / 몬스터 = 좋은 재료
   const Z = { VOID: 0, NEUTRAL: 1, NATION: 2, MON: 3, MON2: 4, BOSS: 5 };
   const isMonZone = (z) => z >= 3;
   const ZONE_NAME = { 1: '중립 지역', 2: '나라 영역', 3: '몬스터 영역', 4: '몬스터 영역 (깊은 곳)', 5: '보스 구역' };
