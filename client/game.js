@@ -891,6 +891,7 @@
             break;
         }
         { const gf = GFLOOR.get(y * W + x) || PAVE.get(y * W + x); if (gf) drawSheetTile(g, gf, px, py, TILE, x * TILE, y * TILE); else if (ROAD.has(y * W + x)) drawRoad(g, x, y, px, py); } // 관리자가 깐 타일 · 광장 돌바닥 · 흙길
+        if (t !== T.WATER && t !== T.VOID && zoneAt(x, y) >= 3) { let a = 0; for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const q = zoneAt(x + dx, y + dy); a += q >= 5 ? 0.17 : q >= 3 ? 0.1 : 0; } g.fillStyle = `rgba(52,26,72,${(a / 9).toFixed(3)})`; g.fillRect(px, py, TILE, TILE); } // 몬스터 지역: 어둡고 흐린 보랏빛 (보스 둘레는 더 진하게 · 둘레 9칸 평균이라 경계가 부드러움)
         if (x >= PILOT.x0 && y >= PILOT.y0 && x < PILOT.x1 && y < PILOT.y1) drawCliff(g, x, y, px, py); // 단차
         { const e = TILES[y * W + x]; if (e && (e.k === 'floor' || e.under)) g.drawImage(floorArtId(e.k === 'floor' ? tileItem(e) : e.under), px, py, TILE, TILE); else if (e && e.k === 'farm') g.drawImage(farmArt(nearCanal(x, y) || (e.wet || 0) > Date.now() || WEATHER === 'rain'), px, py, TILE, TILE); else if (e && e.k === 'water') g.drawImage(canalArt(canalMask(x, y)), px, py, TILE, TILE); else if (e && e.k === 'hole') g.drawImage(HOLE_CV, px, py, TILE, TILE); else if (e && e.k === 'bridge') { if (e.canal) g.drawImage(canalArt(canalMask(x, y)), px, py, TILE, TILE); drawBridgeTile(g, x, y, px, py, e.id); } } // 벽·장식 밑의 바닥도 · 밭 · 수로
         // 영토 색 + 국경선: 우리 나라는 진하게, 경계는 우리 나라 색 띠 / 나머지 경계는 흰 선
@@ -939,6 +940,7 @@
           else if (h < 0.019) pix(g, 'mushroom', px + 16, py + 30);
           else if (h < 0.023) pix(g, 'fern', px + 16, py + 30);
         } else if (t === T.MOUNTAIN && h < 0.16 && (x + y) % 2 === 0) spr(g, 'stone', px + 16, py + 30);
+        if ((t === T.GRASS && h >= 0.023) || (t === T.FOREST && (h < 0.26 || h >= 0.29))) { const hz = hash(x, y, 77); if (hz < 0.012 && zoneAt(x, y) >= 3 && !MPRules.groundBit(tileAt, x, y)) monDeco(g, px + 16, py + 26, hz); } // 몬스터 지역: 해골·뼈·마른 가지 (가끔)
         if (t !== T.MOUNTAIN && ONLINE && !TILES[y * W + x] && zoneAt(x, y) !== 1) { const b = MPRules.groundBit(tileAt, x, y); if (b && !bitGoneC(y * W + x)) drawBit(g, b, px, py, x, y); } // 바닥 재료
       }
     }
@@ -950,6 +952,19 @@
     g.fillStyle = '#8b5e3c'; g.fillRect(x - 3, y - 12, 6, 13);
     g.fillStyle = '#4f9e5b'; circ(g, x, y - 12 - r * 0.8, r);
     g.fillStyle = '#68bd74'; circ(g, x - r * 0.35, y - 15 - r, r * 0.45);
+  }
+  // 몬스터 지역 장식 (코드 도트, 1점 = 2px, 어두운 테두리 + 그림자): o = 눈·틈, # = 몸, + = 아래 그늘
+  const MON_ART = {
+    skull: ['.####.', '######', '#o##o#', '######', '+#..#+'],
+    bones: ['#.....#', '#######', '+.....+'],
+    twig: ['#..#..#', '.#.#.#.', '..###..', '...#...'],
+  };
+  function monDeco(g, x, y, hz) {
+    const k = hz < 0.004 ? 'skull' : hz < 0.008 ? 'bones' : 'twig', rows = MON_ART[k], w = rows[0].length, hgt = rows.length, P = 2, X0 = x - w, Y0 = y - hgt * P;
+    const body = k === 'twig' ? '#6b5845' : '#e8e0cc', low = k === 'twig' ? '#54443a' : '#b9ad94';
+    g.fillStyle = 'rgba(0,0,0,0.18)'; ell(g, x, y + 1, w + 2, 3);
+    g.fillStyle = 'rgba(40,24,40,0.85)'; for (let r = 0; r < hgt; r++) for (let c = 0; c < w; c++) if (rows[r][c] !== '.') for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) g.fillRect(X0 + (c + dx) * P, Y0 + (r + dy) * P, P, P);
+    for (let r = 0; r < hgt; r++) for (let c = 0; c < w; c++) { const ch = rows[r][c]; if (ch === '.') continue; g.fillStyle = ch === 'o' ? '#3a2e3e' : ch === '+' ? low : body; g.fillRect(X0 + c * P, Y0 + r * P, P, P); }
   }
   function rock(g, x, y, h) {
     const s = 14 + (h * 50 % 10);
