@@ -198,6 +198,21 @@
   // 중립 광장 꾸미기 (좀비고 맵에서 배운 원칙: 구역은 1칸 테두리로 감싸고 · 가운데는 비우고 장식은 가장자리 · 좌우 대칭 · 빛 웅덩이로 길 안내)
   // 바닥: 돌길(cobble) 17×7칸 + 둘레 1칸 벽돌 연석(아래·좌·우 가운데는 3칸 입구) · 네 귀퉁이 + 가게 양옆 등불 · 아래 줄 화분 · 둘레 나무 비움. 모두 지나갈 수 있는 장식
   const PAVE = new Map(); // 칸 번호 → 바닥 그림 (관리자가 깐 타일이 있으면 그게 먼저)
+  const ROAD = new Set(); // 광장끼리 잇는 흙길 칸 (MPRules.roadCells · 가장자리는 drawRoad 가 들쭉날쭉하게)
+  function drawRoad(g, x, y, px, py) { // 4px 칸 8×8 로 나눠 길 아닌 쪽은 1~3칸 들여 깎기 + 바깥 모서리 둥글게 + 깎인 경계에 어두운 선
+    const R = (a, b) => ROAD.has(b * W + a) || PAVE.has(b * W + a), C = 4, N = TILE / C;
+    const n = R(x, y - 1), s = R(x, y + 1), w = R(x - 1, y), e = R(x + 1, y);
+    const d = (on, a, b, k) => (on ? 0 : 1 + Math.round(2 * hash(a, b, k)));
+    const dN = (c) => d(n, x * 4 + (c >> 1), y, 61), dS = (c) => d(s, x * 4 + (c >> 1), y, 62), dW = (r) => d(w, x, y * 4 + (r >> 1), 63), dE = (r) => d(e, x, y * 4 + (r >> 1), 64);
+    const cut = (cx, cy) => { const a = !n && !w && cx + cy < dN(cx) + dW(cy) + 2, b = !n && !e && (N - 1 - cx) + cy < dN(cx) + dE(cy) + 2, c = !s && !w && cx + (N - 1 - cy) < dS(cx) + dW(cy) + 2, f = !s && !e && (N - 1 - cx) + (N - 1 - cy) < dS(cx) + dE(cy) + 2; return a || b || c || f; };
+    const on = (cx, cy) => cx >= 0 && cy >= 0 && cx < N && cy < N && cy >= dN(cx) && cy < N - dS(cx) && cx >= dW(cy) && cx < N - dE(cy) && !cut(cx, cy);
+    g.save(); g.beginPath(); for (let cy = 0; cy < N; cy++) for (let cx = 0; cx < N; cx++) if (on(cx, cy)) g.rect(px + cx * C, py + cy * C, C, C); g.clip();
+    drawPat(g, 'path', px, py, x * TILE, y * TILE, TILE); g.restore();
+    g.fillStyle = 'rgba(92,62,32,0.35)';
+    for (let cy = 0; cy < N; cy++) for (let cx = 0; cx < N; cx++) { if (!on(cx, cy)) continue; const X = px + cx * C, Y = py + cy * C;
+      if (cy > 0 && !on(cx, cy - 1)) g.fillRect(X, Y, C, 2); if (cy < N - 1 && !on(cx, cy + 1)) g.fillRect(X, Y + C - 2, C, 2);
+      if (cx > 0 && !on(cx - 1, cy)) g.fillRect(X, Y, 2, C); if (cx < N - 1 && !on(cx + 1, cy)) g.fillRect(X + C - 2, Y, 2, C); }
+  }
   function plazaSquare(sx, sy, groundOk) {
     const x0 = sx - 8, x1 = sx + 8, y0 = sy - 2, y1 = sy + 4;
     for (let y = sy - 7; y <= y1 + 4; y++) for (let x = x0 - 3; x <= x1 + 3; x++) if (x >= 0 && y >= 0 && x < W && y < H) noTree[y * W + x] = 1; // 큰 나무 윗부분이 광장을 덮지 않게 아래로 넉넉히
@@ -229,6 +244,9 @@
       if (fits(sx - 7, sy - 3, 4, 3, [1])) put('house', sx - 7, sy - 3, 4);
       if (fits(sx + 4, sy - 3, 4, 3, [1])) put('house', sx + 4, sy - 3, 4);
     }
+    ROAD.clear(); { const rc = MPRules.roadCells(ZINFO && ZINFO.roads, W); // 흙길: 둘레 나무 비우고(서버도 같음), 걸을 수 있는 칸만 길
+      for (const i of rc.clear) if (i >= 0 && i < W * H) noTree[i] = 1;
+      for (const i of rc.road) if (i >= 0 && i < W * H && !PAVE.has(i) && groundOk(i % W, Math.floor(i / W))) ROAD.add(i); }
     const r = rng(20261209), kinds = ['ruin_a', 'ruin_b', 'ruin_c'], placed = [], boss = (ZINFO && ZINFO.bosses) || [];
     for (let k = 0; k < 6000 && placed.length < 36; k++) {
       const x0 = 4 + ((r() * (W - 12)) | 0), yb = 8 + ((r() * (H - 12)) | 0), key = kinds[(r() * 3) | 0];
@@ -872,7 +890,7 @@
             if ((x + y) % 2 === 0) { g.fillStyle = '#5a3f9e'; g.fillRect(px + 4, py + 18, TILE - 8, 3); }
             break;
         }
-        { const gf = GFLOOR.get(y * W + x) || PAVE.get(y * W + x); if (gf) drawSheetTile(g, gf, px, py, TILE, x * TILE, y * TILE); } // 관리자가 깐 타일 · 광장 돌바닥
+        { const gf = GFLOOR.get(y * W + x) || PAVE.get(y * W + x); if (gf) drawSheetTile(g, gf, px, py, TILE, x * TILE, y * TILE); else if (ROAD.has(y * W + x)) drawRoad(g, x, y, px, py); } // 관리자가 깐 타일 · 광장 돌바닥 · 흙길
         if (x >= PILOT.x0 && y >= PILOT.y0 && x < PILOT.x1 && y < PILOT.y1) drawCliff(g, x, y, px, py); // 단차
         { const e = TILES[y * W + x]; if (e && (e.k === 'floor' || e.under)) g.drawImage(floorArtId(e.k === 'floor' ? tileItem(e) : e.under), px, py, TILE, TILE); else if (e && e.k === 'farm') g.drawImage(farmArt(nearCanal(x, y) || (e.wet || 0) > Date.now() || WEATHER === 'rain'), px, py, TILE, TILE); else if (e && e.k === 'water') g.drawImage(canalArt(canalMask(x, y)), px, py, TILE, TILE); else if (e && e.k === 'hole') g.drawImage(HOLE_CV, px, py, TILE, TILE); else if (e && e.k === 'bridge') { if (e.canal) g.drawImage(canalArt(canalMask(x, y)), px, py, TILE, TILE); drawBridgeTile(g, x, y, px, py, e.id); } } // 벽·장식 밑의 바닥도 · 밭 · 수로
         // 영토 색 + 국경선: 우리 나라는 진하게, 경계는 우리 나라 색 띠 / 나머지 경계는 흰 선
@@ -910,7 +928,7 @@
         const og = terrAt(x, y);
         if (og > 0 && gone[og]) continue;
         if (treeAt(x, y)) continue;
-        if (PAVE.has(y * W + x)) continue; // 광장 돌바닥 위엔 풀·그루터기 없음
+        if (PAVE.has(y * W + x) || ROAD.has(y * W + x)) continue; // 광장 돌바닥·흙길 위엔 풀·그루터기 없음
         if (t === T.FOREST) {
           if (h >= 0.26 && h < 0.29) pix(g, h < 0.275 ? 'stump' : 'berry', px + 16, py + 30);
         } else if (t === T.GRASS) {
@@ -1043,6 +1061,9 @@
     plaza: (g) => { g.fillStyle = '#8f7f6f'; g.fillRect(0, 0, 64, 64); const C = ['#c4b19a', '#b8a48c', '#cdbba3', '#bfab93'];
       for (let r = 0; r < 4; r++) for (let k = -1; k < 4; k++) { const w = 14 + ((hash(k, r, 51) * 3) | 0) * 2, x = k * 16 + (r % 2) * 8 + 1, y = r * 16 + 1; g.fillStyle = C[(hash(k, r, 52) * 4) | 0]; g.fillRect(x, y, w, 14); g.fillStyle = 'rgba(255,244,222,0.35)'; g.fillRect(x, y, w, 2); g.fillRect(x, y, 2, 14); g.fillStyle = 'rgba(80,60,40,0.22)'; g.fillRect(x, y + 12, w, 2); if (hash(k, r, 53) > 0.7) { g.fillStyle = 'rgba(120,150,80,0.45)'; g.fillRect(x + w - 4, y + 10, 4, 2); } } },
     plaza_edge: (g) => { g.fillStyle = '#6f5a4a'; g.fillRect(0, 0, 64, 64); for (let r = 0; r < 4; r++) for (let k = -1; k < 3; k++) { const x = k * 32 + (r % 2) * 16 + 1, y = r * 16 + 1; g.fillStyle = hash(k, r, 54) > 0.5 ? '#9a7a62' : '#8c6e58'; g.fillRect(x, y, 30, 14); g.fillStyle = 'rgba(255,230,200,0.25)'; g.fillRect(x, y, 30, 2); g.fillStyle = 'rgba(40,25,15,0.25)'; g.fillRect(x, y + 12, 30, 2); } },
+    // 흙길: 따뜻한 흙색 + 밝고 어두운 2px 점 + 작은 자갈 (가장자리는 drawRoad 가 깎음)
+    path: (g) => { g.fillStyle = '#c29a66'; g.fillRect(0, 0, 64, 64); for (let i = 0; i < 64; i++) { const x = (hash(i, 1, 71) * 32 | 0) * 2, y = (hash(i, 2, 71) * 32 | 0) * 2, h = hash(i, 3, 71); g.fillStyle = h < 0.5 ? '#b38a58' : h < 0.85 ? '#d0a972' : '#a3794b'; g.fillRect(x, y, h > 0.7 ? 4 : 2, 2); }
+      for (let i = 0; i < 5; i++) { const x = (hash(i, 4, 71) * 28 | 0) * 2 + 2, y = (hash(i, 5, 71) * 28 | 0) * 2 + 2; g.fillStyle = '#8c7a66'; g.fillRect(x, y, 4, 4); g.fillStyle = '#c2b39c'; g.fillRect(x, y, 2, 2); } },
     lawn: (g) => { g.fillStyle = '#9edb86'; g.fillRect(0, 0, 64, 64); for (let i = 0; i < 70; i++) { const x = (hash(i, 1, 41) * 32 | 0) * 2, y = (hash(i, 2, 41) * 32 | 0) * 2; g.fillStyle = hash(i, 3, 41) > 0.5 ? '#8fd078' : '#b2e69a'; g.fillRect(x, y, 2, hash(i, 4, 41) > 0.6 ? 4 : 2); } },
     meadow: (g) => { GEN_FLOOR.lawn(g); g.fillStyle = 'rgba(70,140,60,0.18)'; g.fillRect(0, 0, 64, 64); const cols = ['#ff8fb1', '#ffd84d', '#ffffff', '#b197fc', '#ff6b6b']; for (let i = 0; i < 16; i++) { const x = (hash(i, 5, 41) * 30 | 0) * 2, y = (hash(i, 6, 41) * 30 | 0) * 2; g.fillStyle = cols[i % cols.length]; g.fillRect(x + 2, y, 2, 2); g.fillRect(x, y + 2, 2, 2); g.fillRect(x + 4, y + 2, 2, 2); g.fillRect(x + 2, y + 4, 2, 2); g.fillStyle = '#ffe066'; g.fillRect(x + 2, y + 2, 2, 2); } },
     cobble: (g) => { g.fillStyle = '#e9e2d4'; g.fillRect(0, 0, 64, 64); for (let y = 0; y < 64; y += 16) for (let x = (y / 16 % 2) * 8; x < 72; x += 16) { g.fillStyle = hash(x, y, 43) > 0.5 ? '#f6f1e6' : '#ddd4c2'; g.fillRect(x - 6, y + 2, 12, 12); g.fillStyle = '#c9bea8'; g.fillRect(x - 6, y + 12, 12, 2); } },
@@ -3625,6 +3646,8 @@
       d[i * 4] = c3[0]; d[i * 4 + 1] = c3[1]; d[i * 4 + 2] = c3[2]; d[i * 4 + 3] = 255;
     }
     g.putImageData(img, 0, 0);
+    g.fillStyle = '#b48a58'; for (const r of (ZINFO && ZINFO.roads) || []) for (let k = 0; k + 1 < r.length; k += 2) g.fillRect(r[k] - 1, r[k + 1] - 1, 3, 3); // 흙길
+    for (const [sx, sy] of (ZINFO && ZINFO.spawns) || []) { g.fillStyle = '#8f7f6f'; g.fillRect(sx - 9, sy - 3, 19, 9); g.fillStyle = '#d8c7ad'; g.fillRect(sx - 8, sy - 2, 17, 7); } // 중립 광장
     for (const t of terrs) if (t && t.capitalCandidate && !gone[t.id]) { g.fillStyle = '#e5486a'; g.fillRect(t.altar[0] - 3, t.altar[1] - 3, 7, 7); g.fillStyle = '#ffffff'; g.fillRect(t.altar[0] - 1, t.altar[1] - 1, 3, 3); }
     mapImg = c;
   }
