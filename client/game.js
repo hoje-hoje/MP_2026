@@ -196,6 +196,8 @@
     for (let cy = 0; cy < N; cy++) for (let cx = 0; cx < N; cx++) { if (!on(cx, cy)) continue; const X = px + cx * C, Y = py + cy * C;
       if (cy > 0 && !on(cx, cy - 1)) g.fillRect(X, Y, C, 2); if (cy < N - 1 && !on(cx, cy + 1)) g.fillRect(X, Y + C - 2, C, 2);
       if (cx > 0 && !on(cx - 1, cy)) g.fillRect(X, Y, 2, C); if (cx < N - 1 && !on(cx + 1, cy)) g.fillRect(X + C - 2, Y, 2, C); }
+    for (let cy = 0; cy < N; cy++) for (let cx = 0; cx < N; cx++) { if (!on(cx, cy) || hash(x * 8 + cx, y * 8 + cy, 65) > 0.3) continue; const up = cy > 0 ? !on(cx, cy - 1) : !n, lf = cx > 0 ? !on(cx - 1, cy) : !w, rt = cx < N - 1 ? !on(cx + 1, cy) : !e; if (!up && !lf && !rt) continue; // 길 가장자리 풀 술 (잔디가 흙 위로 덮임)
+      const X = px + cx * C + (rt && !lf ? 2 : 0), Y = py + cy * C; g.fillStyle = '#3f7a3a'; g.fillRect(X, Y - 2, 2, 6); g.fillRect(X + 2, Y, 2, 4); g.fillStyle = '#6cae52'; g.fillRect(X, Y - 2, 2, 2); g.fillRect(X + 2, Y, 2, 2); }
   }
   function plazaSquare(sx, sy, groundOk) {
     const x0 = sx - 8, x1 = sx + 8, y0 = sy - 2, y1 = sy + 4;
@@ -231,6 +233,14 @@
     ROAD.clear(); { const rc = MPRules.roadCells(ZINFO && ZINFO.roads, W); // 흙길: 둘레 나무 비우고(서버도 같음), 걸을 수 있는 칸만 길
       for (const i of rc.clear) if (i >= 0 && i < W * H) noTree[i] = 1;
       for (const i of rc.road) if (i >= 0 && i < W * H && !PAVE.has(i) && groundOk(i % W, Math.floor(i / W))) ROAD.add(i); }
+    { // 흙길 등불: 9걸음마다 길 바로 옆(좌우 번갈아) · 광장 근처 제외 → 밤에 빛 웅덩이로 길 안내
+      const sp = (ZINFO && ZINFO.spawns) || []; let side = 1;
+      for (const r of (ZINFO && ZINFO.roads) || []) for (let k = 9; k + 9 < r.length / 2; k += 9) { const ax = r[2 * (k - 1)], ay = r[2 * (k - 1) + 1], bx = r[2 * (k + 1)], by = r[2 * (k + 1) + 1], px0 = r[2 * k], py0 = r[2 * k + 1];
+        if (sp.some(([sx, sy]) => Math.abs(sx - px0) < 13 && Math.abs(sy + 2 - py0) < 9)) continue;
+        side = -side; const dx = bx - ax, dy = by - ay, L = Math.hypot(dx, dy) || 1; let lx = Math.round(px0 - (dy / L) * 2 * side), ly = Math.round(py0 + (dx / L) * 2 * side);
+        if (ROAD.has(ly * W + lx)) { lx = Math.round(px0 + (dy / L) * 2 * side); ly = Math.round(py0 - (dx / L) * 2 * side); }
+        if (ROAD.has(ly * W + lx) || !groundOk(lx, ly) || zoneAt(lx, ly) !== 1) continue; noTree[ly * W + lx] = 1;
+        sprites.push({ x: lx * TILE + 16, y: ly * TILE + 26, draw: (g, X, Y) => { lantern(g, X, Y); addLight(g, X, Y - 34, 'd_lantern'); } }); } }
     const r = rng(20261209), kinds = ['ruin_a', 'ruin_b', 'ruin_c'], placed = [], boss = (ZINFO && ZINFO.bosses) || [];
     for (let k = 0; k < 6000 && placed.length < 36; k++) {
       const x0 = 4 + ((r() * (W - 12)) | 0), yb = 8 + ((r() * (H - 12)) | 0), key = kinds[(r() * 3) | 0];
@@ -898,6 +908,28 @@
       if (bloom) { g.fillStyle = cols[(hash(x, y, 208 + k) * cols.length) | 0]; g.fillRect(qx, qy, 2, 2); if (!mon) { g.fillStyle = 'rgba(255,255,255,0.5)'; g.fillRect(qx + 2, qy, 2, 2); } }
       else { g.fillStyle = mon ? 'rgba(40,30,50,0.45)' : 'rgba(30,80,40,0.55)'; g.fillRect(qx, qy, 2, 6); g.fillRect(qx + 2, qy + 2, 2, 4); g.fillStyle = 'rgba(160,210,110,0.5)'; g.fillRect(qx, qy, 2, 2); } }
   }
+  // 산 = 높은 바위 지대 (12/10): 잡음 무늬 바위 + 갈라진 틈 + 이끼, 남쪽 가장자리는 바위 절벽 면(세로 결 · 어두운 밑동), 북쪽은 밝은 테, 옆은 윤곽선
+  const MT = { a: [156, 134, 110], b: [138, 118, 98], c: [120, 102, 86], d: [100, 84, 72], hi: [192, 172, 142], line: [52, 40, 36], moss: [116, 146, 78], f1: [118, 98, 82], f2: [100, 82, 70], f3: [86, 70, 60] };
+  let ROCK = null; // 돌덩이 무늬 128×128 도트 (8칸마다 반복, 이어 붙여도 이음새 없음) — 한 번만 계산
+  function rockTex() { if (ROCK) return ROCK; const N = 128, S = 8, C = N / S; ROCK = new Uint8Array(N * N); const hh = (i, j, k) => hash(((i % C) + C) % C, ((j % C) + C) % C, k);
+    for (let dy = 0; dy < N; dy++) for (let dx = 0; dx < N; dx++) { const gx = Math.floor(dx / S), gy = Math.floor(dy / S); let d1 = 1e9, d2 = 1e9, bx = 0, by = 0, bk = 0;
+      for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) { const cx = (gx + i) * S + hh(gx + i, gy + j, 231) * S, cy = (gy + j) * S + hh(gx + i, gy + j, 232) * S, d = (dx - cx) ** 2 + (dy - cy) ** 2; if (d < d1) { d2 = d1; d1 = d; bx = cx; by = cy; bk = hh(gx + i, gy + j, 233); } else if (d < d2) d2 = d; }
+      const gap = Math.sqrt(d2) - Math.sqrt(d1), lit = (bx - dx) + (by - dy);
+      ROCK[dy * N + dx] = gap < 0.5 ? 0 : gap < 1.2 ? 1 : lit > 3.2 ? 5 : lit < -3.6 ? 1 : bk > 0.62 ? 4 : bk > 0.3 ? 3 : 2; }
+    return ROCK; }
+  const ROCK_PAL = () => [MT.line, MT.d, MT.c, MT.b, MT.a, MT.hi];
+  function drawMountain(g, x, y, px, py) {
+    const open = (a, b) => tileAt(a, b) !== T.MOUNTAIN, oN = open(x, y - 1), oS = open(x, y + 1), oW = open(x - 1, y), oE = open(x + 1, y);
+    const rk = rockTex(), pal = ROCK_PAL();
+    g.putImageData(tileImage((cx, cy) => { const wx = x * TILE + cx, wy = y * TILE + cy;
+      if (oS) { const top = TILE - 18 + Math.round((hash(wx >> 2, y, 221) - 0.5) * 6); if (cy >= top) { // 남쪽 바위 절벽 면
+        if (cy >= TILE - 4) return MT.line; if (cy < top + 2) return MT.hi; const col = hash((wx + Math.floor(hash(0, wy >> 3, 222) * 4)) >> 3, y, 223); if (((wx + (wy >> 3)) & 7) === 0) return MT.line;
+        return cy >= TILE - 8 ? MT.f3 : col < 0.33 ? MT.f1 : col < 0.7 ? MT.f2 : MT.f3; } }
+      if (oN && cy < 4) return cy < 2 ? MT.line : MT.hi; if (oW && cx < 2) return MT.line; if (oE && cx >= TILE - 2) return MT.line; if (oW && cx < 4) return MT.hi;
+      return pal[rk[((wy >> 1) & 127) * 128 + ((wx >> 1) & 127)]]; }), px, py);
+    for (let sy = 0; sy < 4; sy++) for (let sx = 0; sx < 4; sx++) { if ((oS && sy >= 2) || (oN && sy === 0)) continue; const fx = x + (sx + 0.5) / 4, fy = y + (sy + 0.5) / 4, v = fieldN(fx, fy, 3, 224), m = fieldN(fx, fy, 3.5, 227); // 능선 밝기 · 이끼
+      if (m > 0.78) { g.fillStyle = 'rgba(96,140,64,0.16)'; g.fillRect(px + sx * 8, py + sy * 8, 8, 8); } else if (v > 0.6) { g.fillStyle = `rgba(255,236,200,${((v - 0.6) * 0.6).toFixed(3)})`; g.fillRect(px + sx * 8, py + sy * 8, 8, 8); } else if (v < 0.4) { g.fillStyle = `rgba(30,20,20,${((0.4 - v) * 0.7).toFixed(3)})`; g.fillRect(px + sx * 8, py + sy * 8, 8, 8); } }
+  }
   function renderChunk(ci, cj) {
     const c = document.createElement('canvas');
     c.width = c.height = CPX;
@@ -942,13 +974,7 @@
             break;
           }
           case T.MOUNTAIN: {
-            tile(g, TL.rock, h, px, py);
-            g.fillStyle = 'rgba(52,34,26,0.45)';
-            const open = (a, b) => tileAt(a, b) !== T.MOUNTAIN;
-            if (open(x, y - 1)) g.fillRect(px, py, TILE, 3);
-            if (open(x, y + 1)) g.fillRect(px, py + TILE - 5, TILE, 5);
-            if (open(x - 1, y)) g.fillRect(px, py, 3, TILE);
-            if (open(x + 1, y)) g.fillRect(px + TILE - 3, py, 3, TILE);
+            drawMountain(g, x, y, px, py);
             break;
           }
           case T.HOLY: {
@@ -966,6 +992,7 @@
             break;
         }
         if ((t === T.GRASS || t === T.FOREST || t === T.SAND) && !nearSea(x, y)) fieldTint(g, x, y, px, py, t === T.SAND); // 들판 무늬
+        if (t !== T.MOUNTAIN && t !== T.WATER && t !== T.VOID) { if (tileAt(x, y - 1) === T.MOUNTAIN) { g.fillStyle = 'rgba(30,22,20,0.36)'; g.fillRect(px, py, TILE, 6); g.fillStyle = 'rgba(30,22,20,0.18)'; g.fillRect(px, py + 6, TILE, 8); } if (tileAt(x - 1, y) === T.MOUNTAIN) { g.fillStyle = 'rgba(30,22,20,0.24)'; g.fillRect(px, py, 8, TILE); } } // 산 그림자 (빛은 왼쪽 위)
         { const gf = GFLOOR.get(y * W + x) || PAVE.get(y * W + x); if (gf) drawSheetTile(g, gf, px, py, TILE, x * TILE, y * TILE); else if (ROAD.has(y * W + x)) drawRoad(g, x, y, px, py); } // 관리자가 깐 타일 · 광장 돌바닥 · 흙길
         if (x >= PILOT.x0 - 1 && y >= PILOT.y0 - 1 && x <= PILOT.x1 && y < PILOT.y1 + 5) drawCliff(g, x, y, px, py); // 돌 고원
         if (t !== T.WATER && t !== T.VOID) bossFloor(g, x, y, px, py); // 마물 제단
@@ -1019,7 +1046,7 @@
           else if (h < 0.023) pix(g, 'fern', px + 16, py + 30);
           else { const pn = fieldN(x, y, 7, 203); if (pn > 0.66 || pn < 0.22) meadowDots(g, x, y, px, py, pn > 0.66, zoneAt(x, y) >= 3); } // 무리: 잔꽃 점·풀잎 (배경 무늬, 뜯는 물건 아님)
         } else if (t === T.SAND && !nearSea(x, y)) { if (h < 0.006) spr(g, 'stone', px + 16, py + 30); else if (h < 0.014 && fieldN(x, y, 7, 203) < 0.35) pix(g, 'fern', px + 16, py + 30, 2, 0, 0.7); // 모래땅: 바위·마른 풀
-        } else if (t === T.MOUNTAIN && h < 0.16 && (x + y) % 2 === 0) spr(g, 'stone', px + 16, py + 30);
+        }
         if ((t === T.GRASS && h >= 0.023) || (t === T.FOREST && (h < 0.26 || h >= 0.29))) { const hz = hash(x, y, 77); if (hz < 0.012 && zoneAt(x, y) >= 3 && !MPRules.groundBit(tileAt, x, y)) monDeco(g, px + 16, py + 26, hz); } // 몬스터 지역: 해골·뼈·마른 가지 (가끔)
         if (t !== T.MOUNTAIN && ONLINE && !TILES[y * W + x]) { const b = MPRules.groundBit(tileAt, x, y); if (b && !bitGoneC(y * W + x)) drawBit(g, b, px, py, x, y); } // 바닥 재료
       }
