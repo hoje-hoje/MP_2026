@@ -827,11 +827,29 @@ body.chatTuck #chat { transform: translate(-50%, calc(100% + 30px)) !important; 
 #ivClose { margin-left: auto; }
 .ivBtns { justify-content: flex-start; }
 .ivTrash { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; }
-.ivTrash:not(:disabled) { filter: hue-rotate(-28deg) saturate(1.5); animation: trashOn 1s ease-in-out infinite; }
+.ivTrash:not(:disabled) { filter: hue-rotate(18deg) saturate(1.25) brightness(1.08); }
 .ivTrash:disabled { opacity: 0.45; }
-@keyframes trashOn { 50% { filter: hue-rotate(-28deg) saturate(1.5) brightness(1.18); } }
-.trashIc { width: 14px; height: 16px; display: inline-block; background: linear-gradient(#fff, #fff) 2px 0 / 10px 2px no-repeat, linear-gradient(#fff, #fff) 5px -2px / 4px 3px no-repeat, linear-gradient(#fff, #fff) 1px 3px / 12px 2px no-repeat, linear-gradient(90deg, transparent 2px, #fff 2px, #fff 3px, transparent 3px, transparent 6px, #fff 6px, #fff 8px, transparent 8px, transparent 11px, #fff 11px, #fff 12px, transparent 12px) 0 6px / 14px 10px no-repeat; image-rendering: pixelated; }
+.trashIc { width: 14px; height: 15px; display: inline-block; image-rendering: pixelated; background: linear-gradient(#fff, #fff) 6px 0 / 2px 7px no-repeat, linear-gradient(#fff, #fff) 2px 5px / 10px 2px no-repeat, linear-gradient(#fff, #fff) 4px 7px / 6px 2px no-repeat, linear-gradient(#fff, #fff) 6px 9px / 2px 2px no-repeat, linear-gradient(#fff, #fff) 0 13px / 14px 2px no-repeat; } /* 아래 화살표 + 바닥 줄 = 바닥에 내려놓기 */
 #wcText { font-size: clamp(22px, 3.4vw, 36px) !important; padding: 10px 26px !important; }
+
+/* 미니맵: 글자 대신 오른쪽 아래 N */
+#mini { position: fixed; } #mini .miniN { position: absolute; right: 10px; bottom: 9px; min-width: 20px; height: 20px; display: grid; place-items: center; padding: 0 4px; font: 400 13px var(--font-display); color: #fff; background: rgba(27, 20, 48, 0.62); border: 1px solid rgba(255,255,255,0.55); border-radius: 5px; box-shadow: none; pointer-events: none; text-shadow: 0 0 4px rgba(255,255,255,0.6); }
+/* 패드 기본 자리: R 둘레에 부채꼴 (설정에서 옮기고 키울 수 있음) */
+#actPad { width: 200px !important; height: 200px !important; }
+.pbR { right: 0; bottom: 0; width: 96px; height: 96px; }
+.pbF { right: 124px; bottom: 35px; width: 64px; height: 64px; }
+.pbC { right: 93px; bottom: 106px; width: 52px; height: 52px; }
+.pbM { right: 18px; bottom: 128px; width: 60px; height: 60px; }
+.pbE { right: 150px; bottom: 140px; width: 56px; height: 56px; }
+/* 버튼 위치·크기 바꾸기 */
+#btnEdit { position: fixed; z-index: 70; left: 50%; top: calc(10px + env(safe-area-inset-top, 0px)); transform: translateX(-50%); display: flex; align-items: center; gap: 10px; padding: 8px 12px; background: rgba(20, 16, 36, 0.82); border: 1px solid rgba(255,255,255,0.35); border-radius: 12px; box-shadow: 0 0 18px rgba(0,0,0,0.35); color: #fff; }
+#btnEdit[hidden] { display: none; }
+#btnEdit b { font: 400 18px var(--font-display); min-width: 64px; text-align: center; }
+#btnEdit input { width: min(36vw, 200px); } #btnEdit output { min-width: 44px; font-weight: 700; }
+#btnEdit button { min-height: 36px; padding: 0 10px; font-size: 14px; white-space: nowrap; }
+body.btnEdit .pb, body.btnEdit #stick { outline: 2px dashed rgba(255, 211, 77, 0.85); outline-offset: 3px; cursor: move; opacity: 1 !important; animation: none !important; }
+body.btnEdit .pb.beSel, body.btnEdit #stick.beSel { outline: 2px solid #fff; box-shadow: 0 0 18px rgba(255,255,255,0.6) !important; }
+body.btnEdit #chat, body.btnEdit #prompt { visibility: hidden; }
 </style>
 
 <canvas id="game" aria-label="MP 2026 세계 지도"></canvas>
@@ -867,7 +885,7 @@ body.chatTuck #chat { transform: translate(-50%, calc(100% + 30px)) !important; 
 <div id="zoomBox" class="hud"><button id="zoomIn" type="button" aria-label="지도 크게">＋</button><button id="zoomOut" type="button" aria-label="지도 작게">－</button></div>
 <div id="mini" class="hud card">
   <canvas id="miniCanvas" width="336" height="336" aria-label="미니맵, 누르면 그 위치로 이동(테스트)"></canvas>
-  <div class="cap" id="miniCap"><img src="assets/ui/icon_map.png" alt="" width="18" height="18" class="pxIco"><span id="miniCapT">누르면 큰 지도 (N)</span></div>
+  <div class="cap" id="miniCap" hidden><span id="miniCapT"></span></div><kbd class="miniN" aria-hidden="true">N</kbd>
 </div>
 
 <button id="chatTab" class="hud" type="button" hidden title="채팅 펴기" aria-label="채팅 펴기">»<small>채팅</small></button>
@@ -1005,7 +1023,7 @@ body.chatTuck #chat { transform: translate(-50%, calc(100% + 30px)) !important; 
       <div class="ivBtns"><button id="ivAllOut" type="button">모두 꺼내기</button><button id="ivAllIn" type="button">모두 넣기</button><button id="ivBoxSort" type="button">정리</button></div></section>
     <section class="ivMine setCard"><div class="ivGrid" id="ivBag"></div>
       <h3>도구칸 <small>F</small></h3><div class="ivGrid ivHot" id="ivHot"></div>
-      <div class="ivBtns" id="ivMineBtns"><button id="ivSort" type="button">정리</button><button id="ivCraft" type="button">만들기</button><button id="ivProfile" type="button">꾸미기</button><button id="ivDrop" type="button" class="ivTrash" disabled title="버리기 (Q)" aria-label="버리기"><span class="trashIc" aria-hidden="true"></span>버리기</button></div></section>
+      <div class="ivBtns" id="ivMineBtns"><button id="ivSort" type="button">정리</button><button id="ivCraft" type="button">만들기</button><button id="ivProfile" type="button">꾸미기</button><button id="ivDrop" type="button" class="ivTrash" disabled title="바닥에 내려놓기 (Q)" aria-label="바닥에 내려놓기"><span class="trashIc" aria-hidden="true"></span>내려놓기</button></div></section>
   </div>
   <div class="ivAmt" id="ivAmt" hidden><span id="ivAmtName"></span><input id="ivAmtN" type="range" min="1" max="30" value="1"><output id="ivAmtV">1</output><button id="ivAmtOk" type="button" class="sOk">확인</button><button id="ivAmtNo" type="button" class="sNo">취소</button></div>
 </div></div>
@@ -1024,15 +1042,14 @@ body.chatTuck #chat { transform: translate(-50%, calc(100% + 30px)) !important; 
     <section class="pfRight setCard"><div class="pfBody" id="pfBody"></div></section>
   </div>
 </div></div>
+<div id="btnEdit" hidden><b id="beName">R</b><input id="beSize" type="range" min="60" max="180" step="5" value="100" aria-label="크기"><output id="beSizeV">100%</output><button id="beReset" type="button">처음대로</button><button id="beDone" type="button">완료</button></div>
 <div id="setBox" class="modalbox" hidden><div class="setPanel">
   <div class="setHead"><b><img src="assets/ui/icon_gear.png" alt="" width="32" height="32">설정</b><button id="setHome" class="homeBtn" type="button" title="타이틀 화면으로" aria-label="타이틀 화면으로"><img src="assets/ui/icon_home.png" alt="" width="33" height="33"></button><button id="setClose" class="scrX" type="button" aria-label="닫기"></button></div>
   <section class="setCard"><h3>소리</h3>
   <label class="setRow"><span>배경음악</span><input id="sBgm" type="range" min="0" max="100" value="60"><output id="sBgmV">60%</output></label>
   <label class="setRow"><span>효과음</span><input id="sSfx" type="range" min="0" max="100" value="70"><output id="sSfxV">70%</output></label></section>
-  <section class="setCard"><h3>마법 버튼 <small>패드·폰</small></h3>
-  <label class="setRow"><span>크기</span><input id="sPad" type="range" min="70" max="160" value="100"><output id="sPadV">100%</output></label>
-  <div class="setBtns"><button id="sPadMove" type="button">위치 옮기기</button><button id="sPadReset" type="button">처음 자리로</button></div>
-  <p class="setNote" id="sPadNote">위치 옮기기를 누르고 화면의 마법 버튼을 끌어다 놓으세요. 다 놓으면 다시 눌러 끝내요.</p></section>
+  <section class="setCard" id="sBtnCard"><h3>버튼 <small>폰·패드</small></h3>
+  <div class="setBtns"><button id="sBtnEdit" type="button">위치·크기 바꾸기</button><button id="sBtnReset" type="button">처음대로</button></div></section>
   <section class="setCard"><h3>쿠폰</h3><p class="setNote">점심시간에 받은 코드를 넣으면 선물을 받아요.</p><div class="setBtns"><button id="sCoupon" type="button">쿠폰 코드 넣기</button></div></section>
   <section class="setCard"><h3>기타</h3>
   <div class="setBtns"><button id="sReplay" type="button">오프닝 다시 보기</button></div></section>

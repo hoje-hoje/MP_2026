@@ -2952,6 +2952,35 @@
   const endStick = (e) => { if (e.pointerId !== stick.id) return; stick.on = false; stick.id = null; stick.vx = stick.vy = 0; knob.style.transform = 'translate(0,0)'; stickEl.classList.remove('on'); };
   for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) stickEl.addEventListener(ev, endStick);
   const IS_TOUCH = matchMedia('(any-pointer: coarse)').matches || navigator.maxTouchPoints > 0;
+  // ---- 폰 버튼 위치·크기 (설정 → 버튼 → 위치·크기 바꾸기): 기기마다 저장 · 자리는 화면 비율이라 돌려도 맞음
+  const BTN_BASE = { padR: 96, padF: 64, padM: 60, padC: 52, padE: 56, stick: 150 }, BTN_NAME = { padR: 'R', padF: 'F', padM: 'M', padC: 'C 거래', padE: 'E', stick: '조이스틱' };
+  const BTNS = Object.assign({}, store('mp2026.btns') || {}), BE = { on: false, sel: null, drag: null };
+  function applyBtns() {
+    for (const id of Object.keys(BTN_BASE)) { const el = $(id); if (!el) continue; const L = BTNS[id];
+      if (!L) { for (const p of ['position', 'left', 'top', 'right', 'bottom', 'width', 'height', 'fontSize', 'margin']) el.style[p] = ''; if (id === 'stick') { const k = el.firstElementChild; k.style.width = k.style.height = k.style.margin = ''; } continue; }
+      const s = (L.s || 100) / 100, sz = Math.round(BTN_BASE[id] * s), x = Math.max(sz / 2, Math.min(innerWidth - sz / 2, L.x * innerWidth)), y = Math.max(sz / 2, Math.min(innerHeight - sz / 2, L.y * innerHeight));
+      Object.assign(el.style, { position: 'fixed', left: Math.round(x - sz / 2) + 'px', top: Math.round(y - sz / 2) + 'px', right: 'auto', bottom: 'auto', width: sz + 'px', height: sz + 'px', margin: '0' });
+      if (id === 'stick') { const k = el.firstElementChild, ks = Math.round(62 * s); k.style.width = k.style.height = ks + 'px'; k.style.margin = `${-ks / 2}px 0 0 ${-ks / 2}px`; } else el.style.fontSize = Math.round(sz * (id === 'padR' ? 0.38 : id === 'padC' ? 0.38 : 0.42)) + 'px';
+    }
+  }
+  function beInit(id) { if (BTNS[id]) return BTNS[id]; const r = $(id).getBoundingClientRect(); return (BTNS[id] = { x: (r.left + r.width / 2) / innerWidth, y: (r.top + r.height / 2) / innerHeight, s: 100 }); }
+  function beSelect(id) { BE.sel = id; for (const k of Object.keys(BTN_BASE)) if ($(k)) $(k).classList.toggle('beSel', k === id); const v = BTNS[id] ? BTNS[id].s || 100 : 100; $('beSize').value = v; $('beSizeV').textContent = v + '%'; $('beName').textContent = BTN_NAME[id]; }
+  function setBtnEdit(on) {
+    BE.on = on; document.body.classList.toggle('btnEdit', on); $('btnEdit').hidden = !on;
+    if (on) { $('setBox').hidden = true; $('actPad').hidden = false; $('stick').hidden = false; $('padC').hidden = false; beSelect('padR'); }
+    else { BE.drag = null; for (const k of Object.keys(BTN_BASE)) if ($(k)) $(k).classList.remove('beSel'); store('mp2026.btns', BTNS); }
+  }
+  addEventListener('pointerdown', (e) => { if (!BE.on) return; const el = e.target.closest && e.target.closest('#padR,#padF,#padM,#padC,#padE,#stick'); if (!el) return;
+    e.preventDefault(); e.stopPropagation(); beSelect(el.id); const L = beInit(el.id); BE.drag = { id: el.id, pid: e.pointerId, dx: e.clientX - L.x * innerWidth, dy: e.clientY - L.y * innerHeight }; }, true);
+  addEventListener('pointermove', (e) => { if (!BE.drag || e.pointerId !== BE.drag.pid) return; e.preventDefault(); e.stopPropagation(); const L = BTNS[BE.drag.id];
+    L.x = Math.max(0, Math.min(1, (e.clientX - BE.drag.dx) / innerWidth)); L.y = Math.max(0, Math.min(1, (e.clientY - BE.drag.dy) / innerHeight)); applyBtns(); }, true);
+  addEventListener('pointerup', (e) => { if (BE.drag && e.pointerId === BE.drag.pid) { e.stopPropagation(); BE.drag = null; store('mp2026.btns', BTNS); } }, true);
+  $('beSize').addEventListener('input', () => { if (!BE.sel) return; const L = beInit(BE.sel); L.s = +$('beSize').value; $('beSizeV').textContent = L.s + '%'; applyBtns(); });
+  $('beReset').addEventListener('click', () => { if (BE.sel) { delete BTNS[BE.sel]; applyBtns(); beSelect(BE.sel); store('mp2026.btns', BTNS); } });
+  $('beDone').addEventListener('click', () => setBtnEdit(false));
+  $('sBtnEdit').addEventListener('click', () => setBtnEdit(true));
+  $('sBtnReset').addEventListener('click', () => { for (const k of Object.keys(BTNS)) delete BTNS[k]; applyBtns(); store('mp2026.btns', BTNS); toast('버튼을 처음 자리로'); });
+  addEventListener('resize', applyBtns); applyBtns();
 
   // ------------------------------------------------------------ HUD
   let lastTerr = null, whereDirty = false;
@@ -4713,9 +4742,9 @@
       if (deep) DROWN.msg = `⚠ ${Math.max(1, Math.ceil(3 - DROWN.t))}!`; else if (dp >= 3.4 && !isLand(Math.floor(player.x / TILE), Math.floor(player.y / TILE))) DROWN.msg = '🌊 깊어요';
       if (DROWN.t > 3 && performance.now() - DROWN.sent > 4000) { DROWN.sent = performance.now(); if (netOn) ws.send(JSON.stringify({ t: 'drown' })); } }
     tickBoard(); tickQuiz(); tickWelcome(); tickWar3();
-    { const hbOn = ONLINE && netOn && !TITLE.on && !OP.on && $('loading').hidden; $('hotbar').hidden = true; const apOn = hbOn && IS_TOUCH && !modalOpen() && $('talk').hidden; if ($('actPad').hidden === apOn) $('actPad').hidden = !apOn; if (apOn) { const tn = !!tradeNearby(); if ($('padC').hidden === tn) $('padC').hidden = !tn; const kk = keyOf(near); $('padR').classList.toggle('lit', kk === 'R'); $('padM').classList.toggle('lit', kk === 'M'); $('padM').classList.toggle('dim', kk !== 'M'); } } // 도구칸 · 패드 R/F/M/C 버튼
+    { const hbOn = ONLINE && netOn && !TITLE.on && !OP.on && $('loading').hidden; $('hotbar').hidden = true; const apOn = BE.on || (hbOn && IS_TOUCH && !modalOpen() && $('talk').hidden); if ($('actPad').hidden === apOn) $('actPad').hidden = !apOn; if (apOn) { const tn = BE.on || !!tradeNearby(); if ($('padC').hidden === tn) $('padC').hidden = !tn; const kk = BE.on ? '' : keyOf(near); $('padR').classList.toggle('lit', kk === 'R'); $('padM').classList.toggle('lit', kk === 'M'); $('padM').classList.toggle('dim', !BE.on && kk !== 'M'); } } // 도구칸 · 패드 R/F/M/C 버튼
     { const sp = false && (document.body.classList.contains('padEdit') || (ONLINE && netOn && player.scene === 'ground' && !TITLE.on && !OP.on && !document.querySelector('.modalbox:not([hidden])'))); if ($('skillPad').hidden === sp) $('skillPad').hidden = !sp; if (sp) for (const i of [0, 1]) { const left = SKCD[i] - performance.now(); $('sk' + i).querySelector('.cd').style.setProperty('--p', left > 0 ? (left / SKCDLEN[i] * 100).toFixed(1) + '%' : '0%'); } } // 마법 2칸 버튼 + 쿨타임
-    { const showStick = IS_TOUCH && !TITLE.on && !OP.on && !document.querySelector('.modalbox:not([hidden])') && $('talk').hidden; if (stickEl.hidden === showStick) { stickEl.hidden = !showStick; if (!showStick && stick.on) { stick.on = false; stick.vx = stick.vy = 0; } } } // 고정 조이스틱
+    { const showStick = BE.on || IS_TOUCH && !TITLE.on && !OP.on && !document.querySelector('.modalbox:not([hidden])') && $('talk').hidden; if (stickEl.hidden === showStick) { stickEl.hidden = !showStick; if (!showStick && stick.on) { stick.on = false; stick.vx = stick.vy = 0; } } } // 고정 조이스틱
     { const show = MPRules.NUM.pvp.on && ONLINE && player.scene === 'ground' && (matchMedia('(any-pointer: coarse)').matches || navigator.maxTouchPoints > 0) && !TITLE.on; if ($('atkBtn').hidden === show) { $('atkBtn').hidden = !show; $('swapBtn').hidden = !show; } if (show && swapIcon.w !== myWeapon()) { swapIcon.w = myWeapon(); swapIcon(); } } // 패드·폰: 동그라미 공격·무기 교체 버튼
     { const a = curAct(); if (a !== lastAct) { lastAct = a; if (netOn) ws.send(JSON.stringify({ t: 'act', a, fx: FISHING.x | 0, fy: FISHING.y | 0 })); } } // 도구를 주변에 알림
     if (player.scene === 'sky' && !(player.room.id === 'jail' && jailUntil > Date.now()) && !EDIT.on) {
@@ -5635,20 +5664,18 @@
   const PAD = Object.assign({ r: null, b: null, s: 100 }, store('mp2026.pad') || {});
   function applyPad() { const el = $('skillPad'); el.style.right = PAD.r != null ? PAD.r + 'px' : ''; el.style.bottom = PAD.b != null ? PAD.b + 'px' : ''; el.style.setProperty('right', PAD.r != null ? PAD.r + 'px' : '', PAD.r != null ? 'important' : ''); el.style.setProperty('bottom', PAD.b != null ? PAD.b + 'px' : '', PAD.b != null ? 'important' : ''); el.style.transform = `scale(${PAD.s / 100})`; el.style.transformOrigin = 'bottom right'; }
   applyPad();
-  function openSettings() { const vb = store('mp2026.bgm') ?? 60, vs = store('mp2026.sfx') ?? 70; $('sBgm').value = vb; $('sBgmV').textContent = vb + '%'; $('sSfx').value = vs; $('sSfxV').textContent = vs + '%'; $('sPad').value = PAD.s; $('sPadV').textContent = PAD.s + '%'; $('setBox').hidden = false; }
+  function openSettings() { const vb = store('mp2026.bgm') ?? 60, vs = store('mp2026.sfx') ?? 70; $('sBgm').value = vb; $('sBgmV').textContent = vb + '%'; $('sSfx').value = vs; $('sSfxV').textContent = vs + '%'; $('sBtnCard').hidden = !IS_TOUCH; $('setBox').hidden = false; }
   $('btnSet').addEventListener('click', openSettings);
   { let lastInput = Date.now(); const IDLE_MS = 30 * 60e3; // 30분 동안 아무것도 안 하면 시작 화면으로
     for (const ev of ['keydown', 'pointerdown', 'touchstart', 'wheel', 'mousemove']) addEventListener(ev, () => { lastInput = Date.now(); }, { passive: true, capture: true });
     setInterval(() => { if (TITLE.on || EDIT_MODE || Date.now() - lastInput < IDLE_MS) return; lastInput = Date.now(); if (typeof stopFishing === 'function') stopFishing(); $('setHome').click(); }, 30e3); }
-  $('setHome').addEventListener('click', () => { $('setClose').click(); for (const m of document.querySelectorAll('.modalbox:not([hidden])')) m.hidden = true; startTitle(); }); // 집 버튼: 타이틀 화면으로 $('setClose').addEventListener('click', () => { document.body.classList.remove('padEdit'); $('sPadMove').textContent = '위치 옮기기'; $('setBox').hidden = true; });
+  $('setHome').addEventListener('click', () => { $('setClose').click(); for (const m of document.querySelectorAll('.modalbox:not([hidden])')) m.hidden = true; startTitle(); }); // 집 버튼: 타이틀 화면으로
+  $('setClose').addEventListener('click', () => { document.body.classList.remove('padEdit'); $('setBox').hidden = true; }); // (주석 속에 묻혀 있던 닫기 버튼 고침)
   const rangeFill = () => { for (const r of document.querySelectorAll('#setBox input[type=range]')) r.style.setProperty('--v', (r.value - r.min) / (r.max - r.min) * 100 + '%'); }; // 슬라이더 채움 색
   for (const r of document.querySelectorAll('#setBox input[type=range]')) r.addEventListener('input', rangeFill);
   $('btnSet').addEventListener('click', () => setTimeout(rangeFill, 0));
   $('sBgm').addEventListener('input', () => { SND.setVol('bgm', +$('sBgm').value); $('sBgmV').textContent = $('sBgm').value + '%'; $('tBgm').value = $('sBgm').value; });
   $('sSfx').addEventListener('input', () => { SND.setVol('sfx', +$('sSfx').value); $('sSfxV').textContent = $('sSfx').value + '%'; $('tSfx').value = $('sSfx').value; SND.play('coin'); });
-  $('sPad').addEventListener('input', () => { PAD.s = +$('sPad').value; $('sPadV').textContent = PAD.s + '%'; applyPad(); store('mp2026.pad', PAD); });
-  $('sPadMove').addEventListener('click', () => { const on = !document.body.classList.contains('padEdit'); document.body.classList.toggle('padEdit', on); $('sPadMove').textContent = on ? '다 옮겼어요' : '위치 옮기기'; $('skillPad').hidden = false; });
-  $('sPadReset').addEventListener('click', () => { PAD.r = null; PAD.b = null; PAD.s = 100; $('sPad').value = 100; $('sPadV').textContent = '100%'; applyPad(); store('mp2026.pad', PAD); });
   $('sReplay').addEventListener('click', () => { $('setBox').hidden = true; $('tReplay').click(); });
   { let drag = null; const pad = $('skillPad'); // 위치 옮기기: 끌어다 놓기
     pad.addEventListener('pointerdown', (e) => { if (!document.body.classList.contains('padEdit')) return; e.preventDefault(); e.stopPropagation(); const r = pad.getBoundingClientRect(); drag = { dx: innerWidth - e.clientX - (innerWidth - r.right), dy: innerHeight - e.clientY - (innerHeight - r.bottom) }; pad.setPointerCapture(e.pointerId); }, true);
