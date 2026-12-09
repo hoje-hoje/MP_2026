@@ -300,6 +300,7 @@ body.titling .hud, body.titling #chat, body.titling #prompt, body.titling #stick
 .hvTabs button[aria-pressed="true"] { background: #fffaf0 !important; color: #2b2340 !important; box-shadow: 0 -3px 0 #ffd84d inset; }
 .hvCoin { margin: 10px 0; font-size: 14px; display: flex; align-items: center; gap: 6px; } .hvCoin b { font-family: var(--font-display); font-size: 20px; font-weight: 400; color: #b8862b; } .hvCoin small { color: #8a7f9a; }
 .coinIco { display: inline-block; width: 14px; height: 14px; background: url(assets/extra/coin.png) 0 0 / 14px 14px no-repeat; image-rendering: pixelated; vertical-align: -2px; } /* 상점: 멈춘 코인 */
+.money { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; vertical-align: -3px; } .money .coinIco { width: 16px; height: 16px; background-size: 16px 16px; vertical-align: 0; } .money b { font: 400 1.15em var(--font-display); color: #b8862b; } /* 돈 표시 통일: 코인 그림 + 숫자 (어느 창이든 같은 모양) */
 .hvGrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; }
 .hvCard { display: grid; grid-template-columns: 64px 1fr; gap: 6px 10px; background: #fff; border: 3px solid #e8c260; box-shadow: 3px 3px 0 #b8862b; padding: 10px; }
 .hvCard canvas { width: 64px; height: 64px; image-rendering: pixelated; background: radial-gradient(circle, #fff6d6, #f1e6c8); border: 2px solid #efe0b8; }
@@ -819,7 +820,23 @@ body.chatTuck #chat { transform: translate(-50%, calc(100% + 30px)) !important; 
 #stick { border: 1.5px solid rgba(255,255,255,0.38) !important; background: radial-gradient(circle, rgba(255,255,255,0.05), rgba(255,255,255,0.10) 70%, rgba(255,255,255,0.03)) !important; box-shadow: 0 0 14px rgba(255,255,255,0.10), inset 0 0 18px rgba(255,255,255,0.08); -webkit-backdrop-filter: blur(1.5px); backdrop-filter: blur(1.5px); }
 #stick.on { border-color: rgba(255,255,255,0.7) !important; box-shadow: 0 0 18px rgba(170,220,255,0.35), inset 0 0 22px rgba(255,255,255,0.12); }
 #stick div { background: radial-gradient(circle at 45% 40%, rgba(255,255,255,0.55), rgba(255,255,255,0.22) 70%) !important; border: 1.5px solid rgba(255,255,255,0.75) !important; box-shadow: 0 0 12px rgba(255,255,255,0.45) !important; }
+/* 12/9 창 통일: 상점·꾸미기·병영·내 가방(옛)·규칙책 창(.hv)에 빠져 있던 바탕을 가방 창과 같은 모양으로 (베이지 바탕 · 남색 굵은 테두리 · 아래 그림자 · 두루마리 X 닫기) */
+.hv { position: relative; box-sizing: border-box; width: min(760px, 100%); max-height: calc(100vh - 32px); overflow: auto; display: flex; flex-direction: column; gap: 10px; padding: 12px 14px 14px; background: #f3e9cf; color: #2b2340; border: 4px solid #2b2340; box-shadow: 0 6px 0 #000; }
+.hvClouds { display: none; }
+.hvTop { display: flex; align-items: center; gap: 12px; padding-right: 42px; position: relative; min-height: 36px; }
+.hvTop h2 { margin: 0; font: 400 24px var(--font-display); color: #2b2340; }
+.hvFace { flex: none; width: 96px; height: 96px; border: 3px solid #2b2340; background: #fffaf0; } .hvFace canvas { width: 100%; height: 100%; image-rendering: pixelated; display: block; }
+.hvSay { flex: 1; min-width: 0; } .hvSay b { font: 400 20px var(--font-display); } .hvSay p { margin: 4px 0 0; font-size: 14px; line-height: 1.5; color: #4a3f5c; }
+.hv .hvX { position: absolute; right: 0; top: 0; width: 33px; height: 33px; min-height: 0; padding: 0; font-size: 0; color: transparent; border: 0 !important; border-image: none !important; box-shadow: none !important; background: url(assets/ui/scroll_x.png) 0 0 / 100% 100% !important; image-rendering: pixelated; }
+.hv .hvX:hover { filter: brightness(1.1); background: url(assets/ui/scroll_x.png) 0 0 / 100% 100% !important; }
+.hvCoin { margin: 2px 0; }
 /* 가방: 크기 고정 · 설명 없음 · 도트 그림은 정수배로만 */
+/* 12/9 가방 창 크기 완전 고정: 상자·보자기는 옆에 따로 뜨는 창, 개수 고르기는 창 위에 겹쳐 뜸 → 가방 창은 언제나 같은 크기·같은 자리 */
+.ivWrap { position: relative; display: flex; flex-wrap: wrap; justify-content: center; align-items: flex-start; gap: 10px; max-height: calc(100vh - 32px); max-width: 100%; overflow: auto; }
+.ivMainPanel, .ivBoxPanel { flex: none; box-sizing: border-box; max-height: calc(100vh - 32px); }
+.ivBoxPanel[hidden] { display: none; }
+.ivBoxPanel .ivHead b { font-size: 20px; }
+.ivMainPanel .ivAmt { position: absolute; left: 12px; right: 12px; bottom: 12px; margin: 0; z-index: 2; box-shadow: 0 4px 0 rgba(0,0,0,.35); }
 .ivGrid { grid-template-columns: repeat(6, 60px) !important; }
 .iv canvas { width: 48px !important; height: 48px !important; }
 @media (max-width: 520px), (max-height: 520px) { .ivGrid { grid-template-columns: repeat(6, 46px) !important; } .iv canvas { width: 32px !important; height: 32px !important; } }
@@ -1016,17 +1033,19 @@ body.btnEdit #chat, body.btnEdit #prompt { visibility: hidden; }
   <div class="hvTop"><h2>🛡 병영</h2><span id="bkArmy" class="bkArmy"></span><button id="bkClose" class="hvX" type="button" aria-label="닫기">✕</button></div>
   <div class="bkWrap"><div class="bkLeft"><canvas id="bkPrev" width="340" height="260"></canvas><b id="bkName"></b><p id="bkDesc"></p><button id="bkPick" type="button">바꾸기</button></div><div class="bkCards" id="bkCards"></div></div>
 </div></div>
-<div id="invBox" class="modalbox" hidden><div class="ivPanel">
+<div id="invBox" class="modalbox" hidden><div class="ivWrap">
+  <div class="ivPanel ivBoxPanel" id="ivSide" hidden><div class="ivHead"><b id="ivBoxName">보자기</b></div>
+    <section class="setCard"><div class="ivGrid" id="ivBoxGrid"></div>
+      <div class="ivBtns"><button id="ivAllOut" type="button">모두 꺼내기</button><button id="ivAllIn" type="button">모두 넣기</button><button id="ivBoxSort" type="button">정리</button></div></section></div>
+  <div class="ivPanel ivMainPanel">
   <div class="ivHead"><b id="ivTitle">가방</b><button id="ivClose" class="scrX" type="button" aria-label="닫기"></button></div>
   <div class="ivCols">
-    <section class="ivSide setCard" id="ivSide" hidden><h3 id="ivBoxName">보자기</h3><div class="ivGrid" id="ivBoxGrid"></div>
-      <div class="ivBtns"><button id="ivAllOut" type="button">모두 꺼내기</button><button id="ivAllIn" type="button">모두 넣기</button><button id="ivBoxSort" type="button">정리</button></div></section>
     <section class="ivMine setCard"><div class="ivGrid" id="ivBag"></div>
       <h3>도구칸 <small>F</small></h3><div class="ivGrid ivHot" id="ivHot"></div>
       <div class="ivBtns" id="ivMineBtns"><button id="ivSort" type="button">정리</button><button id="ivCraft" type="button">만들기</button><button id="ivProfile" type="button">꾸미기</button><button id="ivDrop" type="button" class="ivTrash" disabled title="바닥에 내려놓기 (Q)" aria-label="바닥에 내려놓기"><span class="trashIc" aria-hidden="true"></span>내려놓기</button></div></section>
   </div>
   <div class="ivAmt" id="ivAmt" hidden><span id="ivAmtName"></span><input id="ivAmtN" type="range" min="1" max="30" value="1"><output id="ivAmtV">1</output><button id="ivAmtOk" type="button" class="sOk">확인</button><button id="ivAmtNo" type="button" class="sNo">취소</button></div>
-</div></div>
+</div></div></div>
 <div id="bagBox" class="modalbox" hidden><div class="hv bagHv"><div class="hvClouds"></div>
   <div class="hvTop"><h2>👜 내 가방</h2><span class="bagCoin" id="bagCoin"></span><button id="bagClose" class="hvX" type="button" aria-label="닫기">✕</button></div>
   <p class="msg">나만 쓰는 것들이에요. 채집한 재료·만든 물건·물고기가 여기 들어와요. 물고기·작물을 팔면 내 코인이 돼요. 다른 사람을 클릭하면 거래를 신청할 수 있어요.</p>
@@ -1080,9 +1099,9 @@ body.btnEdit #chat, body.btnEdit #prompt { visibility: hidden; }
 <div id="trade" class="modalbox" hidden><div class="trWin">
   <div class="trTitle">🤝 거 래</div>
   <div class="trCols">
-    <div class="trSide"><canvas id="trMeAv" width="96" height="96"></canvas><b id="trMeName">나</b><small id="trMeState"></small><div class="trSlots" id="trMeSlots"></div><div class="trCoin">👛 <input id="trCoinIn" type="number" min="0" value="0"></div></div>
+    <div class="trSide"><canvas id="trMeAv" width="96" height="96"></canvas><b id="trMeName">나</b><small id="trMeState"></small><div class="trSlots" id="trMeSlots"></div><div class="trCoin"><span class="coinIco"></span> <input id="trCoinIn" type="number" min="0" value="0"></div></div>
     <div class="trMid"><button id="trReady" type="button">준비</button><button id="trGo" type="button">교환하기</button><button id="trExit" type="button">나가기</button></div>
-    <div class="trSide"><canvas id="trOtherAv" width="96" height="96"></canvas><b id="trOtherName">상대</b><small id="trOtherState"></small><div class="trSlots" id="trOtherSlots"></div><div class="trCoin">👛 <span id="trOtherCoin">0</span></div></div>
+    <div class="trSide"><canvas id="trOtherAv" width="96" height="96"></canvas><b id="trOtherName">상대</b><small id="trOtherState"></small><div class="trSlots" id="trOtherSlots"></div><div class="trCoin"><span class="money"><span class="coinIco"></span><b id="trOtherCoin">0</b></span></div></div>
   </div>
   <div class="trInvT">내 물건 (누르면 칸에 올라가요 · 칸을 누르면 내려와요)</div><div class="trInv" id="trInv"></div>
 </div></div>
