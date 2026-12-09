@@ -20,7 +20,7 @@ const DATA_DIR = path.resolve(process.env.DATA_DIR || path.join(__dirname, 'data
 const TICK_MS = 200;               // 위치 방송 주기 (초당 5번 · 화면은 부드럽게 이어 그림)
 const VIEW_CAP = 60;               // 한 사람에게 보내는 주변 사람 최대 수 (가까운 순) — 150명이 하늘에 모여도 전송량 제한
 const AOI_X = 44 * 32, AOI_Y = 30 * 32; // 땅에서 '주변'으로 보는 범위 (px)
-const MAX_SPEED = 32 / 0.04 * 1.2;  // 칸 이동(빨리 걷기 테스트 포함) 기준 최대 속도    // 허용 최대 속도 (빨리 걷기 테스트 포함, px/s)
+const MAX_SPEED = 32 / 0.11 * 1.6 * 1.5 * 1.2; // 허용 최대 속도(px/s) = 보통 걸음 × 순풍 1.6 × 우리 바닥 1.5 × 여유 1.2 (빨리 걷기 Shift 는 테스트 모드·관리자만)
 const CHAT_MAX = 120, CHAT_KEEP = 60;
 const EMOTES = ['안녕!', '거래 구함!', '동맹 할래?', 'ㅋㅋㅋ', '!', '?', '도와줘!', '고마워'];
 const BANNED = ['시발', '씨발', 'ㅅㅂ', '병신', 'ㅂㅅ', '좆', '개새', '미친놈', '꺼져'];
@@ -498,6 +498,23 @@ function meta(s) {
 function arrestsToday(acc) { return acc.arrests && acc.arrests.day === gameDayKey() ? acc.arrests.n : 0; }
 const jailed = (acc) => (acc.jailUntil || 0) > Date.now();
 function sendMeta(s) { const mm = { t: 'meta', p: meta(s) }; for (const o of online.values()) if (o === s || o.known.has(s.id)) send(o.ws, mm); }
+// 순간이동 막기 도우미: 크게 건너뛰어도 되는 자리인지
+const JUMP_R = 8 * 32;
+function okJumpTarget(s, x, y) {
+  const near = (px, py) => Math.hypot(px - x, py - y) <= JUMP_R;
+  const n = world.nationOfPlayer(s.token);
+  const c = n && capitalPos(s.acc, s.token);
+  if (c) { const p = portalOf(n); if (p && near(p[0] * 32 + 16, (p[1] + 1) * 32 + 16)) return true; if (near(c.x, c.y)) return true; }
+  else if (SPAWNS.some((p) => near(p.x, p.y))) return true; // 나라(수도) 없는 사람: 가까운 중립 광장
+  if (s.skyFrom && near(s.skyFrom.x, s.skyFrom.y)) return true; // 하늘에서 내려올 때: 올라간 포털 앞
+  return false;
+}
+function nearPortal(x, y) { // 하늘 포털(나라 수도 · 주인 없는 수도 후보) 3칸 안
+  const near = (p) => p && Math.hypot(p[0] * 32 + 16 - x, p[1] * 32 + 16 - y) <= 3 * 32;
+  for (const n of world.alive()) if (near(portalOf(n))) return true;
+  for (const t of Object.values(world.t)) if (t && t.capitalCandidate && near(t.portal)) return true;
+  return false;
+}
 function capitalPos(acc, token) { // 그 사람 나라 수도 포털 앞 (나라 없으면 null)
   const n = world.nationOfPlayer(token); const t = n && world.t[n.capital];
   const pt = t && MPRulesPortal(t);
@@ -581,11 +598,19 @@ wss.on('connection', (ws) => {
         const sameArea = scene === s.scene && room === s.room, roomMoved = scene === 'sky' && s.scene === 'sky' && room !== s.room; // 하늘섬: 걸어서 다른 방으로
         // 훔친 걸 들고 있으면 포털·워프·순간이동 불가 (걸어서 가져가야 함)
         if (s.acc.carry && s.x != null && !roomMoved && (scene !== s.scene || room !== s.room || Math.hypot(x - s.x, y - s.y) > 160)) { send(ws, { t: 'pos', x: s.x, y: s.y, text: '훔친 걸 들고 있으면 포털·순간이동을 쓸 수 없어요 · 걸어서 우리 저장소로!' }); return; }
-        const dt = Math.max(0.05, (now - s.lastMove) / 1000);
-        // 같은 장소에서 너무 빨리 움직이면 무시 (순간이동 테스트 기능 m.tp 는 프로토타입 기간에만 허용)
-        if (sameArea && s.x != null && !m.tp && Math.hypot(x - s.x, y - s.y) > MAX_SPEED * dt + 64) return;
+        const dt = Math.min(2, Math.max(0.05, (now - s.lastMove) / 1000)); // 오래 쉬었다 보내도 2초 몫까지만
+        // 순간이동 막기: 크게 건너뛰는 건 [집(수도 포털)·중립 광장·올라간 포털 자리] 로만. 테스트 모드·관리자는 자유
+        const free = testMode() || s.acc.admin;
+        const jump = sameArea && s.x != null && Math.hypot(x - s.x, y - s.y) > MAX_SPEED * dt + 64;
+        if (jump && !free && !(scene === 'ground' && okJumpTarget(s, x, y))) { send(ws, { t: 'pos', x: s.x, y: s.y }); return; }
+        if (!free && s.x == null && scene === 'ground' && !okJumpTarget(s, x, y)) { placeAt(s, capitalPos(s.acc, s.token) || spawnPos(s.token)); return; } // 처음 자리: 집·광장에서만 시작
+        if (!free && s.x != null && scene !== s.scene) { // 땅 ↔ 하늘
+          if (scene === 'sky' && (room !== 'temple' || !nearPortal(s.x, s.y))) { send(ws, { t: 'warp', pos: { x: s.x, y: s.y, scene: s.scene, room: s.room } }); return; } // 포털 앞에서만 하늘 신전으로
+          if (scene === 'ground' && !okJumpTarget(s, x, y)) { placeAt(s, capitalPos(s.acc, s.token) || spawnPos(s.token)); return; } // 내려올 땐 올라간 자리·집으로
+        }
+        if (scene === 'sky' && s.scene === 'ground' && s.x != null) s.skyFrom = { x: s.x, y: s.y }; // 내려올 자리 기억
         if (!sameArea && !roomMoved) { for (const id of s.known) send(ws, { t: 'leave', id }); s.known.clear(); }
-        if (sameArea && s.x != null && !m.tp) { const d = Math.hypot(x - s.x, y - s.y); if (d < 200) { s.walk = (s.walk || 0) + d / 32; if (s.walk >= 10) { stat(s.acc, 'walk', Math.floor(s.walk)); s.walk -= Math.floor(s.walk); } } } // 걸은 칸 수 (걸음왕)
+        if (sameArea && s.x != null && !jump) { const d = Math.hypot(x - s.x, y - s.y); if (d < 200) { s.walk = (s.walk || 0) + d / 32; if (s.walk >= 10) { stat(s.acc, 'walk', Math.floor(s.walk)); s.walk -= Math.floor(s.walk); } } } // 걸은 칸 수 (걸음왕)
         if (scene === 'ground') {
           const tx = Math.floor(x / 32), ty = Math.floor(y / 32), i = tileIdx(tx, ty), e = world.s.tiles[i];
           const myN = world.nationOfPlayer(s.token);
@@ -1084,7 +1109,7 @@ wss.on('connection', (ws) => {
         else if (M.eff === 'gatherArea' || M.eff === 'gatherBig') { const R2 = M.eff === 'gatherBig' ? 5 : 3; world.s.picked = world.s.picked || {}; const got = {}; for (let dy = -R2; dy <= R2; dy++) for (let dx = -R2; dx <= R2; dx++) { const x = tx + dx, y = ty + dy, i = tileIdx(x, y), P2 = MPRules.plantKind(tileAt(x, y), x, y); if (!P2 || treeHere(x, y) || MPRules.stillPicked(world.s.picked[i], now())) continue; world.s.picked[i] = now(); got[P2.mat] = (got[P2.mat] || 0) + P2.n; const msg = JSON.stringify({ t: 'picked', i }); for (const o of online.values()) if (o.ws.readyState === 1) o.ws.send(msg); } for (const [k, v] of Object.entries(got)) addMat(s, k, v); dirty = true; text = Object.keys(got).length ? `🍃 ${Object.entries(got).map(([k, v]) => `${MPRules.MATS[k].name} +${v}`).join(', ')}` : '🍃 둘레에 뜯을 풀·꽃이 없어요'; }
         else if (M.eff === 'freeze' || M.eff === 'bridge') { const len = M.eff === 'bridge' ? 6 : 2 + lv, tiles = []; for (let k = 1; k <= len; k++) { const x = tx + D[0] * k, y = ty + D[1] * k; if (tileAt(x, y) === TT.WATER || tileAt(x, y) === TT.VOID) tiles.push(tileIdx(x, y)); } extra = { frozen: tiles, sec: M.eff === 'bridge' ? 30 : 10 }; text = tiles.length ? `❄ 물 ${tiles.length}칸이 얼었어요` : '❄ 앞에 물이 없어요'; }
         else if (M.eff === 'blink') { let x = tx, y = ty; for (let k = 1; k <= 4; k++) { const nx = tx + D[0] * k, ny = ty + D[1] * k; if (!walkableTerrain(tileAt(nx, ny)) || treeHere(nx, ny) && !world.s.chopped[tileIdx(nx, ny)]) break; const e = world.s.tiles[tileIdx(nx, ny)]; if (e && (e.k === 'wall' || e.k === 'water')) break; x = nx; y = ny; } if (x !== tx || y !== ty) { s.x = x * 32 + 16; s.y = y * 32 + 16; send(ws, { t: 'pos', x: s.x, y: s.y }); } }
-        else if (M.eff === 'recall') { const pos = capitalPos(s.acc, s.token); if (pos) { placeAt(s, pos); send(ws, { t: 'warp', pos }); text = '✨ 우리 수도로 돌아왔어요'; } else text = '나라가 없어서 돌아갈 수도가 없어요'; }
+        else if (M.eff === 'recall') { const pos = capitalPos(s.acc, s.token); if (pos) { placeAt(s, pos); text = '✨ 우리 수도로 돌아왔어요'; } else text = '나라가 없어서 돌아갈 수도가 없어요'; }
         else if (M.eff === 'speed') extra = { speed: 5 + lv - 1 };
         else if (M.eff === 'light') extra = { light: 30 };
         else if (M.eff === 'heal') extra = { heal: 1 };
