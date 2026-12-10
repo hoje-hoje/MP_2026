@@ -74,6 +74,10 @@ main > .tabHide { display: none !important; }
 body { font-size: 15px; }
 main { max-width: 1400px; grid-template-columns: repeat(auto-fit, minmax(540px, 1fr)); align-items: start; }
 main > .wide, main > .grid2, main > .danger-zone { grid-column: 1 / -1; }
+/* 12/10 벽돌 쌓기 배치: 카드 높이가 달라도 빈칸 없이 (넓은 카드는 한 줄 전체) */
+main { display: block; columns: 2 540px; column-gap: 16px; }
+main > * { break-inside: avoid; margin: 0 0 16px; }
+main > .wide, main > .danger-zone { column-span: all; }
 .card h2 { font-size: 18px; flex-wrap: wrap; row-gap: 2px; }
 .card h2 .hint { flex-basis: 100%; font-size: 13px; line-height: 1.45; }
 .stat b { font-size: 22px; }
@@ -84,7 +88,7 @@ main > .wide, main > .grid2, main > .danger-zone { grid-column: 1 / -1; }
 #tabDesc b { color: var(--ink); }
 #testBadge { background: var(--red); color: #fff; padding: 3px 10px; border: 2px solid #fff; font-weight: 700; cursor: pointer; }
 .ruleT { width: 100%; } .ruleT td, .ruleT th { white-space: normal; }
-@media (max-width: 620px) { main { grid-template-columns: 1fr; } }
+@media (max-width: 620px) { main { grid-template-columns: 1fr; columns: 1; } }
 </style>
 </head>
 <body>
@@ -134,7 +138,7 @@ main > .wide, main > .grid2, main > .danger-zone { grid-column: 1 / -1; }
       <button id="skyOff" type="button">실제 시간으로</button>
       <span class="muted" id="skyNow"></span>
     </div>
-    <p class="muted" style="margin-top:-4px">하늘·밤 어둠·빛만 바뀌어요 (일차·날씨는 그대로). 확인용이에요. 끝나면 꼭 '실제 시간으로'.</p>
+    <p class="muted">하늘·밤 어둠·빛만 바뀌어요 (일차·날씨는 그대로). 확인용이에요. 끝나면 꼭 '실제 시간으로'.</p>
     <div class="row"><label>레이드 예고일 <select id="ckDoom"></select></label><span class="muted" id="ckWaves"></span></div>
     <p class="muted">앞으로 이동하면 그 사이의 일이 차례대로 일어나요 (예고일 점심 → 마지막 날 레이드 예고 공지). 뒤로 이동하면 다시 일어나지 않아요. <b>🌍 맵 초기화</b> = 베인 나무·뜯은 풀꽃·설치물·덫을 처음으로.</p>
   </section>
@@ -161,10 +165,10 @@ main > .wide, main > .grid2, main > .danger-zone { grid-column: 1 / -1; }
     </section>
   </div>
 
-  <section class="card">
-    <h2>🎓 직업 (오프라인 점심 전직) <span class="hint">학생마다 직업을 정해 주면 바로 그 학생 화면에 알림이 가요</span></h2>
+  <section class="card wide" data-tab="people">
+    <h2>👥 학생 목록 · 직업 · 구조 <span class="hint">직업을 고르면 그 학생 화면에 바로 알림 · 🛟 집으로 = 길이 막혀 못 움직이는 학생을 수도(나라 없으면 광장)로 보내고 감옥에서도 꺼내 줘요</span></h2>
     <div class="row"><button id="jobLoad" type="button">학생 목록 불러오기</button><input id="jobFind" placeholder="닉네임 찾기" style="width:140px"><span class="muted" id="jobInfo"></span></div>
-    <div class="tablewrap" style="max-height:360px"><table><thead><tr><th>닉네임</th><th>나라</th><th>접속</th><th>직업</th></tr></thead><tbody id="jobList"></tbody></table></div>
+    <div class="tablewrap" style="max-height:360px"><table><thead><tr><th>닉네임</th><th>나라</th><th>접속</th><th>내 돈</th><th>직업</th><th>구조</th></tr></thead><tbody id="jobList"></tbody></table></div>
   </section>
 
   <section class="card">
@@ -404,7 +408,7 @@ main > .wide, main > .grid2, main > .danger-zone { grid-column: 1 / -1; }
   function say(text) { const el = $('msg'); el.textContent = text; el.hidden = false; clearTimeout(msgTimer); msgTimer = setTimeout(() => { el.hidden = true; }, 3500); }
   const JOBS = Object.assign({ '': '— 없음 —' }, Object.fromEntries(Object.entries(MPRules.JOBS).map(([k, j]) => [k, `${j.icon} ${j.name} · ${j.perk}`]))); // 직업 설명은 rules.js 하나에서
   let jobPlayers = [];
-  const drawJobs = () => { const q = ($('jobFind').value || '').trim(); $('jobList').innerHTML = jobPlayers.filter((p) => !q || p.name.includes(q) || (p.real || '').includes(q) || (p.email || '').includes(q)).map((p) => `<tr><td>${p.name}${p.real || p.email ? `<br><small class="muted">${p.real || ''} ${p.email ? '· ' + p.email.split('@')[0] : ''}</small>` : ''}</td><td>${p.nation || '<span class="muted">유랑민</span>'}</td><td>${p.online ? '🟢' : ''}</td><td><select data-job="${p.name}">${Object.entries(JOBS).map(([k, v]) => `<option value="${k}" ${k === p.job ? 'selected' : ''}>${v}</option>`).join('')}</select></td></tr>`).join(''); $('jobInfo').textContent = `${jobPlayers.length}명 · 직업 있음 ${jobPlayers.filter((p) => p.job).length}명`; };
+  const drawJobs = () => { const q = ($('jobFind').value || '').trim(); $('jobList').innerHTML = jobPlayers.filter((p) => !q || p.name.includes(q) || (p.real || '').includes(q) || (p.email || '').includes(q)).map((p) => `<tr><td>${p.name}${p.real || p.email ? `<br><small class="muted">${p.real || ''} ${p.email ? '· ' + p.email.split('@')[0] : ''}</small>` : ''}</td><td>${p.nation || '<span class="muted">유랑민</span>'}</td><td>${p.online ? '🟢' : ''}</td><td>${fmt(p.pcoin || 0)}</td><td><select data-job="${p.name}">${Object.entries(JOBS).map(([k, v]) => `<option value="${k}" ${k === p.job ? 'selected' : ''}>${v}</option>`).join('')}</select></td><td><button type="button" data-rescue="${esc(p.name)}">🛟 집으로</button></td></tr>`).join(''); $('jobInfo').textContent = `${jobPlayers.length}명 · 직업 있음 ${jobPlayers.filter((p) => p.job).length}명`; };
   let rsRows = [];
   const fmtAgo = (t) => { if (!t) return '-'; const m = Math.round((Date.now() - t) / 60e3); return m < 1 ? '방금' : m < 60 ? m + '분 전' : m < 1440 ? Math.round(m / 60) + '시간 전' : Math.round(m / 1440) + '일 전'; };
   const drawRoster = () => { const q = ($('rsFind').value || '').trim(); const L = rsRows.filter((r) => !q || r.sid.includes(q) || r.name.includes(q) || (r.nick || '').includes(q));
@@ -429,6 +433,7 @@ main > .wide, main > .grid2, main > .danger-zone { grid-column: 1 / -1; }
   document.addEventListener('click', async (e) => { if (e.target.id === 'bdLoad') loadBoard(); const d = e.target.dataset && e.target.dataset.bdel; if (d && confirm('이 글을 지울까요?')) { await api('boardDel', { id: +d }); loadBoard(); } });
   document.addEventListener('click', async (e) => { if (e.target.id !== 'jobLoad') return; try { jobPlayers = (await api('players')).players; drawJobs(); } catch (er) {} });
   document.addEventListener('input', (e) => { if (e.target.id === 'jobFind') drawJobs(); });
+  document.addEventListener('click', async (e) => { const n = e.target.dataset && e.target.dataset.rescue; if (!n || !confirm(`${n} 학생을 수도(나라 없으면 광장)로 보낼까요?`)) return; const r = await api('rescue', { name: n }); say(r && r.ok ? `${n}: ${r.where}${r.online ? '' : ' (다음 접속 때)'}` : (r && r.err) || '실패'); });
   document.addEventListener('change', async (e) => { const n = e.target.dataset && e.target.dataset.job; if (!n) return; try { await api('setJob', { name: n, job: e.target.value }); const p = jobPlayers.find((x) => x.name === n); if (p) p.job = e.target.value; drawJobs(); say(`${n} → ${JOBS[e.target.value]}`); } catch (er) {} });
   document.addEventListener('click', async (e) => { if (e.target.id !== 'adOn' && e.target.id !== 'adOff') return; try { const r = await api('setAdmin', { name: $('adName').value, on: e.target.id === 'adOn' }); $('adRes').textContent = `${r.name} → ${r.admin ? '관리자 켜짐' : '관리자 꺼짐'}`; say(r.admin ? '관리자 계정을 켰어요' : '관리자 계정을 껐어요'); } catch (er) {} });
   document.addEventListener('click', async (e) => { if (e.target.id !== 'gpGo') return; try { const r = await api('giveP', { name: $('gpName').value, n: +$('gpN').value, why: $('gpWhy').value || '신의 선물' }); $('gpRes').textContent = `${r.name} → 내 코인 ${r.pcoin}${r.online ? ' (접속 중 · 알림 보냄)' : ' (다음 접속 때 보여요)'}`; say('줬어요'); } catch (er) {} });
@@ -556,7 +561,7 @@ main > .wide, main > .grid2, main > .danger-zone { grid-column: 1 / -1; }
     $('clockNow').innerHTML = [stat(`${ck.day}일차`, `12/${13 + ck.day}`), stat(SL[ck.slot], '시간대'), stat(S.clockMode === 'manual' ? '<span class="pill off">수동</span>' : '<span class="pill on">자동</span>', '시계'), stat(`${S.doomDay}일차`, '레이드 예고 공지')].join('');
     if (document.activeElement !== $('ckDay') && document.activeElement !== $('ckSlot')) { $('ckDay').value = ck.day; $('ckSlot').value = ck.slot; }
     $('ckDoom').value = S.doomDay;
-    $('ckWaves').textContent = '이날 점심에 마지막 날 레이드 예고 공지만 나가요 (균열·침식 없음)';
+    $('ckWaves').textContent = '이날 점심에 마지막 날 레이드 예고 공지가 나가요';
     const sv = S.settings || {};
     $('sTest').value = typeof sv.testMode === 'boolean' ? (sv.testMode ? 'on' : 'off') : 'auto';
     $('sFound').value = sv.founding || 'auto';
@@ -840,6 +845,7 @@ main > .wide, main > .grid2, main > .danger-zone { grid-column: 1 / -1; }
   const desc = document.createElement('div'); desc.id = 'tabDesc';
   const header = document.querySelector('#app header');
   let cur = 'now'; try { cur = localStorage.getItem('mpAdminTab') || 'now'; } catch (e) {}
+  for (const g of [...main.querySelectorAll(':scope > .grid2')]) g.replaceWith(...g.children); // 묶음을 풀어 카드마다 따로 쌓기
   const show = (id) => {
     cur = id; try { localStorage.setItem('mpAdminTab', id); } catch (e) {}
     for (const el of main.children) {

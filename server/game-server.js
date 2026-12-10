@@ -1942,6 +1942,14 @@ async function adminOp(m) {
       const list = Object.entries(state.accounts).filter(([, a]) => a.nameSet && a.name).map(([k, a]) => { const n = world.nationOfPlayer(k); return { name: a.name, real: a.realName || '', email: a.email || '', nation: n ? n.name : '', job: a.job || '', online: [...online.values()].some((o) => o.token === k), pcoin: a.pcoin || 0 }; }).sort((x, y) => (x.nation || '힣').localeCompare(y.nation || '힣') || x.name.localeCompare(y.name));
       return { ok: true, players: list };
     }
+    case 'rescue': { // 12/10 구조: 막힌 곳·감옥에 갇힌 학생을 수도(나라 없으면 광장) 앞으로
+      const ent = Object.entries(state.accounts).find(([, a]) => a.name === String(m.name || '')); if (!ent) return { ok: false, err: '그 학생이 없어요' };
+      const [tok, acc] = ent, cap = capitalPos(acc, tok), pos = cap || spawnPos(tok); acc.jailUntil = 0;
+      const o = [...online.values()].find((x) => x.token === tok);
+      if (o) { placeAt(o, pos); send(o.ws, { t: 'released', text: '🛟 선생님이 ' + (cap ? '우리 수도로' : '광장으로') + ' 데려다줬어요' }); } else { Object.assign(acc, { x: pos.x, y: pos.y, scene: pos.scene, room: pos.room }); dirty = true; }
+      console.log(`[관리자] 구조: ${acc.name} → ${cap ? '수도' : '광장'}`);
+      return { ok: true, where: cap ? '수도로 보냄' : '광장으로 보냄', online: !!o };
+    }
     case 'setJob': { // 전직 (관리자)
       const ent = Object.entries(state.accounts).find(([, a]) => a.name === String(m.name || '')); if (!ent) return { ok: false, err: '그 학생이 없어요' };
       const job = MPRules.JOBS[m.job] ? m.job : null; ent[1].job = job; dirty = true;
