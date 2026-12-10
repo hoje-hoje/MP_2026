@@ -952,7 +952,7 @@
       c2: [[{ t: '식물 도감 30%' }]], c3: [[{ t: '식물 도감 65%' }, { k: 'harvest', n: 10000, t: '누적 수확 10,000칸' }]],
       titles: ['식물인간', '농부', '트랙터'] },
     fisher: { name: '낚시꾼', icon: '🎣', tool: 'j_fisher', stage: ['낚시꾼 견습', '낚시꾼', '강태공'], fishMul: 2, skipQ: [0, 0.3, 0.6], goldFish: [0, 0.3, 0.5],
-      now: ['하루 낚시 2배', '낚시 2배 · 30% 문제 없이 · 30% 황금 손맛 (2마리)', '낚시 2배 · 60% 문제 없이 · 50% 황금 손맛 (2마리)'], later: '잘 낚이는 곳 보임 · 특수 아이템 · 미끼',
+      now: ['하루 낚시 2배 · 잘 낚이는 곳 보임 🫧', '낚시 2배 · 🫧 · 문제 없이 30% · 황금 손맛 30% (2마리)', '낚시 2배 · 🫧 · 문제 없이 60% · 황금 손맛 50% (2마리)'], later: '특수 아이템 · 미끼',
       c2: [[{ k: 'fishDex', n: 30, pct: 1, t: '낚시 도감 30%' }]], c3: [[{ k: 'fishDex', n: 65, pct: 1, t: '낚시 도감 65%' }]],
       titles: ['해상신', '포세이돈', '상어', '해녀', '해남', '수륙양용'] },
     mechanic: { name: '정비공', icon: '🔧', tool: 'j_mechanic', stage: ['정비공 견습', '대장장이', '명장'],
@@ -973,6 +973,9 @@
       titles: ['루팡', '의적', '홍길동', '헤르메스'] },
   };
   const OLD_JOB = { knight: 'sword', rogue: 'thief', farmer: 'gardener', mage: 'mage', mechanic: 'mechanic', fisher: 'fisher' }; // 예전 직업 → 새 직업 (건축업자는 없어짐)
+  const FISH_HOT = { p: 0.035, wait: 0.5, rare: 2 }; // 잘 낚이는 곳: 날마다 물의 3.5% (2×2 덩어리) · 입질 2배 빨리 · 귀한 물고기 2배 · 낚시꾼만 보임
+  const fishHotBlock = (bx, by, day) => hash(bx, by, 9100 + (day | 0)) < FISH_HOT.p;
+  const fishHot = (x, y, day) => fishHotBlock(x >> 1, y >> 1, day);
   const own = (o, k) => typeof k === 'string' && Object.prototype.hasOwnProperty.call(o, k);
   const isJob = (j) => own(JOBS, j); // 'constructor' 같은 이름은 직업 아님
   const jobKey = (j) => (isJob(j) ? j : own(OLD_JOB, j) ? OLD_JOB[j] : null);
@@ -1185,5 +1188,5 @@
   function invFromOld(bag, tools) { const inv = newInv(); for (const k of Object.keys(tools || {})) if (tools[k] && OLD_TOOL[k]) invAdd(inv, OLD_TOOL[k], 1); for (const [k, v] of Object.entries(bag || {})) if (v > 0) invAdd(inv, k, v); return inv; }
 
   for (const o of [BUILD_BY, RECIPE_BY, MATS, TOOL_ITEMS, OLD_TOOL, CROPS, FISH, TOOLS, WEAPONS, JOBS, OLD_JOB, MAGIC]) Object.setPrototypeOf(o, null); // 이름표에 'constructor' 같은 걸 넣어도 아무것도 안 찾아짐 (서버 보호)
-  return { Z, isMonZone, ZONE_NAME, get MINE_ORE_MON() { return NUM.mineOreMon; }, get MINE_ORE() { return NUM.mineOre; }, get MINE_REST() { return NUM.mineRestSec * 1000; }, TUNE_NUM, pctText, LEVEL, xpTotal, levelOf, lvInfo, XP, XP_LIFE, XP_NAME, CONTRIB, CONTRIB_TEXT, BITS, BIT_MIN, groundBit, bitGone, INV, TOOL_ITEMS, OLD_TOOL, isTool, stackMax, newInv, normInv, invCount, invCounts, invRoom, invAdd, slotsAdd, invTake, invTakeMany, slotMove, slotSort, heldSlot, heldTool, invFromOld, MAGIC_COMBAT, MAGIC_PFX, MAGIC_PAL, GARDEN, LIGHT_OF, FISH_W0, applyTune, magicCost, fishOdds, applyRecipes, normGrid, lastRegen, stillPicked, SDK, GRID_KEY, BUILD_RECIPE, matchGrid, gridKey, STATS, statsOf, MANA, MAGIC, MAGIC_BASE, MAGIC_HIDDEN, MAGIC_EL, MAGIC_TIER, magicEl, stoneKey, stoneName, hiddenOpen, magicPre, canLearn, RECIPES, RECIPE_BY, MATS, MAT_NAME, costOf, costText, plantKind, STORY, WEAPONS, JOBS, JOB_LV, OLD_JOB, isJob, jobKey, jobStage, jobLabel, jobFirstTitle, jobTitles, jobCond, jobStatOf, fishDexPct, jobMpMul, isBound, HAT_PRICE, TOOLS, weatherOf, FISH, COLORS, CROPS, BUILD, BUILD_BY, THEMES, normItems, tileItem, World, NUM, RACES, FRONTS, notorietyTier, notorietyBadge, frontName, terrName, nameAll, genSudoku, checkSudoku, genSlide, checkSlide, slideNext, minPerFront, okMin, portalSpot, teamColor, emptyState, sameAnswer, hash, treeKind, roadCells, makeTerrace, TERRACE_BOX, storageSpot, mineSpot, T };
+  return { Z, isMonZone, ZONE_NAME, get MINE_ORE_MON() { return NUM.mineOreMon; }, get MINE_ORE() { return NUM.mineOre; }, get MINE_REST() { return NUM.mineRestSec * 1000; }, TUNE_NUM, pctText, LEVEL, xpTotal, levelOf, lvInfo, XP, XP_LIFE, XP_NAME, CONTRIB, CONTRIB_TEXT, BITS, BIT_MIN, groundBit, bitGone, INV, TOOL_ITEMS, OLD_TOOL, isTool, stackMax, newInv, normInv, invCount, invCounts, invRoom, invAdd, slotsAdd, invTake, invTakeMany, slotMove, slotSort, heldSlot, heldTool, invFromOld, MAGIC_COMBAT, MAGIC_PFX, MAGIC_PAL, GARDEN, LIGHT_OF, FISH_W0, applyTune, magicCost, fishOdds, applyRecipes, normGrid, lastRegen, stillPicked, SDK, GRID_KEY, BUILD_RECIPE, matchGrid, gridKey, STATS, statsOf, MANA, MAGIC, MAGIC_BASE, MAGIC_HIDDEN, MAGIC_EL, MAGIC_TIER, magicEl, stoneKey, stoneName, hiddenOpen, magicPre, canLearn, RECIPES, RECIPE_BY, MATS, MAT_NAME, costOf, costText, plantKind, STORY, WEAPONS, JOBS, JOB_LV, OLD_JOB, isJob, jobKey, FISH_HOT, fishHot, fishHotBlock, jobStage, jobLabel, jobFirstTitle, jobTitles, jobCond, jobStatOf, fishDexPct, jobMpMul, isBound, HAT_PRICE, TOOLS, weatherOf, FISH, COLORS, CROPS, BUILD, BUILD_BY, THEMES, normItems, tileItem, World, NUM, RACES, FRONTS, notorietyTier, notorietyBadge, frontName, terrName, nameAll, genSudoku, checkSudoku, genSlide, checkSlide, slideNext, minPerFront, okMin, portalSpot, teamColor, emptyState, sameAnswer, hash, treeKind, roadCells, makeTerrace, TERRACE_BOX, storageSpot, mineSpot, T };
 });

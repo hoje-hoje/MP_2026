@@ -1106,9 +1106,9 @@ wss.on('connection', (ws) => {
         const day = gameDayKey(); s.acc.fished = s.acc.fished && s.acc.fished.day === day ? s.acc.fished : { day, n: 0 };
         const fk = jobOf(s) === 'fisher' ? MPRules.JOBS.fisher.fishMul : 1, perDay = NUM.fishPerDay * fk; // 어부: 2배
         if (s.acc.fished.n >= perDay) return send(ws, { t: 'err', text: `오늘은 물고기를 ${perDay}마리 다 잡았어요 · 내일 또!` });
-        const rain = curWeather() === 'rain', [a, b] = NUM.fishBite, wait = (a + Math.random() * (b - a)) * (rain ? NUM.fishRainK : 1) / fk * 1000;
+        const hot = MPRules.fishHot(x, y, gameClock().day), rain = curWeather() === 'rain', [a, b] = NUM.fishBite, wait = (a + Math.random() * (b - a)) * (rain ? NUM.fishRainK : 1) * (hot ? MPRules.FISH_HOT.wait : 1) / fk * 1000; // 잘 낚이는 곳: 누구나 빨리 물지만, 알려 주는 건 낚시꾼에게만
         const skip = jobOf(s) === 'fisher' && Math.random() < (MPRules.JOBS.fisher.skipQ[jobSt(s) - 1] || 0); // 낚시꾼 각성2·3: 30%·60% 문제 없이 낚기
-        s.fishing = { at: now() + wait, rain, skip }; send(ws, { t: 'fishBite', wait: Math.round(wait), rain, skip: skip || undefined });
+        s.fishing = { at: now() + wait, rain, skip, hot }; send(ws, { t: 'fishBite', wait: Math.round(wait), rain, skip: skip || undefined, hot: (hot && jobOf(s) === 'fisher') || undefined });
         break;
       }
       case 'fishCatch': { // 타이밍 결과: perfect / good / miss
@@ -1117,7 +1117,7 @@ wss.on('connection', (ws) => {
         if (late < -250 || late > 10000) return send(ws, { t: 'fished', fish: null, text: '물고기가 도망갔어요…' }); // 수학 문제 푸는 시간 (최대 8초)
         if (m.grade === 'skip' && F.skip) m.grade = 'good';
         if (m.grade !== 'perfect' && m.grade !== 'good') return send(ws, { t: 'fished', fish: null, text: '아깝다! 놓쳤어요' });
-        const list = Object.entries(FISH).map(([k, f]) => [k, f.w * (f.rare ? (F.rain ? 1.5 : 1) * (m.grade === 'perfect' ? 1.6 : 1) : 1)]);
+        const list = Object.entries(FISH).map(([k, f]) => [k, f.w * (f.rare ? (F.rain ? 1.5 : 1) * (m.grade === 'perfect' ? 1.6 : 1) * (F.hot ? MPRules.FISH_HOT.rare : 1) : 1)]);
         let r = Math.random() * list.reduce((a, [, w]) => a + w, 0), pick = list[0][0]; for (const [k, w] of list) { if ((r -= w) <= 0) { pick = k; break; } }
         const gk = jobOf(s) === 'fisher' && Math.random() < (MPRules.JOBS.fisher.goldFish[jobSt(s) - 1] || 0); // 낚시꾼 각성2·3: 황금 손맛 = 2마리 (가치 2배)
         give(s, 'fi_' + pick, gk ? 2 : 1); wearTool(s, 'rod'); s.acc.fished.n++; s.acc.dex = s.acc.dex || {}; s.acc.dex['fi_' + pick] = (s.acc.dex['fi_' + pick] | 0) + 1; stat(s.acc, 'fish'); statMax(s.acc, 'bigFish', FISH[pick].sell || 0); dirty = true; // 물고기는 내 가방

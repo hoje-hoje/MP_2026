@@ -4374,7 +4374,7 @@
       case 'contractDone': contractDone(m); break;
       case 'contractEnd': contractEnd(m); break;
       case 'tools': if (m.pcoin != null) { MY_PCOIN = m.pcoin; renderInv(); } MY_TOOLS = m.tools || {}; toast(m.text); SND.play('coin'); if (!$('shopBox').hidden) renderShop(); if (!$('craftBox').hidden) openCraft(); break;
-      case 'fishBite': if (FISHING.on) { FISHING.biteAt = performance.now() + m.wait; FISHING.skip = !!m.skip; } break;
+      case 'fishBite': if (FISHING.on) { FISHING.biteAt = performance.now() + m.wait; FISHING.skip = !!m.skip; if (m.hot) toast('🫧 잘 낚이는 곳! 빨리 물고 귀한 물고기가 잘 나와요'); } break;
       case 'fished': stopFishing(); toast(m.text); if (m.fish) { FISHPOP = { kind: m.fish, t0: performance.now() }; SND.play('coin'); } break;
       case 'needLogin': try { localStorage.removeItem('mp2026.token'); localStorage.removeItem('mp2026.lv'); } catch (e) { /* 막힘 */ } if (m.mode === 'roster') showRoster(m.banned ? '이 계정은 쓸 수 없어요. 선생님께 말해 주세요' : m.text || ''); else showLogin(); break;
       case 'board': BOARD = m.posts || []; renderBoard(); break;
@@ -5534,6 +5534,11 @@
     if (ART.w_wsh) { ctx.fillStyle = 'rgba(255,255,255,0.9)'; const sx0 = Math.floor(camX / TILE), sx1 = Math.ceil((camX + vw / zoom) / TILE), sy0 = Math.floor(camY / TILE), sy1 = Math.ceil((camY + vh / zoom) / TILE), tt = t; // 물 위 반짝임 (흰 점이 잠깐씩 깜빡)
       for (let y = sy0; y <= sy1; y++) for (let x = sx0; x <= sx1; x++) { const h = hash(x, y, 91); if (h > 0.18 || isLand(x, y) || waterDepth(x, y) < 1) continue; const ph = (tt * 0.35 + hash(x, y, 92) * 7) % 1; if (ph > 0.22) continue;
         const ox = (hash(x, y, 93) * 15 | 0) * 2, oy = (hash(x, y, 94) * 15 | 0) * 2; ctx.fillRect(x * TILE + ox, y * TILE + oy, 2, 2); if (ph > 0.06 && ph < 0.16) { ctx.fillRect(x * TILE + ox - 2, y * TILE + oy, 6, 2); } } }
+    if (MY_JOB === 'fisher' && DAY) { const sx0 = Math.floor(camX / TILE), sx1 = Math.ceil((camX + vw / zoom) / TILE), sy0 = Math.floor(camY / TILE), sy1 = Math.ceil((camY + vh / zoom) / TILE); ctx.lineWidth = 2; // 낚시꾼: 오늘 잘 낚이는 곳 (물고기 떼 물결·거품) · 다른 사람 눈엔 안 보임
+      for (let by = sy0 >> 1; by <= sy1 >> 1; by++) for (let bx = sx0 >> 1; bx <= sx1 >> 1; bx++) { if (!MPRules.fishHotBlock(bx, by, DAY)) continue;
+        for (let q = 0; q < 4; q++) { const x = bx * 2 + (q & 1), y = by * 2 + (q >> 1); if (isLand(x, y)) continue; const cx = x * TILE + 16, cy = y * TILE + 16, ph = (t * 0.6 + hash(x, y, 95)) % 1;
+          ctx.strokeStyle = `rgba(255,236,150,${(0.6 * (1 - ph)).toFixed(2)})`; ctx.beginPath(); ctx.ellipse(cx, cy, 4 + ph * 12, 2 + ph * 6, 0, 0, Math.PI * 2); ctx.stroke();
+          ctx.fillStyle = 'rgba(255,255,255,0.9)'; for (let b = 0; b < 2; b++) { const p2 = (t * 0.9 + b * 0.5 + hash(x, y, 96)) % 1; ctx.fillRect(Math.round(cx - 6 + b * 9 + Math.sin(t * 3 + b) * 2), Math.round(cy + 6 - p2 * 14), 2, 2); } } } }
     // 깊이 정렬: 큰 물체 + 캐릭터
     const x0 = camX - 300, x1 = camX + vw / zoom + 300, y0 = camY - 100, y1 = camY + vh / zoom + 350;
     const list = [];
