@@ -254,6 +254,14 @@ cd server && npm install && npm start   # http://localhost:8080
 - **바깥 5×5칸 (`shop_out.png`):** 빨간 지붕 + 간판 '꾸미기 가게'(게임 글씨) · 줄무늬 차양 · 진열창 2개(모자 4개) · 꽃 상자 · 문 앞 돌계단 · 빨간 카펫 · 양옆 집까지 깃발 줄 · 밤엔 창문 불빛. 자리가 안 되면 예전 3칸 가게.
 - 확인: scratchpad `tools/shopin.js` (들어가기·루나 대화·걸어 나가기·걸어 들어가기), `tools/shopout.js` (낮·밤).
 
+### 12/10 밤 6: 왕궁 둥글게 다시 · 꾸미기 NPC 이름 · 페인트 통 도구
+- **왕궁 다시 (선생님: "너무 네모네모해서 짜치다 · pixel 그림은 최대한 안 네모하게"):** `compose_palace_lv.py`를 새로 씀. 원통 빛(`light_cyl`)으로 둥근 망루 · 휜 원뿔 지붕(비늘 줄도 휨) · 물체마다 어두운 테(`commit`) · 매끈한 돌면(줄눈 드문드문) · 잔디(노이즈) · 둥근 자갈(보로노이) 광장 + 테두리 고리 · 분수 · 동그란 꽃밭 · 둥근 나무 · 담쟁이 · 반원 계단 · 부드러운 그림자.
+  - 부분: `floor`, `back`(옆벽도 여기 · 옛 `sides` 없앰), `keep`, Lv3 `midW`/`midE`, `tree0..`, `fount`, `south`. 나무 줄기 칸·분수 칸은 막힘 → `rules.js` 격자 3개 바뀜(문·정문 칸은 그대로).
+  - 화로(`palBrazier`)도 둥근 돌 화로로.
+  - scratchpad `tests/palace.js`: (16,6)이 나무가 돼서 길 검사를 (15,6)으로.
+- **꾸미기 NPC 이름:** 그림이 신사라서 '꾸미기 천사 루나' → **'꾸미기 신사 실크'** (game.js NPCS.stylist · 말 · 안내 글 · GAME_DESIGN.md). 선생님이 직접 색칠한 그림을 주면 대화창 얼굴로 넣기.
+- **페인트 통 도구 (선생님 그림 칠하기용, 게임 밖):** 아티팩트 '페인트 통 칠하기' = https://claude.ai/artifact/NY9GwKXmn1Mob9W4p8yRDi (원본 scratchpad `paint/index.html`). 선 그림 열기 → 통(틈 막기)·붓·지우개·스포이드 → PNG 저장(배경 투명 · 빈 곳 자르기).
+
 ### 12/10 밤 5: 왕궁 3단계 (사용자: "왕궁 레벨 오를수록 커지거든 · 깔끔하게 웅장한")
 - **그림 3장:** `client/assets/na/bld/palace1.png`(20×20) · `palace2.png`(24×24) · `palace3.png`(28×28). 만드는 코드 `tools/sprites/palace/compose_palace_lv.py <레벨> <폴더>` → 그림 + `palace<lv>_meta.json`(부분 위치·깃발·불빛·격자). 회색 돌 · 청록 높은 창 · 파란 원뿔 지붕 · 금 장식. 레벨이 오를수록 본관이 높아지고(Lv3 창 두 줄) 망루·화로·꽃밭이 늘고 Lv3엔 산울타리. 옛 `palace.png`는 지움.
 - **규칙:** `MPRules.PALACE.LV[1~3]` = 크기·본관 문·정문 칸·격자, `PALACE.of(lv)`. 화면 `PAL_ARTS`·`palGeo(p)`, 서버 `palG(p)`. `palFits`/`palAuto`가 레벨 크기로 검사. 레벨이 바뀌면 화면이 왕궁을 다시 그림.
