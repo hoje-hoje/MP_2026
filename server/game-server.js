@@ -578,7 +578,7 @@ wss.on('connection', (ws) => {
     if (!s) {
       if (m.t !== 'hello') return;
       const team = Math.max(1, Math.min(TEAM_MAX, parseInt(m.team, 10) || 1));
-      let token = typeof m.token === 'string' && state.accounts[m.token] ? m.token : null;
+      let token = typeof m.token === 'string' && Object.prototype.hasOwnProperty.call(state.accounts, m.token) && state.accounts[m.token] ? m.token : null;
       if (rosterOn()) { // 명단 로그인: 그 학번에 연결된 계정 + 로그인 버전이 맞아야
         const a0 = token && state.accounts[token], r0 = a0 && a0.sid && (state.roster || {})[a0.sid];
         if (!r0 || r0.token !== token || (m.lv | 0) !== (r0.lv | 0) || r0.banned) { send(ws, { t: 'needLogin', mode: 'roster', banned: !!(r0 && r0.banned) }); setTimeout(() => ws.close(4002, 'login'), 200); return; }
@@ -851,7 +851,8 @@ wss.on('connection', (ws) => {
         if (c.used) return send(ws, { t: 'redeem', ok: false, text: '이미 사용된 코드예요' });
         const n = world.nationOfPlayer(s.token), r = c.r || {};
         if (r.item) { // 12/10: 물건 쿠폰 → 내 가방
-          const left = MPRules.invAdd(ensureInv(s.acc), r.item, r.n | 0 || 1); if (left >= (r.n | 0 || 1)) return send(ws, { t: 'redeem', ok: false, text: '가방이 꽉 찼어요. 한 칸 비우고 다시 입력해 주세요' });
+          if (MPRules.invRoom(ensureInv(s.acc), r.item) < (r.n | 0 || 1)) return send(ws, { t: 'redeem', ok: false, text: '가방 자리가 모자라요. 칸을 비우고 다시 입력해 주세요 (코드는 그대로예요)' });
+          const left = MPRules.invAdd(ensureInv(s.acc), r.item, r.n | 0 || 1);
           c.used = { name: s.acc.name, nation: n ? n.name : '', ts: Date.now() }; dirty = true; send(ws, invMsg(s.acc)); send(ws, { t: 'redeem', ok: true, text: `받았어요: ${itemNameS(r.item)} ×${(r.n | 0 || 1) - left} (내 가방)` }); break; }
         if (r.pcoin || r.coin) { const v = (r.pcoin | 0) + (r.coin | 0); c.used = { name: s.acc.name, nation: n ? n.name : '', ts: Date.now() }; addPcoin(s, v, '쿠폰'); send(ws, { t: 'redeem', ok: true, text: `받았어요: 내 돈 +${v}` }); break; } // 개인 돈 (예전 '코인' 쿠폰도 개인 돈으로)
         if (!n) return send(ws, { t: 'redeem', ok: false, text: '나라에 들어간 뒤에 쓸 수 있어요' }); // 옛 쿠폰(병력·첩보)만
@@ -1494,9 +1495,10 @@ wss.on('connection', (ws) => {
         const nat = world.nationOfPlayer(s.token);
         if (kind === 'recruit' && !m.cancel && !nat) return send(ws, { t: 'err', text: '나라가 있어야 인재 모집을 올릴 수 있어요' });
         if (kind !== 'recruit' && !m.cancel && nat) return send(ws, { t: 'err', text: '이미 나라 있음 ➔ 인재 모집 올리기' });
-        let target = clean(m.target, 16);
+        if (!m.cancel && (s.acc.chatBan || 0) > Date.now()) return send(ws, { t: 'err', text: '🔇 선생님이 글쓰기를 막았어요' });
+        let target = filterBad(clean(m.target, 16));
         if (kind === 'naturalize' && !m.cancel) { const tn = Object.values(world.s.nations).find((n) => !n.dead && n.name === target); if (!tn) return send(ws, { t: 'err', text: '그런 나라가 없어요' }); }
-        if (kind === 'recruit') target = clean(m.target, 40); // 모집 한 줄 (예: 용병 2명, 퍼즐 잘하는 사람)
+        if (kind === 'recruit') target = filterBad(clean(m.target, 40)); // 모집 한 줄 (예: 용병 2명, 퍼즐 잘하는 사람)
         state.wander = state.wander.filter((w) => w.token !== s.token);
         if (!m.cancel) state.wander.push({ token: s.token, id: s.id, name: s.acc.name, kind, target, nation: nat ? nat.name : '', color: nat ? nat.color : '', ts: Date.now() });
         dirty = true;
@@ -1507,7 +1509,8 @@ wss.on('connection', (ws) => {
       }
       case 'boardPost': { // 하늘 신전 자유 게시판에 글 올리기 (한 사람 3개까지, 30초에 한 번)
         if (s.scene !== 'sky' || s.room !== 'temple') return;
-        const title = clean(m.title, 30), body = clean(m.body, 160); if (!title) return send(ws, { t: 'err', text: '제목을 적어 주세요' });
+        if ((s.acc.chatBan || 0) > Date.now()) return send(ws, { t: 'err', text: '🔇 선생님이 글쓰기를 막았어요' });
+        const title = filterBad(clean(m.title, 30)), body = filterBad(clean(m.body, 160)); if (!title) return send(ws, { t: 'err', text: '제목을 적어 주세요' });
         if (Date.now() - (s.acc.lastPost || 0) < 30e3) return send(ws, { t: 'err', text: '글은 30초에 하나씩 올릴 수 있어요' });
         state.board = state.board || []; if (state.board.filter((q) => q.tok === s.token).length >= 3) return send(ws, { t: 'err', text: '글은 1인 3개까지 ➔ 예전 글 지우기' });
         const nat = world.nationOfPlayer(s.token), asN = !!m.asNation && !!nat;
@@ -1746,7 +1749,8 @@ function adminStatus() {
   return {
     ok: true, now: Date.now(), bgm: state.settings.bgm || 'peace', bgmFiles: state.bgmFiles || [], kstDay: kstDay(), clock: gameClock(), clockMode: (state.clock || {}).mode || 'auto', doomDay: doomDay(), goneCount: Object.keys(world.s.gone).length, uptimeSec: Math.round((Date.now() - BOOT_AT) / 1000), storage: store ? store.kind : '없음',
     online: online.size, accounts: Object.keys(state.accounts).length, nations,
-    onlineList: [...online.values()].filter((o) => o.acc && o.acc.name).slice(0, 300).map((o) => { const n = world.nationOfPlayer(o.token); return { name: o.acc.name, nation: n ? n.name : '', sky: o.scene === 'sky' ? (o.room || '') : null, zone: o.scene === 'sky' || o.x == null ? 0 : zoneAtPx(o.x, o.y), jail: jailed(o.acc), admin: !!o.acc.admin }; }), // 12/10 현황: 지금 접속 중 + 어디 battles: world.s.battles.length, night: world.s.night,
+    onlineList: [...online.values()].filter((o) => o.acc && o.acc.name).slice(0, 300).map((o) => { const n = world.nationOfPlayer(o.token); return { name: o.acc.name, nation: n ? n.name : '', sky: o.scene === 'sky' ? (o.room || '') : null, zone: o.scene === 'sky' || o.x == null ? 0 : zoneAtPx(o.x, o.y), jail: jailed(o.acc), admin: !!o.acc.admin }; }), // 12/10 현황: 지금 접속 중 + 어디
+    battles: world.s.battles.length, night: world.s.night,
     lastResolved: state.lastResolved || null, testMode: testMode(), envTestMode: ENV_TEST_MODE, rosterLogin: rosterOn(), mailOn: mailOn(), mailFrom: MAIL_FROM, rosterCount: Object.keys(state.roster || {}).length, settings: state.settings, foundingOpen: foundingOpen(),
     foundingLastDay: FOUNDING_LAST_DAY, puzzles: bank().length, puzzleFile: path.basename(PUZZLE_FILE), samplePuzzlesOnly: SAMPLE_FILE && !state.puzzles.length, notice: state.notice || null, coupons,
     wander: state.wander.length,
@@ -2127,7 +2131,7 @@ async function adminOp(m) {
       for (const a of Object.values(state.accounts)) { a.solved = []; a.carry = null; a.arrests = null; a.jailUntil = 0; a.stunUntil = 0; a.mined = null; a.stoleAt = null; if (m.positions) { a.x = null; a.y = null; a.scene = 'ground'; a.room = null; } }
       for (const a of Object.values(state.accounts)) { a.hp = NUM.pvp.hp; a.frags = {}; a.side = null; a.notoriety = 0; a.arrestStack = 0; if (m.personal) { a.pcoin = 0; a.inv = MPRules.newInv(); INV_OK.add(a.inv); delete a.bag; delete a.tools; a.hats = {}; a.job = null; } }
       state.story = { frags: {} }; LOOT.clear(); trades.clear(); contracts.clear(); state.weather = null;
-      state.terrLog = []; state.landDaily = {}; state.natNames = {}; OWN_SNAP = null; for (const a of Object.values(state.accounts)) { a.stats = {}; a.contrib = {}; a.daysSeen = {}; a.cday = null; delete a.fog; FOG_BUF.delete(a); } for (const o of online.values()) o.fogT = null; // 통계·기여도·영역 기록·지도 안개도 새로 (1일차부터)
+      state.terrLog = []; state.landDaily = {}; state.natNames = {}; OWN_SNAP = null; for (const a of Object.values(state.accounts)) { a.stats = {}; a.contrib = {}; a.daysSeen = {}; a.cday = null; delete a.fog; FOG_BUF.delete(a); a.chatBan = 0; } CHAT_LOG.length = 0; for (const o of online.values()) o.fogT = null; // 통계·기여도·영역 기록·지도 안개도 새로 (1일차부터)
       if (m.accounts) { for (const k of Object.keys(state.accounts)) delete state.accounts[k]; state.emails = {}; for (const r of Object.values(state.roster || {})) { r.token = null; r.code = null; r.lv = (r.lv | 0) + 1; } }
       dirty = true; await saveState();
       console.log(`[관리자] 초기화 (계정 ${m.accounts ? '삭제' : '유지'}, 쿠폰 ${m.coupons ? '삭제' : '유지'})`);

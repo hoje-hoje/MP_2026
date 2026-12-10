@@ -70,6 +70,7 @@ tr.editing td { background: #fff1b8; }
 #sheetTabs button.on { background: #fff; font-weight: 700; border-color: var(--line); color: #000; position: relative; top: -2px; }
 body.tabbed main { padding-bottom: 70px; }
 main > .tabHide { display: none !important; }
+[hidden] { display: none !important; }
 /* 12/10 다시 정리: 글씨 크게 · 넓게 두 줄 · 위쪽 큰 탭 · 설명은 제목 아래 줄로 */
 body { font-size: 15px; }
 main { max-width: 1400px; grid-template-columns: repeat(auto-fit, minmax(540px, 1fr)); align-items: start; }
@@ -430,7 +431,7 @@ main > .wide, main > .danger-zone { column-span: all; }
   function say(text) { const el = $('msg'); el.textContent = text; el.hidden = false; clearTimeout(msgTimer); msgTimer = setTimeout(() => { el.hidden = true; }, 3500); }
   const JOBS = Object.assign({ '': '— 없음 —' }, Object.fromEntries(Object.entries(MPRules.JOBS).map(([k, j]) => [k, `${j.icon} ${j.name} · ${j.perk}`]))); // 직업 설명은 rules.js 하나에서
   let jobPlayers = [];
-  const drawJobs = () => { const q = ($('jobFind').value || '').trim(); $('jobList').innerHTML = jobPlayers.filter((p) => !q || p.name.includes(q) || (p.real || '').includes(q) || (p.email || '').includes(q)).map((p) => `<tr><td>${p.name}${p.real || p.email ? `<br><small class="muted">${p.real || ''} ${p.email ? '· ' + p.email.split('@')[0] : ''}</small>` : ''}</td><td>${p.nation ? `${p.king ? '👑 ' : ''}${esc(p.nation)}` : '<span class="muted">유랑민</span>'}</td><td>${p.online ? '🟢' : ''}</td><td>${fmt(p.pcoin || 0)}</td><td><select data-job="${p.name}">${Object.entries(JOBS).map(([k, v]) => `<option value="${k}" ${k === p.job ? 'selected' : ''}>${v}</option>`).join('')}</select></td><td><select data-pact="${esc(p.name)}"><option value="">관리 ▾</option><option value="rescue">🛟 집으로 보내기</option><option value="rename">✏ 닉네임 바꾸기</option><option value="chat">🔇 채팅 10분 막기</option>${p.nation && !p.king ? '<option value="king">👑 왕으로</option>' : ''}${p.nation ? '<option value="out">🚪 나라에서 빼기</option>' : ''}</select></td></tr>`).join(''); $('jobInfo').textContent = `${jobPlayers.length}명 · 직업 있음 ${jobPlayers.filter((p) => p.job).length}명`; };
+  const drawJobs = () => { const q = ($('jobFind').value || '').trim(); $('jobList').innerHTML = jobPlayers.filter((p) => !q || p.name.includes(q) || (p.real || '').includes(q) || (p.email || '').includes(q)).map((p) => `<tr><td>${esc(p.name)}${p.real || p.email ? `<br><small class="muted">${esc(p.real || '')} ${p.email ? '· ' + esc(p.email.split('@')[0]) : ''}</small>` : ''}</td><td>${p.nation ? `${p.king ? '👑 ' : ''}${esc(p.nation)}` : '<span class="muted">유랑민</span>'}</td><td>${p.online ? '🟢' : ''}</td><td>${fmt(p.pcoin || 0)}</td><td><select data-job="${esc(p.name)}">${Object.entries(JOBS).map(([k, v]) => `<option value="${k}" ${k === p.job ? 'selected' : ''}>${v}</option>`).join('')}</select></td><td><select data-pact="${esc(p.name)}"><option value="">관리 ▾</option><option value="rescue">🛟 집으로 보내기</option><option value="rename">✏ 닉네임 바꾸기</option><option value="chat">🔇 채팅 10분 막기</option>${p.nation && !p.king ? '<option value="king">👑 왕으로</option>' : ''}${p.nation ? '<option value="out">🚪 나라에서 빼기</option>' : ''}</select></td></tr>`).join(''); $('jobInfo').textContent = `${jobPlayers.length}명 · 직업 있음 ${jobPlayers.filter((p) => p.job).length}명`; };
   let rsRows = [];
   const fmtAgo = (t) => { if (!t) return '-'; const m = Math.round((Date.now() - t) / 60e3); return m < 1 ? '방금' : m < 60 ? m + '분 전' : m < 1440 ? Math.round(m / 60) + '시간 전' : Math.round(m / 1440) + '일 전'; };
   const drawRoster = () => { const q = ($('rsFind').value || '').trim(); const L = rsRows.filter((r) => !q || r.sid.includes(q) || r.name.includes(q) || (r.nick || '').includes(q));
@@ -530,7 +531,7 @@ main > .wide, main > .danger-zone { column-span: all; }
     e.preventDefault(); key = $('key').value.trim(); $('loginErr').textContent = '';
     try { await load(); ss.set('mpAdminKey', key); start(); } catch (err) { $('loginErr').textContent = err.message; }
   };
-  function start() { $('login').hidden = true; $('app').hidden = false; clearInterval(timer); timer = setInterval(() => load().catch(() => {}), 10000); loadPz().catch(() => {}); }
+  function start() { $('login').hidden = true; $('app').hidden = false; setTimeout(() => window.dispatchEvent(new Event('adminlogin')), 0); clearInterval(timer); timer = setInterval(() => load().catch(() => {}), 10000); loadPz().catch(() => {}); }
 
   // 12/10: 물건 목록 (rules.js) · 물건 주기 · 안개 · 맵 초기화 두 번째 버튼
   const R0 = window.MPRules || {}, ITEMS = [].concat(Object.entries(R0.MATS || {}).map(([k, v]) => ['재료', k, v.name]), Object.entries(R0.TOOL_ITEMS || {}).map(([k, v]) => ['도구', k, v.name]), Object.entries(R0.FISH || {}).map(([k, v]) => ['물고기', 'fi_' + k, v.name]));
@@ -859,7 +860,7 @@ main > .wide, main > .danger-zone { column-span: all; }
     const els = [...new Set(D.magic.map((m) => m.el))]; const sel = $('mgEl'), cur = sel.value; sel.innerHTML = '<option value="">전체</option>' + els.map((e) => { const m = D.magic.find((x) => x.el === e); return `<option value="${e}">${m.elName}</option>`; }).join(''); sel.value = cur;
     tune.num = tune.num || {}; paintNum(); { const g = (k) => { const d = (D.num || []).find((x) => x.k === k); return d ? (tune.num[k] != null ? tune.num[k] : d.def) : 0; }; if ($('ruleOre')) $('ruleOre').textContent = `산에서 철 ${Math.round(g('mineOreMon') * 1000) / 10}% (보통 ${Math.round(g('mineOre') * 1000) / 10}%)`; } paintFish(); paintMagic(); }
   const numShow = (d, v) => d.pct ? Math.round(v * 1000) / 10 + '%' : v + (d.unit ? ' ' + d.unit : '');
-  function paintNum() { $('numT').innerHTML = (D.num || []).map((d) => { const v = tune.num[d.k]; const cur = v != null ? v : d.def; return `<tr><td>${d.name}</td><td class="num"><b>${numShow(d, cur)}</b></td><td><input id="nu_${d.k}" type="number" step="any" min="${d.pct ? d.min * 100 : d.min}" max="${d.pct ? d.max * 100 : d.max}" style="width:90px" placeholder="${d.pct ? d.def * 100 : d.def}" value="${v != null ? (d.pct ? Math.round(v * 1000) / 10 : v) : ''}"> ${d.unit}</td><td class="num muted">${numShow(d, d.def)}</td></tr>`; }).join(''); }
+  function paintNum() { $('numT').innerHTML = (D.num || []).map((d) => { const v = tune.num[d.k]; const cur = v != null ? v : d.def; return `<tr><td>${d.name}</td><td class="num"><b>${numShow(d, cur)}</b></td><td><input id="nu_${d.k}" type="number" step="any" min="${d.pct ? d.min * 100 : d.min}" max="${d.pct ? d.max * 100 : d.max}" style="width:90px" placeholder="${d.pct ? Math.round(d.def * 1000) / 10 : d.def}" value="${v != null ? (d.pct ? Math.round(v * 1000) / 10 : v) : ''}"> ${d.unit}</td><td class="num muted">${numShow(d, d.def)}</td></tr>`; }).join(''); }
   const save = async (msgId) => { const fish = {}; for (const f of D.fish) { const v = $('fw_' + f.k).value; if (v !== '') fish[f.k] = +v; } tune.fish = fish;
     const r = await api({ op: 'tuneSet', tune }); $(msgId).textContent = r.ok ? '저장했어요 · 접속한 학생에게 바로 적용' : '저장 실패'; setTimeout(() => { $(msgId).textContent = ''; }, 3000); load(); };
   $('numSave').onclick = () => { const num = {}; for (const d of D.num || []) { const v = $('nu_' + d.k).value; if (v !== '') num[d.k] = d.pct ? +v / 100 : +v; } tune.num = num; save('numMsg'); };
@@ -868,7 +869,7 @@ main > .wide, main > .danger-zone { column-span: all; }
   $('fishReset').onclick = () => { for (const f of D.fish) $('fw_' + f.k).value = ''; odds(); };
   $('mgReset').onclick = () => { if (!confirm('마법 쿨타임·마나를 전부 기본값으로 돌릴까요?')) return; tune.magic = {}; save('mgMsg'); };
   $('mgEl').onchange = paintMagic;
-  load().catch(() => {});
+  load().catch(() => {}); addEventListener('adminlogin', () => load().catch(() => {}));
 })();
 </script>
 <script>
@@ -917,7 +918,7 @@ main > .wide, main > .danger-zone { column-span: all; }
   };
   for (const [id, label] of TABS) { const b = document.createElement('button'); b.type = 'button'; b.dataset.id = id; b.textContent = label; b.onclick = () => show(id); bar.appendChild(b); }
   header.after(bar); bar.after(desc);
-  const stick = () => { bar.style.top = header.offsetHeight + 'px'; }; stick(); addEventListener('resize', stick); setTimeout(stick, 500);
+  const stick = () => { bar.style.top = header.offsetHeight + 'px'; }; stick(); addEventListener('resize', stick); setTimeout(stick, 500); addEventListener('adminlogin', stick); if (window.ResizeObserver) new ResizeObserver(stick).observe(header);
   window.MP_ADMIN_TAB = show;
   show(TABS.some((t) => t[0] === cur) ? cur : 'now');
 })();
