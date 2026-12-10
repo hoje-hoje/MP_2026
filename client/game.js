@@ -1716,15 +1716,6 @@
   TOOL.hoe = { pv: [2, 12], px: ['SSS.', '..S.', '..b.', '..b.', '..b.', '..b.', '..b.', '..b.'] }; TOOL.hoe.cv = pxRows(TOOL.hoe.px, TPAL);
   for (const [k, f] of [['axe', 'iron_axe'], ['pick', 'iron_pick'], ['shovel', 'iron_shovel'], ['hoe', 'iron_hoe']]) { const im = new Image(); im.onload = () => { const c = document.createElement('canvas'); c.width = im.width; c.height = im.height; c.getContext('2d').drawImage(im, 0, 0); Object.assign(TOOL[k], { cv: c, pv: [2, im.height - 2], diag: true }); }; im.src = `assets/tools/${f}.png`; }
   const ACT_TOOL = { chop: 'axe', hit: 'axe', mine: 'pick', dig: 'pick', fish: 'rod', farm: 'shovel', till: 'hoe', water: 'can' };
-  function drawHeldOn(g, o) { // 손에 든 도구 (가방 그림 그대로 2배): 바꾸면 바로 보임
-    const id = o === player ? (heldQ() || {}).id : o.held; if (!id) return; const im = TOOL_IM[id] || jobToolCv(id);
-    const face = o.face | 0, side = face === 2 ? -1 : 1, up = face === 1, down = face === 0;
-    if (!im) { if (MPRules.TOOL_ITEMS[id]) return; const ic = lootArt(id), hx2 = Math.round(o.x + (up ? -12 : down ? 12 : 12 * side)), hy2 = Math.round(o.y - (up ? 30 : 26)); // 재료·물고기 등: 손 앞에 작게
-      const p2 = g.imageSmoothingEnabled; g.imageSmoothingEnabled = false; g.drawImage(ic, hx2 - 10, hy2 - 10, 20, 20); g.imageSmoothingEnabled = p2; return; }
-    const hx = Math.round(o.x + (up ? -13 : down ? 13 : 11 * side)), hy = Math.round(o.y - (up ? 14 : 12)), w = im.width * 2, h = im.height * 2;
-    const p = g.imageSmoothingEnabled; g.imageSmoothingEnabled = false; g.save(); g.translate(hx, hy); if (side < 0 || up) g.scale(-1, 1);
-    g.drawImage(im, -Math.round(w * 0.25), -h + 6, w, h); g.restore(); g.imageSmoothingEnabled = p;
-  }
   function drawToolOn(g, o, act, t) { // o = 캐릭터 (x, y는 발), 캐릭터 48px(3배) 기준 손 위치
     const need = ACT_TOOL[act], hid = o === player ? (heldQ() || {}).id : o.held, ht = hid && MPRules.TOOL_ITEMS[hid];
     if (!ht || ht.tool !== need) return; // 손에 든 도구가 맞을 때만 그림 (맨손이면 도구 안 나옴)
@@ -1906,7 +1897,7 @@
       else if (w === 'bow' || w === 'magic') { push = Math.sin(Math.min(1, swing / 0.2) * Math.PI) * (w === 'bow' ? -3 : 4); ang = w === 'magic' ? 0.35 + Math.sin(Math.min(1, swing / 0.25) * Math.PI) * 0.9 : 0; }
       else if (o.swingLv && w === 'sword') ang = swing * 26;
       else { const k = Math.min(1, swing / 0.18), [s0, s1] = w === 'axe' ? [-2, 2.4] : w === 'dagger' ? [-1, 1.8] : [-1.4, 2.2]; ang = s0 + (s1 - s0) * (1 - Math.pow(1 - k, 3)); }
-    } // 평소엔 손에 들고 다님 (관리자 전투 실험실처럼)
+    } // 평소엔 안 그림 (drawHand: 칠 때·모을 때만)
     g.save(); g.translate(Math.round(hx), Math.round(hy)); if (side < 0) g.scale(-1, 1); g.rotate(S.noRot ? 0 : ang); g.translate(w === 'spear' || S.noRot ? push : 0, 0);
     if (chg >= 0.99) { g.shadowColor = '#fff2a8'; g.shadowBlur = 8; }
     g.scale(3, 3); const p = g.imageSmoothingEnabled; g.imageSmoothingEnabled = false; g.drawImage(S.cv, -S.pv[0], -S.pv[1]); g.imageSmoothingEnabled = p; g.restore();
@@ -5710,7 +5701,7 @@
         if (down) ctx.globalAlpha = 0.35; else if (inv && Math.floor(performance.now() / 90) % 2) ctx.globalAlpha = 0.5;
         const hid0 = o === player ? (heldQ() || {}).id : o.held, JT0 = hid0 && MPRules.TOOL_ITEMS[hid0] && MPRules.TOOL_ITEMS[hid0].w ? MPRules.TOOL_ITEMS[hid0] : null;
         const wpn = JT0 ? JT0.w : o === player ? myWeapon() : remWeapon(o), act = o === player ? curAct() : o.act, nowT = performance.now();
-        const drawHand = (G) => { if (JT0 && !((o.swing && nowT - o.swing < 280) || (o === player && ATK.down))) drawHeldOn(G, o); else { drawWeaponOn(G, o, wpn, t); if (!JT0) drawHeldOn(G, o); } }; // 직업 도구: 평소엔 도구 그림, 휘두를 때만 무기
+        const drawHand = (G) => { const sw = o.swing ? (nowT - o.swing) / 1000 : 9; if (sw < 0.4 || (o === player && atkCharge() >= 0)) drawWeaponOn(G, o, wpn, t); }; // 12/10 사용자: 손에 늘 들고 다니기 ✋ → 칠 때만 잠깐 보임 (든 것은 R 버튼 그림)
         const hk = o.hitAt ? Math.max(0, 1 - (nowT - o.hitAt) / 200) : 0, ox = o.x, oy = o.y; if (hk > 0) { o.x += o.hitDx * 9 * hk; o.y += o.hitDy * 6 * hk; } // 맞으면 뒤로 밀림
         const atkPose = o.swing && nowT - o.swing < 260;
         const sk = sinkSmooth(o), wl = o.y - 2 - sk * 34, body = () => { // 물에 잠긴 부분은 반투명 → 깊을수록 흐려져 안 보임
