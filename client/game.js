@@ -1752,6 +1752,7 @@
     if (FISHING.phase === 'wait' && now >= FISHING.biteAt) { // 입질! 타이밍 바
       const rain = WEATHER === 'rain', g = rain ? 0.17 : 0.13;
       FISHING.phase = 'bite'; FISHING.bt = now; void g;
+      if (FISHING.skip) { FISHING.on = false; ws.send(JSON.stringify({ t: 'fishCatch', grade: 'skip' })); toast('🎣 낚시꾼 솜씨! 문제 없이 낚아 올렸어요'); return; }
       showQuiz(rain ? '🎣 입질! (비 오는 날 · 시간 넉넉) 정답을 골라 낚아 올려요' : '🎣 입질! 정답을 골라 낚아 올려요', rain ? 8000 : 6000, (grade) => {
         FISHING.on = false; ws.send(JSON.stringify({ t: 'fishCatch', grade })); if (grade === 'perfect') toast('✨ 완벽! 귀한 물고기가 잘 잡혀요');
       });
@@ -3661,6 +3662,8 @@
         const [mx, my] = shape === '1' ? [Math.floor(player.x / TILE), Math.floor(player.y / TILE)] : [fx, fy], f = TILES[my * W + mx], have = myView.me.items[B.id] || 0, where = shape === '1' ? '발밑에' : '앞에';
         if (ownerOf(terrAt(mx, my)) !== MY_NID) return { kind: 'info', text: '농사는 우리 땅에서만 해요' };
         if (B.cat !== 'farm' && !MY_TOOLS.shovel) return { kind: 'info', text: TOOL_HINT('shovel') };
+        if (B.cat !== 'farm') { const wh = wideFarm('harvest'); if (wh.length > 1) return { kind: 'harvest', tiles: wh, text: `🌱 넓게 수확 ${wh.length}칸 (정원사 ${gardenN('harvest')}×${gardenN('harvest')}) (E)` }; }
+        if (B.cat === 'seed' && have) { const wp = wideFarm('plant', have); if (wp.length > 1) return { kind: 'plant', tiles: wp, text: `🌱 ${B.name} 넓게 심기 ${wp.length}칸 (정원사 ${gardenN('plant')}×${gardenN('plant')}) · 남은 ${have}개` }; }
         if (f && f.k === 'farm' && f.n === MY_NID && f.crop && cropStage(f.crop) === 3) return { kind: 'harvest', tiles, text: `${CROPS[f.crop.c].name} 수확하기 (E)` };
         if (B.cat === 'farm') {
           if (f && f.k === 'farm' && f.n === MY_NID && !f.crop) return { kind: 'pickup', tiles, text: `${shape === '1' ? '발밑' : '앞'} 밭 거두기 (E)` };
@@ -3714,7 +3717,7 @@
     }
     if (MY_NID) for (const [hx, hy] of [[Math.floor(ptx), Math.floor(pty)], [fx, fy]]) { // 발밑·앞의 우리 밭: 수확 / 남은 시간
       const f = TILES[hy * W + hx]; if (!f || f.k !== 'farm' || f.n !== MY_NID || !f.crop) continue;
-      if (cropStage(f.crop) === 3) return MY_TOOLS.shovel ? { kind: 'harvest', tiles: [[hx, hy]], text: `${CROPS[f.crop.c].name} 수확하기 (E)` } : { kind: 'info', text: `${CROPS[f.crop.c].name} 다 자람 · ${TOOL_HINT('shovel')}` };
+      if (cropStage(f.crop) === 3) return MY_TOOLS.shovel ? (() => { const wh = wideFarm('harvest'); return wh.length > 1 ? { kind: 'harvest', tiles: wh, text: `🌱 넓게 수확 ${wh.length}칸 (정원사 ${gardenN('harvest')}×${gardenN('harvest')}) (E)` } : { kind: 'harvest', tiles: [[hx, hy]], text: `${CROPS[f.crop.c].name} 수확하기 (E)` }; })() : { kind: 'info', text: `${CROPS[f.crop.c].name} 다 자람 · ${TOOL_HINT('shovel')}` };
       if (hx === Math.floor(ptx) && hy === Math.floor(pty)) return { kind: 'info', text: `${CROPS[f.crop.c].name} 자라는 중 · ${fmtLeft(f.crop.d - (Date.now() - f.crop.at))} 남음${f.crop.w ? ' · 💧수로' : ''}${f.crop.f ? ' · 🌿비료' : ''}` };
     }
     { const fe = TILES[fy * W + fx], wet = (tileAt(fx, fy) === T.WATER && !(fe && fe.k === 'bridge')) || (fe && fe.k === 'water'); if (wet && ONLINE && !build.on && MY_TOOLS.can && MY_CAN < MPRules.GARDEN.canMax && !MY_ADMIN) return { kind: 'fillCan', x: fx, y: fy, text: `💧 물뿌리개 채우기 (E) · 지금 ${MY_CAN}/${MPRules.GARDEN.canMax}` }; }
@@ -3759,6 +3762,11 @@
   const build = { on: false, id: 'f_stone', tab: 'all', shape: '1' };
   const SHAPE_NAME = { 1: '1칸', h3: '가로 3칸', v3: '세로 3칸', s3: '3×3' };
   // 설치 모양: 바라보는 방향으로는 앞으로 뻗고, 옆 방향은 가운데 맞춤
+  function gardenN(kind) { const J = MPRules.JOBS.gardener; return MY_JOB === 'gardener' && MY_JS >= 2 ? (kind === 'harvest' ? J.harvestN : J.plantN)[MY_JS - 1] : 0; } // 정원사 각성2·3: 넓게 수확·심기
+  function wideFarm(kind, max = 999) { const N = gardenN(kind), out = []; if (!N || !MY_NID) return out; const cx = Math.floor(player.x / TILE), cy = Math.floor(player.y / TILE), h0 = Math.floor((N - 1) / 2);
+    for (let y = cy - h0; y < cy - h0 + N; y++) for (let x = cx - h0; x < cx - h0 + N; x++) { if (x < 0 || y < 0 || x >= W) continue; const f = TILES[y * W + x]; if (!f || f.k !== 'farm' || f.n !== MY_NID) continue;
+      if (kind === 'harvest' ? f.crop && cropStage(f.crop) === 3 : !f.crop) { out.push([x, y]); if (out.length >= max) return out; } }
+    return out; }
   function shapeTiles() {
     const cat = (BUILD_BY[build.id] || {}).cat, shape = cat === 'trap' || cat === 'deco' || cat === 'fert' ? '1' : build.shape;
     if ((cat === 'floor' || cat === 'farm' || cat === 'seed' || cat === 'fert') && shape === '1') return [[Math.floor(player.x / TILE), Math.floor(player.y / TILE)]]; // 바닥·밭·씨앗 1칸은 발밑, 여러 칸은 앞으로
@@ -4361,7 +4369,7 @@
       case 'contractDone': contractDone(m); break;
       case 'contractEnd': contractEnd(m); break;
       case 'tools': if (m.pcoin != null) { MY_PCOIN = m.pcoin; renderInv(); } MY_TOOLS = m.tools || {}; toast(m.text); SND.play('coin'); if (!$('shopBox').hidden) renderShop(); if (!$('craftBox').hidden) openCraft(); break;
-      case 'fishBite': if (FISHING.on) FISHING.biteAt = performance.now() + m.wait; break;
+      case 'fishBite': if (FISHING.on) { FISHING.biteAt = performance.now() + m.wait; FISHING.skip = !!m.skip; } break;
       case 'fished': stopFishing(); toast(m.text); if (m.fish) { FISHPOP = { kind: m.fish, t0: performance.now() }; SND.play('coin'); } break;
       case 'needLogin': try { localStorage.removeItem('mp2026.token'); localStorage.removeItem('mp2026.lv'); } catch (e) { /* 막힘 */ } if (m.mode === 'roster') showRoster(m.banned ? '이 계정은 쓸 수 없어요. 선생님께 말해 주세요' : m.text || ''); else showLogin(); break;
       case 'board': BOARD = m.posts || []; renderBoard(); break;
@@ -5316,7 +5324,7 @@
     if (room ? (EDIT.on || room.inside ? roomBlocked(room, nx, ny) : skyBlocked(room, nx, ny)) : ((blocked(nx, ny) && !swimmable(nx, ny)) || heightBlocked(cx, cy, nx, ny))) { player.x = cx * TILE + 16; player.y = cy * TILE + 16; player.moving = false; return; }
     step.on = true; step.t = 0;
     step.fx = player.x; step.fy = player.y; step.tx = nx * TILE + 16; step.ty = ny * TILE + 16;
-    step.dur = (keys.has('shift') && canTp() ? 0.04 : STEP) / (room ? 1 : speedAt(nx, ny)) * (player.carry ? 1.25 : 1); // 훔친 걸 들면 느려짐
+    step.dur = (keys.has('shift') && canTp() ? 0.04 : STEP) / (room ? 1 : speedAt(nx, ny)) / ((MY_JOB && MPRules.JOBS[MY_JOB].speed) || 1) * (player.carry ? 1.25 : 1); // 훔친 걸 들면 느려짐
     player.moving = true;
   }
 

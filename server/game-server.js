@@ -1106,13 +1106,15 @@ wss.on('connection', (ws) => {
         const fk = jobOf(s) === 'fisher' ? MPRules.JOBS.fisher.fishMul : 1, perDay = NUM.fishPerDay * fk; // 어부: 2배
         if (s.acc.fished.n >= perDay) return send(ws, { t: 'err', text: `오늘은 물고기를 ${perDay}마리 다 잡았어요 · 내일 또!` });
         const rain = curWeather() === 'rain', [a, b] = NUM.fishBite, wait = (a + Math.random() * (b - a)) * (rain ? NUM.fishRainK : 1) / fk * 1000;
-        s.fishing = { at: now() + wait, rain }; send(ws, { t: 'fishBite', wait: Math.round(wait), rain });
+        const skip = jobOf(s) === 'fisher' && Math.random() < (MPRules.JOBS.fisher.skipQ[jobSt(s) - 1] || 0); // 낚시꾼 각성2·3: 30%·60% 문제 없이 낚기
+        s.fishing = { at: now() + wait, rain, skip }; send(ws, { t: 'fishBite', wait: Math.round(wait), rain, skip: skip || undefined });
         break;
       }
       case 'fishCatch': { // 타이밍 결과: perfect / good / miss
         const n = world.nationOfPlayer(s.token); const F = s.fishing; s.fishing = null;
         if (!n || !F) return; const late = now() - F.at;
         if (late < -250 || late > 10000) return send(ws, { t: 'fished', fish: null, text: '물고기가 도망갔어요…' }); // 수학 문제 푸는 시간 (최대 8초)
+        if (m.grade === 'skip' && F.skip) m.grade = 'good';
         if (m.grade !== 'perfect' && m.grade !== 'good') return send(ws, { t: 'fished', fish: null, text: '아깝다! 놓쳤어요' });
         const list = Object.entries(FISH).map(([k, f]) => [k, f.w * (f.rare ? (F.rain ? 1.5 : 1) * (m.grade === 'perfect' ? 1.6 : 1) : 1)]);
         let r = Math.random() * list.reduce((a, [, w]) => a + w, 0), pick = list[0][0]; for (const [k, w] of list) { if ((r -= w) <= 0) { pick = k; break; } }
@@ -1130,12 +1132,13 @@ wss.on('connection', (ws) => {
         const n = world.nationOfPlayer(s.token); if (!n) return send(ws, { t: 'err', text: '나라가 있어야 농사지을 수 있어요' });
         if (!needTool(s, 'shovel')) return send(ws, { t: 'err', text: '삽 필요 ➔ 가방 🔨 만들기' });
         n.items = normItems(n.items);
-        const list = (Array.isArray(m.tiles) ? m.tiles.slice(0, 9) : [[m.x, m.y]]).map((q) => [q[0] | 0, q[1] | 0]);
+        const GJ = MPRules.JOBS.gardener, gN = jobOf(s) === 'gardener' && m.t !== 'fert' ? (m.t === 'harvest' ? GJ.harvestN : GJ.plantN)[jobSt(s) - 1] || 3 : 3, reach = gN > 3 ? (Math.ceil((gN - 1) / 2) + 0.5) * Math.SQRT2 + 1 : 2.4; // 정원사 각성2·3: 10×10 · 15×15 수확 / 20×20 심기
+        const list = (Array.isArray(m.tiles) ? m.tiles.slice(0, gN * gN) : [[m.x, m.y]]).map((q) => [q[0] | 0, q[1] | 0]);
         const B = BUILD_BY[String(m.id || '')];
         let done = 0, why = '', got = {};
         for (const [x, y] of list) {
           const i = tileIdx(x, y), e = world.s.tiles[i];
-          if (!nextTo(s, x, y, 2.4)) { why = '너무 멀어요'; continue; }
+          if (!nextTo(s, x, y, reach)) { why = '너무 멀어요'; continue; }
           if (!e || e.k !== 'farm' || e.n !== n.id) { why = '우리 밭에만 할 수 있어요'; continue; }
           if (m.t === 'plant') {
             if (!B || B.cat !== 'seed') return;
