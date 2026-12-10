@@ -1471,10 +1471,27 @@
     else if (ART.chars) g.drawImage(ART.chars, (k % CHARS.cols) * 64, Math.floor(k / CHARS.cols) * 112, 16, 16, 28, 34, 64, 64);
     g.drawImage(HALO, 0, 0, 8, 3, 36, 8, 48, 18);
   }
+  function talkPortrait(cv, npc) { // 대화창 큰 얼굴 (닌자 어드벤처 얼굴 CC0 확대) + 금 아치 액자 · 진홍 배경 · 날개 · 고리
+    const g = cv.getContext('2d'), W2 = cv.width, H2 = cv.height, R = (c, x, y, w, h) => { g.fillStyle = c; g.fillRect(x, y, w, h); }; g.imageSmoothingEnabled = false; g.clearRect(0, 0, W2, H2);
+    const fx = 14, fy = 22, fw = W2 - 28, fh = H2 - 30, arch = (x, y, w, h) => { g.beginPath(); g.moveTo(x, y + h); g.lineTo(x, y + w / 2); g.arc(x + w / 2, y + w / 2, w / 2, Math.PI, 0); g.lineTo(x + w, y + h); g.closePath(); };
+    arch(fx - 6, fy - 6, fw + 12, fh + 10); g.fillStyle = '#1a0609'; g.fill(); arch(fx - 4, fy - 4, fw + 8, fh + 6); const gg = g.createLinearGradient(0, fy, 0, fy + fh); gg.addColorStop(0, '#fff0a8'); gg.addColorStop(0.5, '#e3b04a'); gg.addColorStop(1, '#8a5c1c'); g.fillStyle = gg; g.fill();
+    arch(fx, fy, fw, fh); const bg = g.createRadialGradient(W2 / 2, fy + fh * 0.42, 6, W2 / 2, fy + fh * 0.5, fw * 0.75); bg.addColorStop(0, '#9a3346'); bg.addColorStop(0.55, '#4d1422'); bg.addColorStop(1, '#1e060c'); g.fillStyle = bg; g.fill();
+    g.save(); arch(fx, fy, fw, fh); g.clip();
+    g.globalAlpha = 0.18; g.fillStyle = '#ffd76a'; for (let i = 0; i < 7; i++) { const a = -Math.PI / 2 + (i - 3) * 0.32; g.beginPath(); g.moveTo(W2 / 2, fy + fh * 0.4); g.lineTo(W2 / 2 + Math.cos(a - 0.07) * 160, fy + fh * 0.4 + Math.sin(a - 0.07) * 160); g.lineTo(W2 / 2 + Math.cos(a + 0.07) * 160, fy + fh * 0.4 + Math.sin(a + 0.07) * 160); g.fill(); } g.globalAlpha = 1; // 뒤 빛줄기
+    g.drawImage(WING, 0, 0, 14, 11, fx - 6, fy + 54, 56, 44); g.save(); g.translate(W2, 0); g.scale(-1, 1); g.drawImage(WING, 0, 0, 14, 11, fx - 6, fy + 54, 56, 44); g.restore();
+    const k = Math.max(0, CHARS.names.indexOf(npc.ch)), S = 3.2, sz = Math.round(40 * S);
+    if (ART.faces) g.drawImage(cleanFace(k), 0, 0, 40, 40, Math.round(W2 / 2 - sz / 2), fy + fh - sz - 6, sz, sz);
+    else if (ART.chars) g.drawImage(ART.chars, (k % CHARS.cols) * 64, Math.floor(k / CHARS.cols) * 112, 16, 16, W2 / 2 - 56, fy + fh - 106, 112, 112);
+    const sh = g.createLinearGradient(0, fy + fh - 20, 0, fy + fh); sh.addColorStop(0, 'rgba(36,10,18,0)'); sh.addColorStop(1, 'rgba(36,10,18,0.8)'); g.fillStyle = sh; g.fillRect(fx, fy + fh - 20, fw, 20); // 아래는 상자 색으로 스며듦
+    g.restore();
+    g.drawImage(HALO, 0, 0, 8, 3, W2 / 2 - 16, 6, 32, 12);
+    R('#1a0609', fx - 8, fy + fh + 2, fw + 16, 6); R('#e3b04a', fx - 6, fy + fh + 2, fw + 12, 3); R('#fff0a8', fx - 6, fy + fh + 2, fw + 12, 1); // 액자 아래 받침
+    for (const x of [fx - 2, fx + fw + 2]) { R('#1a0609', x - 4, fy + fh - 10, 8, 10); R('#ffe08a', x - 3, fy + fh - 9, 6, 6); }
+  }
   function openTalk(id) {
     const npc = NPCS[id]; TALK.npc = id; TALK.i = 0;
     $('talkName').textContent = npc.name; $('talkName').style.background = npc.color;
-    facePortrait($('talkFace'), npc); showTalkLine(); $('talk').hidden = false; SND.play('ok');
+    talkPortrait($('talkFace'), npc); showTalkLine(); $('talk').hidden = false; SND.play('ok');
   }
   function showTalkLine() { // 스페이스(또는 E·클릭)로 다음 줄, 마지막 줄에서 누르면 대화 끝 (다시 말 걸면 처음부터)
     const npc = NPCS[TALK.npc], lines = npc.from && DAY < npc.from ? npc.closed : npc.lines;
@@ -1486,7 +1503,7 @@
     if (npc.rules) btn.push(['📖 게임 방법', () => { closeTalk(); openGuide(); }]);
     if (npc.desk) btn.push(['등록 창구', () => { closeTalk(); $('wanderMsg').textContent = '나라가 없다면 여기서 등록하세요.'; renderWander(); $('wanderBox').hidden = false; }]);
     btn.push(['잘 있어요', closeTalk]);
-    const box = $('talkBtns'); box.innerHTML = ''; btn.forEach(([label, fn], k) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = label; if (k === 0 && btn.length > 1) b.className = 'main'; b.onclick = (e) => { e.stopPropagation(); fn(); }; box.appendChild(b); });
+    const box = $('talkBtns'); box.innerHTML = ''; btn.forEach(([label, fn], k) => { const b = document.createElement('button'), sp = document.createElement('span'); b.type = 'button'; sp.textContent = label; b.appendChild(sp); if (k === 0 && btn.length > 1) b.className = 'main'; b.onclick = (e) => { e.stopPropagation(); fn(); }; box.appendChild(b); }); // 오른쪽 위 깃발 선택지
   }
   function talkNext() { if (!TALK.npc) return; if (TALK.i >= TALK.lines.length - 1) closeTalk(); else { TALK.i++; showTalkLine(); SND.play('ok'); } }
   function closeTalk() { $('talk').hidden = true; TALK.npc = null; }
