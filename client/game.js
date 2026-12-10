@@ -1623,6 +1623,10 @@
   function nearCanal(x, y) { for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) { const e = TILES[(y + dy) * W + x + dx]; if (e && (e.k === 'water' || e.canal)) return true; } return false; }
   const cropStage = (cr) => { const k = (Date.now() - cr.at) / cr.d; return k >= 1 ? 3 : k >= 0.6 ? 2 : k >= 0.25 ? 1 : 0; };
   function px2(g, x, y, c, w = 2, h = 2) { g.fillStyle = c; g.fillRect(Math.round(x), Math.round(y), w, h); }
+  function cropMark(g, x, y, cr, t) { // 황금 작물 = 금빛 반짝 · 정원사 각성3이 심은 작물 = 빨간 다이아 (JOBS.md 2-3)
+    if (cr.g) { for (let q = 0; q < 3; q++) { const ph = (t * 0.8 + q / 3) % 1, k = Math.floor(t * 0.8 + q / 3), sx = Math.round(x + Math.sin(q * 2.1 + k * 1.9) * 8), sy = Math.round(y - 8 - ph * 12 - q * 2); g.globalAlpha = Math.sin(ph * Math.PI); g.fillStyle = '#ffe27a'; g.fillRect(sx - 2, sy, 5, 1); g.fillRect(sx, sy - 2, 1, 5); } g.globalAlpha = 1; }
+    if (cr.k) { const cy = Math.round(y - 30 + Math.sin(t * 3) * 1.5); g.fillStyle = '#e8364f'; g.fillRect(x - 1, cy - 3, 2, 1); g.fillRect(x - 2, cy - 2, 4, 3); g.fillRect(x - 1, cy + 1, 2, 1); g.fillStyle = '#ffd0da'; g.fillRect(x - 1, cy - 2, 1, 1); }
+  }
   function drawCrop(g, x, y, c, st, t = 0) { // x = 칸 가운데, y = 칸 아래쪽
     const sway = st > 0 ? Math.round(Math.sin(t * 2 + x * 0.1)) : 0, G = '#5fbf6a', GD = '#3f9a52';
     if (st === 0) { px2(g, x - 4, y - 10, '#5a3c24', 8, 3); px2(g, x - 1, y - 12, '#e8d9a8'); return; } // 씨앗 자리
@@ -5547,7 +5551,7 @@
     for (let ty = ty0; ty <= ty1; ty++) for (let tx = tx0; tx <= tx1; tx++) {
       const i = ty * W + tx, e = TILES[i];
       if (e && e.k === 'sapling' && e.tree) list.push({ x: tx * TILE + 16, y: ty * TILE + 30, draw: (g, X, Y) => drawSapling(g, e.tree, tx, ty, X, Y, t) });
-      if (e && e.k === 'farm' && e.crop) list.push({ x: tx * TILE + 16, y: ty * TILE + 30, draw: (g, X, Y) => drawCrop(g, X, Y, e.crop.c, cropStage(e.crop), performance.now() / 1000) });
+      if (e && e.k === 'farm' && e.crop) list.push({ x: tx * TILE + 16, y: ty * TILE + 30, draw: (g, X, Y) => { const tt = performance.now() / 1000; if (e.crop.g) { g.fillStyle = `rgba(255,214,80,${0.3 + Math.sin(tt * 2.5) * 0.1})`; g.fillRect(X - 12, Y - 7, 24, 5); g.fillRect(X - 8, Y - 9, 16, 9); } drawCrop(g, X, Y, e.crop.c, cropStage(e.crop), tt); if (e.crop.g || e.crop.k) cropMark(g, X, Y, e.crop, tt); } });
       if (e && (e.k === 'wall' || e.k === 'deco')) list.push({ x: tx * TILE + 16, y: ty * TILE + 30, draw: (g, X, Y) => { drawBuild(g, X, Y, e); drawHpBar(g, X, Y, e, i); } });
       if (MY_TRAPS.has(i)) list.push({ x: tx * TILE + 16, y: ty * TILE + 4, draw: (g, X, Y) => drawTrap(g, X, Y + 24) });
       const pr = GPROPS.get(i); if (pr) list.push({ x: tx * TILE + 16, y: ty * TILE + 30, draw: (g, X, Y) => drawProp(g, pr.r, X, Y) });

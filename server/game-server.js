@@ -1119,8 +1119,9 @@ wss.on('connection', (ws) => {
         if (m.grade !== 'perfect' && m.grade !== 'good') return send(ws, { t: 'fished', fish: null, text: '아깝다! 놓쳤어요' });
         const list = Object.entries(FISH).map(([k, f]) => [k, f.w * (f.rare ? (F.rain ? 1.5 : 1) * (m.grade === 'perfect' ? 1.6 : 1) : 1)]);
         let r = Math.random() * list.reduce((a, [, w]) => a + w, 0), pick = list[0][0]; for (const [k, w] of list) { if ((r -= w) <= 0) { pick = k; break; } }
-        give(s, 'fi_' + pick, 1); wearTool(s, 'rod'); s.acc.fished.n++; s.acc.dex = s.acc.dex || {}; s.acc.dex['fi_' + pick] = (s.acc.dex['fi_' + pick] | 0) + 1; stat(s.acc, 'fish'); statMax(s.acc, 'bigFish', FISH[pick].sell || 0); dirty = true; // 물고기는 내 가방
-        send(ws, { t: 'fished', fish: pick, rare: !!FISH[pick].rare, text: `${FISH[pick].rare ? '✨ ' : ''}${FISH[pick].name}을(를) 낚았어요! (오늘 ${s.acc.fished.n}/${NUM.fishPerDay * (jobOf(s) === 'fisher' ? MPRules.JOBS.fisher.fishMul : 1)}) → 내 가방` });
+        const gk = jobOf(s) === 'fisher' && Math.random() < (MPRules.JOBS.fisher.goldFish[jobSt(s) - 1] || 0); // 낚시꾼 각성2·3: 황금 손맛 = 2마리 (가치 2배)
+        give(s, 'fi_' + pick, gk ? 2 : 1); wearTool(s, 'rod'); s.acc.fished.n++; s.acc.dex = s.acc.dex || {}; s.acc.dex['fi_' + pick] = (s.acc.dex['fi_' + pick] | 0) + 1; stat(s.acc, 'fish'); statMax(s.acc, 'bigFish', FISH[pick].sell || 0); dirty = true; // 물고기는 내 가방
+        send(ws, { t: 'fished', fish: pick, rare: !!FISH[pick].rare, gold: gk || undefined, text: `${gk ? '✨ 황금 손맛! ' : FISH[pick].rare ? '✨ ' : ''}${FISH[pick].name}${gk ? ' 2마리를' : '을(를)'} 낚았어요! (오늘 ${s.acc.fished.n}/${NUM.fishPerDay * (jobOf(s) === 'fisher' ? MPRules.JOBS.fisher.fishMul : 1)}) → 내 가방` });
         if (FISH[pick].gold) notifyNation(n.id, `🎣 ${s.acc.name}님이 ${FISH[pick].name}을(를) 낚았어요!`);
         break;
       }
@@ -1136,7 +1137,7 @@ wss.on('connection', (ws) => {
         const GJ = MPRules.JOBS.gardener, gN = jobOf(s) === 'gardener' && m.t !== 'fert' ? (m.t === 'harvest' ? GJ.harvestN : GJ.plantN)[jobSt(s) - 1] || 3 : 3, reach = gN > 3 ? (Math.ceil((gN - 1) / 2) + 0.5) * Math.SQRT2 + 1 : 2.4; // 정원사 각성2·3: 10×10 · 15×15 수확 / 20×20 심기
         const list = (Array.isArray(m.tiles) ? m.tiles.slice(0, gN * gN) : [[m.x, m.y]]).map((q) => [q[0] | 0, q[1] | 0]);
         const B = BUILD_BY[String(m.id || '')];
-        let done = 0, why = '', got = {};
+        let done = 0, why = '', got = {}, gold = 0;
         for (const [x, y] of list) {
           const i = tileIdx(x, y), e = world.s.tiles[i];
           if (!nextTo(s, x, y, reach)) { why = '너무 멀어요'; continue; }
@@ -1146,7 +1147,9 @@ wss.on('connection', (ws) => {
             if (e.crop) { why = '이미 심은 칸이 있어요'; continue; }
             if (!(n.items[B.id] > 0)) { why = '씨앗이 모자라요 (하늘 정원 천사에게서 사요)'; break; }
             let near = false; for (let dy = -NUM.canalRange; dy <= NUM.canalRange && !near; dy++) for (let dx = -NUM.canalRange; dx <= NUM.canalRange; dx++) { const w2 = world.s.tiles[tileIdx(x + dx, y + dy)]; if (w2 && (w2.k === 'water' || w2.canal)) { near = true; break; } }
-            n.items[B.id]--; e.crop = { c: B.crop, at: Date.now(), d: Math.round(CROPS[B.crop].min * 60e3 * (near ? NUM.canalBoost : 1) * (jobOf(s) === 'gardener' ? 1 / MPRules.JOBS.gardener.grow[jobSt(s) - 1] : 1) / (+process.env.CROP_FAST || 1)), w: near ? 1 : 0 }; if ((e.wet || 0) > Date.now()) { e.crop.d = Math.round(e.crop.d * (1 - G.waterCut)); e.crop.wt = 1; } done++; sendTile(i);
+            n.items[B.id]--; e.crop = { c: B.crop, at: Date.now(), d: Math.round(CROPS[B.crop].min * 60e3 * (near ? NUM.canalBoost : 1) * (jobOf(s) === 'gardener' ? 1 / MPRules.JOBS.gardener.grow[jobSt(s) - 1] : 1) / (+process.env.CROP_FAST || 1)), w: near ? 1 : 0 }; if ((e.wet || 0) > Date.now()) { e.crop.d = Math.round(e.crop.d * (1 - G.waterCut)); e.crop.wt = 1; }
+            if (jobOf(s) === 'gardener') { const st2 = jobSt(s); if (Math.random() < (GJ.gold[st2 - 1] || 0)) e.crop.g = 1; if ((GJ.mine[st2 - 1] || 1) > 1) e.crop.k = GJ.mine[st2 - 1]; } // 정원사: 황금 작물 (5배) · 각성3이 심은 작물 1.25배
+            done++; sendTile(i);
           } else if (m.t === 'fert') {
             if (!e.crop) { why = '심은 작물이 없어요'; continue; }
             if (e.crop.f) { why = '이미 비료를 준 작물이에요'; continue; }
@@ -1156,11 +1159,12 @@ wss.on('connection', (ws) => {
           } else {
             if (!e.crop) continue;
             if (Date.now() - e.crop.at < e.crop.d) { why = '아직 덜 자랐어요'; continue; }
-            const c = e.crop.c, k2 = 'p_' + c; n.items[k2] = (n.items[k2] || 0) + CROPS[c].yield; got[c] = (got[c] || 0) + CROPS[c].yield; delete e.crop; done++; sendTile(i);
+            const c = e.crop.c, k2 = 'p_' + c, yf = CROPS[c].yield * (e.crop.g ? GJ.goldX : 1) * (e.crop.k || 1), y2 = Math.floor(yf) + (Math.random() < yf % 1 ? 1 : 0); if (e.crop.g) gold++;
+            n.items[k2] = (n.items[k2] || 0) + y2; got[c] = (got[c] || 0) + y2; delete e.crop; done++; sendTile(i);
           }
         }
         if (done) { dirty = true; sendViews([n.id]); stat(s.acc, m.t === 'harvest' ? 'harvest' : m.t === 'plant' ? 'plant' : 'fert', done); wearTool(s, 'shovel'); }
-        if (done && m.t === 'harvest') send(ws, { t: 'ok', text: '수확! ' + Object.entries(got).map(([c, v]) => `${CROPS[c].name} ${v}개`).join(', ') + ' → 우리 저장소' });
+        if (done && m.t === 'harvest') send(ws, { t: 'ok', text: '수확! ' + Object.entries(got).map(([c, v]) => `${CROPS[c].name} ${v}개`).join(', ') + (gold ? ` · ✨ 황금 작물 ${gold}칸 (5배)` : '') + ' → 우리 저장소' });
         else if (done && m.t === 'fert') send(ws, { t: 'ok', text: '비료를 줬어요 · 남은 시간이 절반으로!' });
         else if (!done && why) send(ws, { t: 'err', text: why });
         break;
