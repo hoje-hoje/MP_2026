@@ -1071,10 +1071,10 @@
   function levelOf(xp) { xp = xp | 0; let L = 1; while (L < LEVEL.max && xp >= xpTotal(L + 1)) L++; return L; }
   function lvInfo(xp) { xp = Math.max(0, xp | 0); const lv = levelOf(xp), a = xpTotal(lv), max = lv >= LEVEL.max, b = max ? a : xpTotal(lv + 1); return { lv, xp, cur: xp - a, need: b - a, max }; }
   // 활동 1번 = 경험치. 생활(XP_LIFE)은 하루 상한(NUM.xpLifeCap)까지만 · 퍼즐·수정·점령·체포는 상한 없음 (몬스터·던전은 생기면 더함)
-  const XP = { chop: 4, stone: 3, ore: 6, gather: 2, fish: 8, plant: 2, dig: 2, till: 1, water: 1, pickup: 1, craft: 3, craftTool: 10, explore: 3, magic: 2, builds: 2,
+  const XP = { chop: 4, stone: 3, ore: 6, gather: 2, fish: 8, plant: 2, harvest: 2, dig: 2, till: 1, water: 1, pickup: 1, craft: 3, craftTool: 10, explore: 3, magic: 2, builds: 2,
     puzzles: 40, repairs: 10, claims: 40, crystalHits: 5, crystalBreaks: 150, steals: 25, arrests: 25 };
-  const XP_LIFE = new Set(['chop', 'stone', 'ore', 'gather', 'fish', 'plant', 'dig', 'till', 'water', 'pickup', 'craft', 'craftTool', 'explore', 'magic', 'builds']);
-  const XP_NAME = { chop: '나무 베기', stone: '돌 캐기', ore: '철 캐기', gather: '풀꽃·작물 줍기', fish: '낚시', plant: '심기', dig: '땅 파기', till: '밭 갈기', water: '물 주기', pickup: '바닥 재료 줍기', craft: '만들기', craftTool: '도구 만들기', explore: '안개 밝히기', magic: '마법', builds: '설치',
+  const XP_LIFE = new Set(['chop', 'stone', 'ore', 'gather', 'fish', 'plant', 'harvest', 'dig', 'till', 'water', 'pickup', 'craft', 'craftTool', 'explore', 'magic', 'builds']);
+  const XP_NAME = { chop: '나무 베기', stone: '돌 캐기', ore: '철 캐기', gather: '풀꽃·작물 줍기', fish: '낚시', plant: '심기', harvest: '수확', dig: '땅 파기', till: '밭 갈기', water: '물 주기', pickup: '바닥 재료 줍기', craft: '만들기', craftTool: '도구 만들기', explore: '안개 밝히기', magic: '마법', builds: '설치',
     puzzles: '퍼즐 풀기', repairs: '수정 고치기', claims: '땅 점령', crystalHits: '적 수정 공격', crystalBreaks: '적 수정 부수기', steals: '저장소 털기', arrests: '도둑 잡기' };
   const TUNE_NUM = [
     { k: 'maxMembersEarly', name: '1~2일차 나라 인원 최대', unit: '명', min: 1, max: 60 },
