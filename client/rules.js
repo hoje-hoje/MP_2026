@@ -1163,14 +1163,14 @@
   const invCount = (inv, id) => { let n = 0; for (const q of inv.s) if (q && q.id === id) n += q.n; for (const q of inv.h) if (q && q.id === id) n += q.n; return n; };
   function invCounts(inv) { const o = {}; for (const q of [...inv.h, ...inv.s]) if (q) o[q.id] = (o[q.id] || 0) + q.n; return o; } // 개수만 (예전 가방 모양)
   function invRoom(inv, id) { const mx = stackMax(id); let r = 0; for (const q of [...inv.s, ...inv.h]) r += !q ? mx : q.id === id && !isTool(id) ? mx - q.n : 0; return r; } // 더 넣을 수 있는 개수
-  // 넣기: 같은 물건 칸 채우기 → 빈 가방 칸 → 빈 도구칸. 못 넣은 개수를 돌려줌
+  // 넣기: 같은 물건 칸 채우기 → 빈 가방 칸 → 빈 도구칸 (도구는 빈 도구칸 → 빈 가방 칸). 못 넣은 개수를 돌려줌
   function slotsAdd(arrs, id, n, dur) { // 여러 칸 묶음(가방·상자)에 넣기. 못 넣은 개수를 돌려줌
     n = n | 0; if (n <= 0) return 0; const mx = stackMax(id);
     if (!isTool(id)) for (const arr of arrs) for (const q of arr) { if (n <= 0) break; if (q && q.id === id && q.n < mx) { const k = Math.min(n, mx - q.n); q.n += k; n -= k; } }
     for (const arr of arrs) for (let i = 0; i < arr.length && n > 0; i++) if (!arr[i]) { const k = Math.min(n, mx); arr[i] = isTool(id) ? { id, n: 1, dur: dur ?? TOOL_ITEMS[id].dur } : { id, n: k }; n -= k; }
     return n;
   }
-  const invAdd = (inv, id, n, dur) => slotsAdd([inv.s, inv.h], id, n, dur);
+  const invAdd = (inv, id, n, dur) => slotsAdd(isTool(id) ? [inv.h, inv.s] : [inv.s, inv.h], id, n, dur); // 도구는 빈 도구칸(1~6)부터 → 바로 숫자/F로 들 수 있게 · 재료는 가방부터
   // 빼기: 가방 칸부터 (도구칸에 든 건 나중에). 모자라면 아무것도 안 빼고 false
   function invTake(inv, id, n) {
     n = n | 0; if (n <= 0) return true; if (invCount(inv, id) < n) return false;

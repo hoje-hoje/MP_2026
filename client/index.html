@@ -1031,6 +1031,31 @@ body.indg #mini { display: none !important; } /* 던전: 지도 없음 */
 #talk.ill { padding-left: 272px; } #talk.ill .tkFace { width: 250px; height: 340px; left: 12px; bottom: 2px; } #talk.ill .tkFace canvas { image-rendering: auto; } /* 직접 그린 NPC 그림 (실크): 더 크게 · 부드럽게 */
 @media (max-width: 760px) { #talk { padding-left: 150px; } #talk .tkFace { width: 120px; height: 132px; left: 14px; } #talk.ill { padding-left: 196px; } #talk.ill .tkFace { width: 180px; height: 245px; } #talkBtns button { min-width: 160px; } }
 @media (max-width: 560px) { #talk { padding: 14px 16px 26px 112px; } #talk .tkFace { width: 92px; height: 101px; left: 10px; } #talk.ill { padding-left: 132px; } #talk.ill .tkFace { width: 120px; height: 163px; } #talkName { font-size: 18px; } }
+/* 오프닝 이야기 (처음 시작 · 다시 보기 · 이름 바꾸기) — 게임 화면 위를 다 덮어요 */
+#opening { position: fixed; inset: 0; z-index: 42; overflow: hidden; background: #0b0820; color: #fff8e8; font-family: var(--font-display); cursor: pointer; user-select: none; -webkit-user-select: none; touch-action: manipulation; }
+#opCanvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; image-rendering: pixelated; }
+#opLogo { position: absolute; left: 50%; top: 42%; transform: translate(-50%, -50%); pointer-events: none; animation: opLogoIn .6s ease-out; }
+#opLogo .logoCv { display: block; width: min(448px, 78vw); height: auto; image-rendering: pixelated; filter: drop-shadow(0 0 24px rgba(255,226,160,.45)) drop-shadow(0 5px 0 rgba(20,14,8,.5)); }
+@keyframes opLogoIn { from { opacity: 0; transform: translate(-50%, -50%) scale(.85); } to { opacity: 1; transform: translate(-50%, -50%) scale(1); } }
+.opbox { position: absolute; left: 50%; bottom: max(34px, calc(env(safe-area-inset-bottom) + 30px)); transform: translateX(-50%); width: min(720px, calc(100vw - 28px)); min-height: 118px; box-sizing: border-box; padding: 16px 22px 18px; border-radius: 16px; background: rgba(18, 12, 38, .88); border: 3px solid #d9b25a; box-shadow: 0 0 0 2px rgba(0,0,0,.5), inset 0 0 0 2px rgba(255,226,160,.18), 0 10px 30px rgba(0,0,0,.45); }
+#opWho { position: absolute; left: 18px; top: -16px; padding: 3px 14px; border-radius: 999px; background: #2a1a4a; border: 2px solid #d9b25a; color: #ffd98a; font-size: 15px; letter-spacing: .06em; }
+#opText { margin: 6px 0 0; font-family: var(--font-body); font-size: 18px; line-height: 1.6; white-space: pre-line; word-break: keep-all; text-shadow: 0 2px 0 rgba(0,0,0,.45); min-height: 2.6em; }
+.opnext { position: absolute; right: 18px; bottom: 8px; color: #ffd98a; font-size: 14px; animation: opBob .8s ease-in-out infinite alternate; }
+@keyframes opBob { from { transform: translateY(0); } to { transform: translateY(4px); } }
+#opInput { display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap; cursor: default; }
+#opNick { flex: 1 1 180px; min-width: 0; font: 18px var(--font-body); padding: 9px 12px; border-radius: 10px; border: 2px solid #d9b25a; background: #fffdf8; color: var(--ink); }
+#opInput button, #opChoice button { font: 16px var(--font-display); padding: 10px 16px; border-radius: 10px; border: 2px solid #d9b25a; background: linear-gradient(#ffe7a6, #e9b94e); color: #3a2508; cursor: pointer; box-shadow: 0 3px 0 #8a6420; }
+#opInput button:active, #opChoice button:active { transform: translateY(2px); box-shadow: 0 1px 0 #8a6420; }
+#opChoice { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; cursor: default; }
+#opChoice button { text-align: left; }
+#opChoice #opDevil { background: linear-gradient(#ff9fb1, #c22f53); color: #fff; border-color: #ff9fb1; box-shadow: 0 3px 0 #6a1026; }
+#opChoice button.later { background: transparent; color: #e9d9b0; border-color: rgba(233,217,176,.5); box-shadow: none; font-size: 14px; }
+.ophint { position: absolute; right: 14px; bottom: 8px; font-size: 11px; color: rgba(255,248,232,.5); letter-spacing: .08em; pointer-events: none; }
+#opening.devil .opbox { border-color: #e5486a; background: rgba(40, 6, 18, .9); box-shadow: 0 0 0 2px rgba(0,0,0,.5), inset 0 0 0 2px rgba(255,120,150,.2), 0 10px 30px rgba(0,0,0,.5); }
+#opening.devil #opWho { background: #4a0a1e; border-color: #e5486a; color: #ffb3c3; }
+#opening.shake { animation: opShake .45s linear; }
+@keyframes opShake { 0%,100% { transform: translate(0,0); } 20% { transform: translate(-6px,3px); } 40% { transform: translate(5px,-4px); } 60% { transform: translate(-4px,2px); } 80% { transform: translate(3px,-2px); } }
+@media (max-width: 560px) { #opText { font-size: 16px; } .opbox { padding: 14px 16px 16px; } }
 </style>
 
 <canvas id="game" aria-label="MP 2026 세계 지도"></canvas>

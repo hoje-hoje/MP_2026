@@ -2351,8 +2351,8 @@
     const isK = (q) => q && MPRules.TOOL_ITEMS[q.id] && MPRules.TOOL_ITEMS[q.id].tool === k, hi = (MY_INV.h || []).findIndex(isK);
     return hi >= 0 ? hi + 1 : (MY_INV.s || []).some(isK) ? 0 : -1; }
   function toolNeed(k) { // 12/10: 도구가 아예 없으면 안내 안 띄움 · 도구칸에 있으면 'F 들기' · 가방에만 있으면 옮기라고
-    const sl = toolSlot(k); if (sl < 0) return null; const nm = MPRules.TOOLS[k].name;
-    return sl > 0 ? { kind: 'equip', slot: sl, text: `${nm} 들기` } : { kind: 'info', text: `${nm} = 가방에 있어요 · 도구칸으로 옮겨요` }; }
+    const sl = toolSlot(k); if (sl < 0) return null; const isK = (q) => q && MPRules.TOOL_ITEMS[q.id] && MPRules.TOOL_ITEMS[q.id].tool === k, it = sl > 0 ? MY_INV.h[sl - 1] : (MY_INV.s || []).find(isK), nm = (it && MPRules.TOOL_ITEMS[it.id].name) || MPRules.TOOLS[k].name; // 실제 든 도구 이름 (돌 도끼·철 도끼)
+    return sl > 0 ? { kind: 'equip', slot: sl, text: `${nm} 들기` } : { kind: 'info', text: `${nm} = 가방에 있어요 · 가방(I)에서 도구칸(1~6)으로 옮겨요` }; }
   // ------------------------------------------------------------ 동맹 계약서 (두 왕이 만나서 서명)
   const CONTRACT = { cid: null, me: null, signed: {}, drawing: false, dirty: false };
   const CONTRACT_ARTICLES = [
@@ -4075,7 +4075,7 @@
     if (e.shiftKey && /^Digit[1-8]$/.test(e.code)) emote(+e.code.slice(5) - 1);
     if (k === 'enter' && ONLINE) { e.preventDefault(); $('chatIn').focus(); }
     if ((k === '[' || k === ']') && !ONLINE) { location.hash = 'day' + Math.max(1, Math.min(15, DAY + (k === ']' ? 1 : -1))); }
-    if (k === 'escape') { if (BP.open) { BP.closed = true; BP.open = false; $('boardPanel').hidden = true; } $('fragBook').hidden = true; $('pmenu').hidden = true; $('barracks').hidden = true; $('bagBox').hidden = true; if (!$('invBox').hidden) closeInv(); closeTalk(); $('rulebook').hidden = true; $('bigmap').hidden = true; $('closet').hidden = true; $('coupon').hidden = true; $('wanderBox').hidden = true; $('war').hidden = true; $('puzzle').hidden = true; $('reinBox').hidden = true; $('bailBox').hidden = true; $('warCast').hidden = true; $('storeBox').hidden = true; $('shopBox').hidden = true; $('jobBox').hidden = true; $('nbBox').hidden = true; if (build.on) setBuild(false); }
+    if (k === 'escape') { if (BP.open) { BP.closed = true; BP.open = false; $('boardPanel').hidden = true; } $('fragBook').hidden = true; $('pmenu').hidden = true; $('barracks').hidden = true; $('bagBox').hidden = true; if (!$('invBox').hidden) closeInv(); closeTalk(); $('rulebook').hidden = true; $('bigmap').hidden = true; $('closet').hidden = true; $('coupon').hidden = true; $('wanderBox').hidden = true; $('war').hidden = true; $('puzzle').hidden = true; $('reinBox').hidden = true; $('bailBox').hidden = true; $('warCast').hidden = true; $('storeBox').hidden = true; $('shopBox').hidden = true; $('jobBox').hidden = true; $('nbBox').hidden = true; $('craftBox').hidden = true; if (!$('setBox').hidden) $('setClose').click(); if (!$('profile').hidden) closeProfile(); if (build.on) setBuild(false); } // 제작대·설정·내 정보도 Esc로 닫힘
   });
   addEventListener('keyup', (e) => { const k = e.key.toLowerCase(); keys.delete(k); if (k === 'e') releaseE(); if (k === 'r') releaseR(); if (k === 'j') atkUp(); });
   $('sk0').addEventListener('pointerdown', (e) => { e.preventDefault(); castSkill(0); }); $('sk1').addEventListener('pointerdown', (e) => { e.preventDefault(); castSkill(1); });
@@ -4277,6 +4277,7 @@
     if (near && (near.kind === 'loot' || near.kind === 'bundle')) { if (netOn) ws.send(JSON.stringify({ t: 'pickLoot', id: near.id })); rUse(350); return; }
     if (near && near.kind === 'bit') { if (netOn) ws.send(JSON.stringify({ t: 'bit', x: near.x, y: near.y })); SND.play('place'); rUse(350); return; }
     if (near && near.kind === 'equip') { setHand(near.slot); return; } // 도구 들기 안내 → R로도 바로 듦
+    if (keyOf(near) !== 'R') { const bn = bitNear(); if (bn) { if (netOn) ws.send(JSON.stringify({ t: 'bit', x: bn.x, y: bn.y })); SND.play('place'); rUse(350); return; } } // 문·제단(M) 안내가 떠 있어도 발밑 바닥 재료는 R로 주움
     if (q && MPRules.POTIONS[q.id]) { if (performance.now() < RUSE.until) return; if (netOn) ws.send(JSON.stringify({ t: 'drink', face: player.face | 0 })); rUse(800); return; } // 물약 들고 R = 마시기 (연금술사: 회복 물약 던지기 · 독·부활 물약)
     if (q && MPRules.TURRET[q.id]) { if (player.scene !== 'dungeon') { handTip('🔧 우리 나라 비석 던전에서 들고 R = 앞 칸에 놓기'); return; } if (performance.now() < RUSE.until) return; const [x, y] = facingTile(); if (netOn) ws.send(JSON.stringify({ t: 'tuPut', x, y })); SND.play('place'); rUse(500); return; } // 터렛 들고 R = 놓기
     const QT = q && MPRules.TOOL_ITEMS[q.id];
@@ -4551,7 +4552,7 @@
     }
     { const fe = TILES[fy * W + fx], wet = (tileAt(fx, fy) === T.WATER && !(fe && fe.k === 'bridge')) || (fe && fe.k === 'water'); if (wet && ONLINE && !build.on && MY_TOOLS.can && MY_CAN < MPRules.GARDEN.canMax && !MY_ADMIN) return { kind: 'fillCan', x: fx, y: fy, text: `💧 물뿌리개 채우기 (E) · 지금 ${MY_CAN}/${MPRules.GARDEN.canMax}` }; }
     { const fe = TILES[fy * W + fx], wet = (tileAt(fx, fy) === T.WATER && !(fe && fe.k === 'bridge')) || (fe && fe.k === 'water') || (GFLOOR.size && isWater(GFLOOR.get(fy * W + fx))); if (wet && MY_NID && !build.on) { const r = !MY_TOOLS.rod ? toolNeed('rod') : { kind: 'fish', x: fx, y: fy, text: `낚시하기 (E)${WEATHER === 'rain' ? ' · 🌧 비 보너스' : ''}` }; if (r) return r; } } // 물을 바라보면 낚시
-    if (ONLINE && !build.on) for (const [bx, by] of bitSpots(ptx, pty, fx, fy)) { const bi = by * W + bx, b = !TILES[bi] && MPRules.groundBit(tileAt, bx, by); if (b && !bitGoneC(bi)) return { kind: 'bit', x: bx, y: by, text: `${MPRules.BITS[b].name} 줍기` }; } // 바닥 재료: R로 줍기
+    if (ONLINE && !build.on && !(MY_TOOLS.axe && treeAt(fx, fy))) for (const [bx, by] of bitSpots(ptx, pty, fx, fy)) { const bi = by * W + bx, b = !TILES[bi] && MPRules.groundBit(tileAt, bx, by); if (b && !bitGoneC(bi)) return { kind: 'bit', x: bx, y: by, text: `${MPRules.BITS[b].name} 줍기` }; } // 바닥 재료: R로 줍기 (도끼 들고 나무를 보고 있으면 나무 베기가 먼저)
     { const fe = TILES[fy * W + fx]; if (ONLINE && !build.on && fe && fe.k === 'hole') { // 판 구덩이: 묘목 심기 · (삽) 다시 메우기
         if (MY_BAG.m_sapling > 0 || MY_ADMIN) return { kind: 'sapling', x: fx, y: fy, text: '묘목 심기' };
         return MY_TOOLS.shovel ? { kind: 'hole', x: fx, y: fy, text: '메우기' } : null; } }
@@ -4565,6 +4566,7 @@
     if (e && e.k === 'wall' && e.n !== MY_NID) return { kind: 'hitB', x: fx, y: fy, text: `${natName(e.n)} ${(BUILD_BY[tileItem(e)] || {}).name || '벽'} 때리기 · E (꾹 = 계속) · 내구도 ${e.hp ?? MPRules.NUM.buildHp}/${MPRules.NUM.buildHp}` };
     return null;
   }
+  function bitNear() { if (player.scene !== 'ground' || !ONLINE || build.on) return null; const [fx, fy] = facingTile(); for (const [bx, by] of bitSpots(player.x / TILE, player.y / TILE, fx, fy)) { const bi = by * W + bx, b = !TILES[bi] && MPRules.groundBit(tileAt, bx, by); if (b && !bitGoneC(bi)) return { x: bx, y: by }; } return null; }
   function bitSpots(ptx, pty, fx, fy) { const cx = Math.floor(ptx), cy = Math.floor(pty), out = [[cx, cy], [fx, fy]]; // 바닥 재료 찾는 칸: 발밑 · 앞 · 둘레 8칸(가까운 순) — 12/10 중립 지역에서 그림만 보이고 안 주워지던 것 고침
     const ring = []; for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if (dx || dy) ring.push([cx + dx, cy + dy, Math.hypot(cx + dx + 0.5 - ptx, cy + dy + 0.5 - pty)]);
     return out.concat(ring.filter((q) => q[2] < 1.45).sort((a, b) => a[2] - b[2]).map(([x, y]) => [x, y])); }
@@ -4923,7 +4925,7 @@
   if (/[?&]test=1/.test(location.search)) window.__mpProbe = (what, zoneWant, r = 60) => { // 시험용: 가까운 나무(아래에 서서 위 보기) · 바닥 재료 칸 찾기
     const cx = Math.floor(player.x / TILE), cy = Math.floor(player.y / TILE); let best = null, bd = 1e9;
     for (let y = cy - r; y <= cy + r; y++) for (let x = cx - r; x <= cx + r; x++) { if (x < 1 || y < 1 || x >= W - 1 || y >= H - 1 || (zoneWant && zoneAt(x, y) !== zoneWant)) continue;
-      const ok = what === 'monedge' ? zoneAt(x, y) >= 3 && zoneAt(x, y + 1) > 0 && zoneAt(x, y + 1) < 3 && !blocked(x, y) && !blocked(x, y + 1) && !blocked(x, y + 2) : what === 'tree' ? treeAt(x, y) && tileAt(x, y + 1) === T.GRASS && !treeAt(x, y + 1) && !TILES[(y + 1) * W + x] : !TILES[y * W + x] && MPRules.groundBit(tileAt, x, y) && !bitGoneC(y * W + x) && tileAt(x, y) === T.GRASS;
+      const ok = what === 'monedge' ? zoneAt(x, y) >= 3 && zoneAt(x, y + 1) > 0 && zoneAt(x, y + 1) < 3 && !blocked(x, y) && !blocked(x, y + 1) && !blocked(x, y + 2) : what === 'tree' ? treeAt(x, y) && tileAt(x, y + 1) === T.GRASS && !treeAt(x, y + 1) && !TILES[(y + 1) * W + x] : !TILES[y * W + x] && !blocked(x, y) && MPRules.groundBit(tileAt, x, y) && !bitGoneC(y * W + x) && tileAt(x, y) === T.GRASS;
       const d = Math.hypot(x - cx, y - cy); if (ok && d < bd) { bd = d; best = [x, y]; } }
     return best; };
   function teleportTo(tx, ty) {
@@ -5113,7 +5115,7 @@
         if (m.groundEdits) { GFLOOR.clear(); GWALL.clear(); GCLEAR.clear(); GPROPS.clear(); applyGroundEdit({ set: m.groundEdits.floor, walls: m.groundEdits.walls, clear: m.groundEdits.clear, props: m.groundEdits.props }); invalidateChunks(); mapSig = ''; }
         if (m.clock) setClock(m.clock); MY_ENH = m.enh | 0; BATTLES = m.battles || []; applyMines(m.mines || {}); if (m.pal) applyPalaces(m.pal); TILES = m.tiles || {}; MY_TRAPS = new Set(m.traps || []); for (const i of m.chopped || []) noTree[i] = 1; for (const i of m.dug || []) GCLEAR.add(i); MY_WEAPONS = m.weapons || {}; MY_WEAPON = m.weapon || null; if ((m.dug || []).length) invalidateChunks(); if (m.stun) stunUntil = performance.now() + m.stun;
         testMode = !!m.testMode; foundingOpen = m.foundingOpen !== false; applyWorld(m.owners, m.nations, m.view || null); showNotice(m.notice); unseenBattles();
-        needFound = !m.view; if (!m.view) { if (titleDone) openFound('who'); } else $('found').hidden = true;
+        needFound = !m.view; if (!m.view) { if (titleDone) askFound(); } else $('found').hidden = true;
         chatLog = m.chat || []; renderChat();
         wanderList = m.wander || []; BOARD = m.board || [];
         const p = m.pos;
@@ -6037,13 +6039,13 @@
     if (founded) openFound('done');
     else { $('found').hidden = true; goHome(); toast(`${myView.me.name}에 들어왔어요!`); }
   }
+  function askFound() { const w = store('mp2026.wander'); if (ONLINE && w && w === String(store('mp2026.token') || '').slice(-12)) { $('found').hidden = true; return; } openFound('who'); } // 유랑민을 골랐던 사람은 로그인할 때마다 묻지 않음
   function startWanderer() {
     $('found').hidden = true;
     if (!ONLINE && !OFF) setupOffline(null, null);
-    // 유랑민: 지도 아무 곳(무너진 땅 제외)에 떨어진다
-    const r = rng((Date.now() / 1000) | 0);
-    for (let i = 0; i < 500; i++) { const x = (r() * W) | 0, y = (r() * H) | 0; if (!blocked(x, y)) { teleportTo(x, y); break; } }
-    toast('유랑민이 되었어요');
+    store('mp2026.wander', String(store('mp2026.token') || '').slice(-12)); // 이 계정은 다음에 들어올 때 나라 고르기 창을 다시 안 띄움 (등록소에서 언제든) · 같은 기기 다른 학생은 그대로 물어봄
+    if (!ONLINE) { const r = rng((Date.now() / 1000) | 0); for (let i = 0; i < 500; i++) { const x = (r() * W) | 0, y = (r() * H) | 0; if (!blocked(x, y)) { teleportTo(x, y); break; } } } // 혼자 하기: 아무 곳
+    toast('🎒 유랑민 ➔ 중립 광장에서 시작 · 나라는 등록소(노엘)에서 귀화·건국'); // 온라인: 서버가 정해 준 중립 광장 자리 그대로
   }
 
   // ------------------------------------------------------------ 제단 퍼즐 (스도쿠 5분 · 슬라이딩 3분)
@@ -7106,7 +7108,7 @@
     SND.bgm(BGM_CUR); if (!quiet) SND.play('open');
     invalidateChunks(); mapSig = '';
     const firstTime = ONLINE ? !nameSet : !store('mp2026.opened');
-    if (firstTime) startOpening(); else { if (needFound) openFound('who'); maybeDoomPopup(); }
+    if (firstTime) startOpening(); else { if (needFound) askFound(); maybeDoomPopup(); }
   }
   $('tStart').addEventListener('click', endTitle);
   tMenuBtns().forEach((b, k) => b.addEventListener('pointerenter', () => tSelect(k)));

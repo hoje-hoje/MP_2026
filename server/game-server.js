@@ -666,7 +666,8 @@ const JAIL_POS = { x: 3 * 32 + 16, y: 5 * 32 + 16, scene: 'sky', room: 'jail' };
 const FOG_C = 8, FOG_R = 12, FOG_W = Math.ceil(MAP.width / FOG_C), FOG_H = Math.ceil(MAP.height / FOG_C), FOG_BYTES = Math.ceil(FOG_W * FOG_H / 8), FOG_BUF = new WeakMap();
 function fogOf(acc) { let b = FOG_BUF.get(acc); if (!b) { b = Buffer.alloc(FOG_BYTES); if (typeof acc.fog === 'string') Buffer.from(acc.fog, 'base64').copy(b); FOG_BUF.set(acc, b); } return b; }
 function fogReveal(s, tx, ty) {
-  if (s.fogT === ty * 65536 + tx) return; s.fogT = ty * 65536 + tx;
+  if (s.fogT === ty * 65536 + tx) return; const prev = s.fogT; s.fogT = ty * 65536 + tx;
+  const walked = prev != null && Math.abs((prev & 0xffff) - tx) <= 3 && Math.abs(Math.floor(prev / 65536) - ty) <= 3; // 걸어서 밝힌 곳만 경험치 (처음 나타난 곳·순간이동한 곳 둘레는 그냥 밝아짐)
   const b = fogOf(s.acc), add = [];
   for (let cy = Math.max(0, Math.floor((ty - FOG_R) / FOG_C)); cy <= Math.min(FOG_H - 1, Math.floor((ty + FOG_R) / FOG_C)); cy++) for (let cx = Math.max(0, Math.floor((tx - FOG_R) / FOG_C)); cx <= Math.min(FOG_W - 1, Math.floor((tx + FOG_R) / FOG_C)); cx++) {
     const nx = Math.max(cx * FOG_C, Math.min(tx, cx * FOG_C + FOG_C - 1)), ny = Math.max(cy * FOG_C, Math.min(ty, cy * FOG_C + FOG_C - 1));
@@ -674,7 +675,7 @@ function fogReveal(s, tx, ty) {
     const k = cy * FOG_W + cx; if (b[k >> 3] & (1 << (k & 7))) continue; b[k >> 3] |= 1 << (k & 7); add.push(k);
   }
   if (!add.length) return;
-  s.acc.fog = b.toString('base64'); stat(s.acc, 'explore', add.length); dirty = true;
+  s.acc.fog = b.toString('base64'); if (walked) stat(s.acc, 'explore', add.length); else { s.acc.stats = s.acc.stats || {}; s.acc.stats.explore = (s.acc.stats.explore || 0) + add.length; } dirty = true;
   const n = world.nationOfPlayer(s.token), msg = JSON.stringify({ t: 'fog', add });
   for (const o of online.values()) if (o.ws.readyState === 1 && (o === s || (n && o.token && world.nationOfPlayer(o.token) === n))) o.ws.send(msg);
 }
@@ -1347,7 +1348,7 @@ wss.on('connection', (ws) => {
         if (R.daily) s.acc.ms3Day = gameDayKey(); stat(s.acc, 'craft'); if (R.tool) stat(s.acc, 'craftTool');
         if (R.cat === 'build') { const g = (R.give || 1) * k2; n.items = normItems(n.items); n.items[R.item] = (n.items[R.item] || 0) + g; sendViews([n.id]); // 건축 자재 → 나라 저장소
           send(ws, { t: 'ok', text: `🔨 ${R.name} ${g}개 → 우리 저장소` }); notifyNation(n.id, `🔨 ${s.acc.name}님이 ${R.name} ${g}개를 만들어 저장소에 넣었어요`); }
-        else if (R.tool) { give(s, outId, 1); const tn = MPRules.TOOL_ITEMS[outId] ? MPRules.TOOL_ITEMS[outId].name : R.name, jc = tn.charCodeAt(tn.length - 1) - 0xAC00; send(ws, { t: 'ok', text: `🔨 ${tn}${jc >= 0 && jc < 11172 && jc % 28 ? '을' : '를'} 만들었어요! (내구도 ${MPRules.TOOL_ITEMS[outId] ? MPRules.TOOL_ITEMS[outId].dur : '-'})` }); }
+        else if (R.tool) { const inv0 = ensureInv(s.acc), hb = inv0.h.map((q) => !!q); give(s, outId, 1); const hk = inv0.h.findIndex((q, i) => q && q.id === outId && !hb[i]) + 1; const tn = MPRules.TOOL_ITEMS[outId] ? MPRules.TOOL_ITEMS[outId].name : R.name, jc = tn.charCodeAt(tn.length - 1) - 0xAC00; send(ws, { t: 'ok', text: `🔨 ${tn}${jc >= 0 && jc < 11172 && jc % 28 ? '을' : '를'} 만들었어요! (내구도 ${MPRules.TOOL_ITEMS[outId] ? MPRules.TOOL_ITEMS[outId].dur : '-'})${hk > 0 ? ` · 도구칸 ${hk}번 ➔ ${hk} 누르면 들기` : ''}` }); } // 빈 도구칸에 들어가면 몇 번인지 알려 줌
         else { const g = (R.give || 1) * k2; give(s, outId, g); send(ws, { t: 'ok', text: `🔨 ${R.name} ${g}개를 만들었어요 (내 가방)` }); }
         dirty = true; sendInv(s); break;
       }
