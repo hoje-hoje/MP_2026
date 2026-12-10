@@ -301,8 +301,9 @@ function canHurt(a, b) {
   return true;
 }
 function areaSend(s, msg) { const str = JSON.stringify(msg); for (const o of online.values()) if ((o === s || o.known.has(s.id) || (o.scene === s.scene && ((s.scene !== 'inside' && s.scene !== 'dungeon') || o.room === s.room) && o.x != null && Math.hypot(o.x - s.x, o.y - s.y) < 900)) && o.ws.readyState === 1) o.ws.send(str); }
-const atkMul = (s) => MPRules.enhMul(s.acc.enh) * ((s.acc.buff && s.acc.buff.power > now()) ? ((s.acc.buffMul || {}).power || MPRules.POTIONS.p_power.mul) : 1); // 대장간 강화 × 힘 물약 (연금술사·대연금술사면 더 셈)
+const atkMul = (s) => (s.scene === 'dungeon' ? turAtk(s) : 1) * MPRules.enhMul(s.acc.enh) * ((s.acc.buff && s.acc.buff.power > now()) ? ((s.acc.buffMul || {}).power || MPRules.POTIONS.p_power.mul) : 1); // 대장간 강화 × 힘 물약 (연금술사·대연금술사면 더 셈)
 function hurt(att, t, dmg, crit, howO) {
+  if (t.scene === 'dungeon') dmg = Math.max(1, Math.round(dmg * turDef(t))); // 응원 깃발: 받는 피해 −10%
   t.acc.hp = Math.max(0, (t.acc.hp ?? NUM.pvp.hp) - dmg); t.lastHurt = now(); dirty = true;
   if (t.acc.hp > 0) return { id: t.id, dmg, hp: t.acc.hp, crit };
   // 쓰러짐: 훔친 것은 원래 나라로, 내 가방 물고기 30%를 그 자리에 떨어뜨림
@@ -1487,6 +1488,7 @@ wss.on('connection', (ws) => {
             if (W2.boom) { const ex = cx + dx0 * bd, ey = cy + dy0 * bd, r = W2.boom * (lv ? 2 : 1); for (const o of targets) if (Math.hypot(o.x - ex, o.y - 20 - ey) < r + 14 && !hits.some((h) => h.id === o.id)) { const [d, c] = roll(); hits.push(hurt(s, o, d, c)); } }
             else if (best && !hits.some((h) => h.id === best.id)) { const [d, c] = roll(); hits.push(hurt(s, best, d, c)); } }
         }
+        if (s.scene === 'dungeon') turHitBy(s, W2, D, cx, cy, k, roll); // 공격팀: 터렛 부수기
         areaSend(s, Object.assign({ t: 'fx', a: s.id, w: weaponOf(s), dir: m.dir | 0, lv, x: Math.round(s.x), y: Math.round(s.y), hits, mh }, rgOut ? { rg: rgOut } : null));
         break;
       }
@@ -1524,6 +1526,44 @@ wss.on('connection', (ws) => {
         const p = D.pieces.get(m.id | 0); if (!p || Math.hypot(p.x * 32 + 16 - s.x, p.y * 32 + 16 - s.y) > 56) return;
         s.fbag = s.fbag || []; if (s.fbag.length + dgOnBoard(D, s) >= dgBagMax(s)) return send(ws, { t: 'err', text: `수식 주머니 꽉 참 (${dgBagMax(s)}칸)` });
         D.pieces.delete(p.id); s.fbag.push(p.s); dgSend(D.tid, { t: 'dgPieces', del: [p.id] }); send(ws, { t: 'dgBag', bag: s.fbag, got: p.s }); break;
+      }
+      case 'tuCraft': { // 대장간 모루: 터렛 만들기 (재료 = 내 가방)
+        if (!inTown(s, 'frg')) return send(ws, { t: 'err', text: '⚒ 대장간 모루에서 만들어요' });
+        const id = String(m.id || ''), T = Object.prototype.hasOwnProperty.call(MPRules.TURRET, id) ? MPRules.TURRET[id] : null; if (!T) return;
+        if (!MPRules.turCanMake(s.acc, T)) return send(ws, { t: 'err', text: `🔧 ${T.name} = ${MPRules.JOBS[T.job].stage[(T.st || 1) - 1]}부터 만들어요` });
+        const inv = ensureInv(s.acc), lack = Object.entries(T.mats).filter(([mid, v]) => MPRules.invCount(inv, mid) < v).map(([mid, v]) => `${MPRules.MATS[mid].name} ${v - MPRules.invCount(inv, mid)}`);
+        if (lack.length) return send(ws, { t: 'err', text: `재료가 모자라요: ${lack.join(' · ')}` });
+        if (!MPRules.invRoom(inv, id, 1)) return send(ws, { t: 'err', text: '가방이 꽉 찼어요' });
+        for (const [mid, v] of Object.entries(T.mats)) MPRules.invTake(inv, mid, v);
+        give(s, id, 1); stat(s.acc, 'turretsBuilt'); dirty = true; sendInv(s);
+        return send(ws, { t: 'ok', text: `🔧 ${T.name} 완성 · 우리 비석 던전에서 들고 R = 놓기 (노란 구역 밖)` });
+      }
+      case 'tuPut': { // 던전: 손에 든 터렛을 앞 칸에 놓기 (우리 나라 비석 던전 · 노란 구역 밖 · 던전마다 TUR.max)
+        if (s.scene !== 'dungeon' || s.x == null || (s.deadUntil || 0) > now()) return; const tid = dgTid(s.room), D = DGI.get(tid); if (!D) return;
+        const hq = MPRules.heldSlot(ensureInv(s.acc)), T = hq && MPRules.TURRET[hq.id]; if (!T) return send(ws, { t: 'err', text: '터렛을 손에 들고 R' });
+        const n = world.nationOfPlayer(s.token); if (!n || n.id !== world.ownerOf(tid)) return send(ws, { t: 'err', text: '🔧 터렛 = 우리 나라 비석 던전에만' });
+        const x = m.x | 0, y = m.y | 0; if (Math.hypot(x * 32 + 16 - s.x, y * 32 + 16 - (s.y - 8)) > 64) return;
+        if (MPRules.dgCell(D.M, x, y) !== 0) return send(ws, { t: 'err', text: MPRules.dgCell(D.M, x, y) === 1 ? '벽엔 못 놓아요' : '노란 구역·문·모서리엔 못 놓아요' });
+        if (D.M.corners.some(([a, b]) => Math.max(Math.abs(a - x), Math.abs(b - y)) <= MPRules.TUR.corner)) return send(ws, { t: 'err', text: `파란 모서리(들어오는 곳) 둘레 ${MPRules.TUR.corner}칸 ✋` });
+        const L = turOf(tid); if (L.some((t) => t.x === x && t.y === y)) return send(ws, { t: 'err', text: '이미 터렛이 있어요' });
+        if (L.length >= MPRules.TUR.max) return send(ws, { t: 'err', text: `터렛은 던전마다 ${MPRules.TUR.max}개까지 (부서진 것 포함 · M = 치우기)` });
+        if (!MPRules.invTake(ensureInv(s.acc), hq.id, 1)) return; const mst = jobOf(s) === 'mechanic' ? jobSt(s) : 0, S = MPRules.turStat(T, mst);
+        world.s.turSeq = (world.s.turSeq || 0) + 1; L.push({ id: world.s.turSeq, k: hq.id, x, y, hp: S.hp, max: S.hp, by: s.token, byName: s.acc.name, nid: n.id, mst, broken: 0 });
+        stat(s.acc, 'turretsPut'); dirty = true; sendInv(s); turSend(tid); send(ws, { t: 'ok', text: `🔧 ${T.name} 놓음 (${L.length}/${MPRules.TUR.max})${mst ? ` · 정비공 보너스` : ''}` }); break;
+      }
+      case 'tuFix': { // 던전: 터렛 앞 M → 부서짐 = 정비공 고치기 / 아니면 치우기 · 멀쩡함 = 놓은 사람이 다시 줍기
+        if (s.scene !== 'dungeon' || s.x == null || (s.deadUntil || 0) > now()) return; const tid = dgTid(s.room); if (tid < 0) return;
+        const L = turOf(tid), t = L.find((q) => q.id === (m.id | 0)); if (!t || Math.hypot(t.x * 32 + 16 - s.x, t.y * 32 + 16 - (s.y - 8)) > 72) return;
+        const n = world.nationOfPlayer(s.token); if (!n || n.id !== t.nid) return send(ws, { t: 'err', text: '우리 나라 터렛이 아니에요' });
+        const T = MPRules.TURRET[t.k], inv = ensureInv(s.acc), mst = jobOf(s) === 'mechanic' ? jobSt(s) : 0;
+        if (t.broken && mst && !m.remove) { const need = MPRules.turFixMats(T, mst), lack = Object.entries(need).filter(([mid, v]) => MPRules.invCount(inv, mid) < v).map(([mid, v]) => `${MPRules.MATS[mid].name} ${v - MPRules.invCount(inv, mid)}`);
+          if (lack.length) return send(ws, { t: 'err', text: `고칠 재료가 모자라요: ${lack.join(' · ')}` }); for (const [mid, v] of Object.entries(need)) MPRules.invTake(inv, mid, v);
+          const S = MPRules.turStat(T, Math.max(t.mst, mst)); t.mst = Math.max(t.mst, mst); t.max = S.hp; t.hp = S.hp; t.broken = 0; stat(s.acc, 'turretFixes'); dirty = true; sendInv(s); turSend(tid);
+          return send(ws, { t: 'ok', text: `🔧 ${T.name} 고침${Object.keys(need).length ? '' : ' (공짜)'}` }); }
+        if (t.broken) { L.splice(L.indexOf(t), 1); dirty = true; turSend(tid); return send(ws, { t: 'ok', text: `🧹 부서진 ${T.name} 치움 (정비공은 고칠 수 있어요)` }); }
+        if (t.by !== s.token) return send(ws, { t: 'err', text: `${t.byName}님이 놓은 ${T.name} · 놓은 사람만 다시 주워요` });
+        if (!MPRules.invRoom(inv, t.k, 1)) return send(ws, { t: 'err', text: '가방이 꽉 찼어요' });
+        L.splice(L.indexOf(t), 1); give(s, t.k, 1); dirty = true; sendInv(s); turSend(tid); return send(ws, { t: 'ok', text: `🔧 ${T.name} 다시 주움` });
       }
       case 'dgPut': case 'dgTake': case 'dgClear': case 'dgFire': { // 수식판: 노란 구역 안 공격팀만
         if (s.scene !== 'dungeon' || s.x == null || (s.deadUntil || 0) > now()) return; const D = DGI.get(dgTid(s.room)); if (!D) return;
@@ -2164,7 +2204,38 @@ function dgExit(s, pos) { // 던전에서 나오기 (주머니 조각은 던전�
 function dgState(s, D) {
   const own = world.ownerOf(D.tid), N = world.nation(own);
   return { t: 'dg', terr: D.tid, name: world.t[D.tid].name, nation: N ? N.name : '', color: N ? N.color : null, cap: !!(N && N.capital === D.tid), hp: Math.round(dgHp(D.tid)), max: dgMax(D.tid),
-    target: D.target, targetLeft: Math.max(0, Math.round((D.targetAt + DG.targetMin * 60e3 - now()) / 1000)), pieces: [...D.pieces.values()].map(dgPub), bag: s.fbag || [], bagMax: dgBagMax(s), side: dgSide(s, D.tid), yellowSec: DG.yellowSec };
+    target: D.target, targetLeft: Math.max(0, Math.round((D.targetAt + DG.targetMin * 60e3 - now()) / 1000)), pieces: [...D.pieces.values()].map(dgPub), bag: s.fbag || [], bagMax: dgBagMax(s), side: dgSide(s, D.tid), yellowSec: DG.yellowSec, tur: turView(D.tid, dgSide(s, D.tid)) };
+}
+// ---- 던전 터렛 (12/10 밤): world.s.tur[tid] = [{ id, k, x, y(칸), hp, max, by(토큰), byName, nid, mst(놓은 사람 정비공 단계), broken, next, armAt, trigAt }]
+const turOf = (tid) => { const A = (world.s.tur = world.s.tur || {}), own = world.ownerOf(tid); let L = A[tid] || []; if (L.length && L.some((t) => t.nid !== own)) { L = L.filter((t) => t.nid === own); dirty = true; } return (A[tid] = L); }; // 주인이 바뀐 던전의 터렛은 사라짐
+function turView(tid, side) { const t0 = now(); return turOf(tid).filter((t) => side === 'def' || t.broken || MPRules.TURRET[t.k].kind !== 'spike' || t0 - (t.trigAt || 0) < 1500).map((t) => ({ id: t.id, k: t.k, x: t.x, y: t.y, hp: Math.round(t.hp), max: t.max, broken: t.broken ? 1 : 0, by: t.byName, mst: t.mst })); } // 공격팀 눈엔 덫이 안 보임 (밟은 직후·부서진 것만)
+function turSend(tid) { const room = dgRoom(tid); for (const o of online.values()) if (o.scene === 'dungeon' && o.room === room && o.ws.readyState === 1) send(o.ws, { t: 'tur', list: turView(tid, dgSide(o, tid)) }); }
+function turNear(o, kind) { const tid = dgTid(o.room); if (o.scene !== 'dungeon' || tid < 0) return []; const n = world.nationOfPlayer(o.token); if (!n) return [];
+  return turOf(tid).filter((t) => !t.broken && t.nid === n.id && MPRules.TURRET[t.k].kind === kind && Math.hypot(t.x * 32 + 16 - o.x, t.y * 32 + 16 - o.y) <= MPRules.TURRET[t.k].r * 32 + 16); }
+const turAtk = (o) => { let b = 0; for (const t of turNear(o, 'flag')) b = Math.max(b, MPRules.turStat(MPRules.TURRET[t.k], t.mst).atk); return 1 + b; }; // 응원 깃발 (겹치지 않음)
+const turDef = (o) => { let b = 0; for (const t of turNear(o, 'flag')) b = Math.max(b, MPRules.turStat(MPRules.TURRET[t.k], t.mst).def); return 1 - b; };
+function turHurt(t, T, o, dmg) { // 터렛 → 공격팀 사람 (쓰러뜨리면 놓은 사람 기록 = 정비공 조건)
+  const r = hurt({ id: 0, token: t.by, acc: { name: `${t.byName}의 ${T.name}` }, atkName: T.name, tur: 1 }, o, dmg, false, `${T.name} (${t.byName})`);
+  if (r && r.dead) { const A = state.accounts[t.by]; if (A) { stat(A, 'turretKills'); stat(A, 'defendKills'); contrib(A, t.nid, MPRules.CONTRIB.defendKill); } }
+  return r; }
+setInterval(() => { // 터렛 쏘기 · 덫 (0.2초마다 · 던전에 공격팀이 있을 때만)
+  const t0 = now(); for (const tidS of Object.keys(world.s.tur || {})) { const tid = +tidS, L = turOf(tid); if (!L.length) continue; const room = dgRoom(tid);
+    const en = []; for (const o of online.values()) if (o.scene === 'dungeon' && o.room === room && o.x != null && !((o.deadUntil || 0) > t0) && !o.dgInY && !((o.invUntil || 0) > t0) && dgSide(o, tid) === 'att') en.push(o);
+    if (!en.length) continue; let ch = false;
+    for (const t of L) { if (t.broken) continue; const T = MPRules.TURRET[t.k]; if (!T) continue; const S = MPRules.turStat(T, t.mst), tx = t.x * 32 + 16, ty = t.y * 32 + 16;
+      if (T.kind === 'tower') { if (t0 < (t.next || 0)) continue; let best = null, bd = T.range * 32 + 8; for (const o of en) { if ((o.acc.hp ?? 1) <= 0) continue; const d = Math.hypot(o.x - tx, o.y - 20 - ty); if (d < bd) { bd = d; best = o; } } if (!best) continue;
+        t.next = t0 + S.cd; const r = turHurt(t, T, best, S.dmg); dgSend(tid, { t: 'tuShot', id: t.id, v: best.id, hit: r }); }
+      else if (T.kind === 'spike') { if (t0 < (t.armAt || 0)) continue; const o = en.find((q) => (q.acc.hp ?? 1) > 0 && Math.abs(q.x - tx) < 20 && Math.abs(q.y - 8 - ty) < 20); if (!o) continue;
+        t.armAt = t0 + T.rearm; t.trigAt = t0; const r = turHurt(t, T, o, S.dmg); if (!(r && r.dead)) { o.acc.stunUntil = t0 + T.stun; send(o.ws, { t: 'stun', ms: T.stun, text: '가시 덫! 잠깐 못 움직여요' }); } dgSend(tid, { t: 'tuShot', id: t.id, v: o.id, hit: r, spike: 1 }); ch = true; } }
+    if (ch) { dirty = true; turSend(tid); setTimeout(() => turSend(tid), 1600); } } // 덫: 밟힌 뒤 1.5초만 공격팀에게 보임
+}, 200);
+function turHitBy(s, W2, D, cx, cy, k, roll) { // 공격팀이 J로 터렛 때리기 (근접 = 앞 네모 · 멀리 = 직선 가장 가까운 것)
+  const tid = dgTid(s.room); if (s.scene !== 'dungeon' || tid < 0 || dgSide(s, tid) !== 'att') return; const L = turOf(tid).filter((t) => !t.broken); if (!L.length) return; let hitT = [];
+  if (!W2.proj) { const reach = W2.reach * k, wide = W2.wide * k; for (const t of L) { const dx = t.x * 32 + 16 - cx, dy = t.y * 32 + 16 - cy, along = dx * D[0] + dy * D[1], side = Math.abs(dx * D[1] - dy * D[0]); if (along > -10 && along < reach + 18 && side < wide / 2 + 18) hitT.push(t); } }
+  else { let best = null, bd = W2.range * k; for (const t of L) { const dx = t.x * 32 + 16 - cx, dy = t.y * 32 + 16 - cy, along = dx * D[0] + dy * D[1], side = Math.abs(dx * D[1] - dy * D[0]); if (along > 0 && along < bd && side < 20) { bd = along; best = t; } } if (best) hitT = [best]; }
+  if (!hitT.length) return; const out = [];
+  for (const t of hitT) { const [d, c] = roll(); t.hp = Math.max(0, t.hp - d); if (t.hp <= 0) { t.broken = 1; const T = MPRules.TURRET[t.k]; notifyNation(t.nid, `🔧 우리 ${world.t[tid].name} 던전 ${T.name}이(가) 부서졌어요`); } out.push({ id: t.id, dmg: d, crit: c, hp: Math.round(t.hp), broken: t.broken ? 1 : 0 }); }
+  dirty = true; dgSend(tid, { t: 'tuHit', a: s.id, hits: out }); if (out.some((h) => h.broken)) turSend(tid);
 }
 const landTime = (tid, nid) => { const L = state.terrLog || []; for (let i = L.length - 1; i >= 0; i--) if (L[i].t === tid && L[i].to === nid) return L[i].at; return 0; };
 function dgBreak(D, A, s) {
@@ -2498,7 +2569,7 @@ async function adminOp(m) {
       const ent = Object.entries(state.accounts).find(([, a]) => a && a.name === String(m.name || '')); if (!ent) return { ok: false, err: '그 이름의 사람이 없어요' };
       const acc = ent[1]; acc.admin = !!m.on;
       if (acc.admin) { acc.skills = acc.skills || {}; for (const [k, M] of Object.entries(MPRules.MAGIC)) acc.skills[k] = MPRules.MAGIC_TIER[M.tier].max;
-        const inv = ensureInv(acc); for (const id of ['t_axe2', 't_pick2', 't_shovel2', 't_hoe2', 't_rod2', 't_staff']) if (!MPRules.invCount(inv, id)) MPRules.invAdd(inv, id, 1); for (const k of Object.keys(MPRules.MATS)) { if (MPRules.MATS[k].mob || MPRules.MATS[k].potion) continue; const c = MPRules.invCount(inv, k); if (c < 30) MPRules.invAdd(inv, k, 30 - c); } acc.mana = MPRules.MANA.max; }
+        const inv = ensureInv(acc); for (const id of ['t_axe2', 't_pick2', 't_shovel2', 't_hoe2', 't_rod2', 't_staff']) if (!MPRules.invCount(inv, id)) MPRules.invAdd(inv, id, 1); for (const k of Object.keys(MPRules.MATS)) { if (MPRules.MATS[k].mob || MPRules.MATS[k].potion || MPRules.MATS[k].turret) continue; const c = MPRules.invCount(inv, k); if (c < 30) MPRules.invAdd(inv, k, 30 - c); } acc.mana = MPRules.MANA.max; }
       dirty = true;
       for (const o of online.values()) if (o.token === ent[0]) { send(o.ws, { t: 'skills', skills: acc.skills || {}, slots: acc.slots || [null, null], text: acc.admin ? '🛠 관리자 계정이 켜졌어요 · 마법·도구 전부, 마나·쿨타임·재료 제한 없음' : '관리자 계정이 꺼졌어요' }); send(o.ws, invMsg(acc)); send(o.ws, { t: 'admin', on: acc.admin }); }
       return { ok: true, name: acc.name, admin: acc.admin }; }
@@ -2516,7 +2587,7 @@ async function adminOp(m) {
       const sl = MOB_SLOTS[m.slot | 0]; if (!sl) return { ok: false, err: '그런 자리가 없어요' }; const k = m.k ? String(m.k) : null; if (k && !MPRules.MOBS[k]) return { ok: false, err: '그런 몬스터가 없어요' };
       if (sl.mob) MOBS.delete(sl.mob.id); const keep = sl.boss; if (k) sl.boss = k; const M = mobSpawn(sl); sl.boss = keep; M.ch = 1; M.fresh = 1; if (m.hp && testMode()) M.hp = Math.max(1, Math.min(M.max, +m.hp)); if (world.s.bossAt && k) delete world.s.bossAt[k]; if (keep) bossSend(); return { ok: true, id: M.id, k: M.k, x: Math.floor(sl.hx / 32), y: Math.floor(sl.hy / 32) }; }
     case 'giveBag': { // 관리자: 이름으로 찾은 사람 가방에 물건 넣기 (재료·마법석 시험용)
-      const name = String(m.name || ''), k = String(m.k || ''), n = Math.max(1, Math.min(999, m.n | 0)); if (!/^(m_|ms_|fi_|f_|t_|p_|mo_)\w+$/.test(k)) return { ok: false, err: '물건 이름이 이상해요' };
+      const name = String(m.name || ''), k = String(m.k || ''), n = Math.max(1, Math.min(999, m.n | 0)); if (!/^(m_|ms_|fi_|f_|t_|p_|mo_|tu_)\w+$/.test(k)) return { ok: false, err: '물건 이름이 이상해요' };
       const ent = Object.entries(state.accounts).find(([, a]) => a && a.name === name); if (!ent) return { ok: false, err: '그 이름의 사람이 없어요' };
       const acc = ent[1], left = MPRules.invAdd(ensureInv(acc), k, n); dirty = true;
       for (const o of online.values()) if (o.token === ent[0]) send(o.ws, invMsg(acc)); return { ok: true, bag: MPRules.invCounts(acc.inv), left }; }

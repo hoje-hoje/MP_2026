@@ -1651,7 +1651,7 @@
       ['🎮 조작', G_TBL(['키', '하는 일'], [['WASD · 방향키', '걷기'], ['<kbd>R</kbd>', '손에 든 것 쓰기 · 빈손 = 줍기'], ['<kbd>F</kbd> · <kbd>0</kbd>~<kbd>6</kbd> · 휠', '도구칸 바꾸기'], ['<kbd>M</kbd>', '말 걸기 · 열기'], ['<kbd>J</kbd>', '공격 · 꾹 눌렀다 떼기 = 차징'], ['<kbd>E</kbd>', '제단 · 비석 던전'], ['<kbd>I</kbd> · <kbd>Tab</kbd>', '가방'], ['<kbd>Q</kbd>', '든 물건 1개 버리기'], ['<kbd>N</kbd> · <kbd>T</kbd>', '지도 · 집(수도)으로'], ['<kbd>B</kbd> · <kbd>K</kbd> · <kbd>G</kbd>', '나라 · 마법 · 설치'], ['<kbd>C</kbd>', '옆 사람과 거래'], ['<kbd>L</kbd>', '레벨 · 직업'], ['<kbd>H</kbd>', '이 책']])],
       ['🔁 하루 흐름', G_FLOW(['바닥 재료 줍기 (빈손 <kbd>R</kbd>)', '가방 ➔ 🔨 만들기 = 도구', '도구 손에 들기 (<kbd>F</kbd>)', '나무 · 산 · 물 앞에서 <kbd>R</kbd>', '저장소에 넣기 ➔ ⭐ 기여도 · 팔기 ➔ 코인'])],
       ['⭐ 레벨 · 직업', G_IF([['채집 · 낚시 · 농사 · 만들기', `경험치 ➔ 레벨 (최대 Lv${MPRules.LEVEL.max})`], ['└ 이런 생활 일', `하루 ${N.xpLifeCap}까지`], ['퍼즐 · 점령 · 수정 · 털기', '경험치 많이 · 제한 없음']]) + G_TBL(['레벨', '직업 (<kbd>L</kbd> · 폰: ⭐ 경험치 줄)'], [[`Lv${MPRules.JOB_LV[0]}`, '견습 · 8직업 중 고르기 · 바꾸기 ✅'], [`Lv${MPRules.JOB_LV[1]}`, '각성2 · 평생 이 직업 · 조건 더'], [`Lv${MPRules.JOB_LV[2]}`, '각성3 · 칭호 고르기 · 서버 처음 = 「최초의 ○○」']]) + `<p class="gNote">직업 도구 = 내구도 무한 · 버리기 · 거래 · 상자 ✋</p>`],
-      ['🏘 중립 마을 (광장마다 5채)', G_TBL(['건물', '안에서'], [['🎩 꾸미기 가게', '모자'], ['⚒ 대장간', '무기 사기 · 모루 = 강화 +1~+10 (공격 +8%씩)'], ['⚗ 물약제작소', '가마솥 = 물약 · 씨앗 사기 · 작물·물고기 팔기'], ['🎯 훈련소', '허수아비 때리기 = 경험치 (하루 한도)'], ['🧱 건축 상점', '건축물 사기 · 빛·가구 만들기']]) + `<p class="gNote">문 앞 <kbd>M</kbd> = 들어가기 · 아래 문 = 나가기</p>`],
+      ['🏘 중립 마을 (광장마다 5채)', G_TBL(['건물', '안에서'], [['🎩 꾸미기 가게', '모자'], ['⚒ 대장간', '무기 사기 · 모루 = 강화 +1~+10 (공격 +8%씩) · 던전 터렛 만들기 (우리 비석 던전에 R)'], ['⚗ 물약제작소', '가마솥 = 물약 · 씨앗 사기 · 작물·물고기 팔기'], ['🎯 훈련소', '허수아비 때리기 = 경험치 (하루 한도)'], ['🧱 건축 상점', '건축물 사기 · 빛·가구 만들기']]) + `<p class="gNote">문 앞 <kbd>M</kbd> = 들어가기 · 아래 문 = 나가기</p>`],
       ['👾 몬스터 · 싸움', G_IF([['몬스터 영역에서 <kbd>J</kbd>', '몬스터 때리기 (사람끼리 싸우기 꺼져도 ✅)'], ['막타', '경험치 · 코인 · 전리품 · 재료'], ['10% 넘게 도움', '경험치 절반'], ['보스 (빨간 원 = 곧 터짐)', '여럿이 · 3% 넘게 때리면 모두 보상 · 3시간 뒤 다시'], ['중립 · 나라 땅', '몬스터가 안 때림 · 나도 못 때림'], ['몬스터 영역에서 쓰러짐', '가방 그대로']]) + G_TBL(['직업', '몬스터에게'], [['⚔ 검사', '근접 넓게 · 차징 세게 · 보스 레이드'], ['🏹 궁수', '활 빠르게 · 가만히 = 사거리 +'], ['🔮 마법사', '마법이 몬스터에게 피해'], ['🗡 도적', '뒤치기 · 각성2 = <kbd>J</kbd> 꾹 은신'], ['⚗ 연금술사', '회복·독 물약 던지기 · 부활 물약']]) + `<p class="gNote">강화 · 힘 물약 = 공격 세짐 · 체력 = 회복 물약 (도구칸에 놓고 <kbd>R</kbd>)</p>`],
       ['🗺 세 영역', G_TBL(['영역', '🪓 채집', '🏗 설치', '🔄 거래', '특징'], [['중립 (광장·길)', '✅', '✋', '✅', '싸움 ✋ · 모자 가게'], ['나라', '✅', '우리 땅만', '✋', '제단 · 저장소'], ['몬스터', '✅', '🌱 구덩이·묘목', '✋', `산에서 철 ${MPRules.pctText(MPRules.MINE_ORE_MON)} (보통 ${MPRules.pctText(MPRules.MINE_ORE)})`]])],
       ['🛠 도구', G_TBL(['손에 들고', '어디서 <kbd>R</kbd>', '얻는 것'], [['🪓 도끼', '나무', '목재'], ['⛏ 곡괭이', '산 · 바위', '돌 2 (+철 가끔)'], ['🪏 삽', '풀밭', '구덩이 ➔ 묘목 심기'], ['괭이', '우리 땅 풀밭', '밭'], ['🎣 낚싯대', '물', '물고기'], ['🚿 물뿌리개', '밭 · 묘목', '빨리 자람'], ['🪄 지팡이', '어디서나', '마법']]) + `<p class="gNote">내구도 · 돌 20 · 철 40 · 지팡이 10 ➔ 0 되면 사라져요</p>`],
@@ -2434,6 +2434,7 @@
     else if (k === 'm_flower') { R('#3f8f3a', -1, 0, 2, 7); R('#2b2340', -5, -7, 10, 9); R('#ff7aa8', -4, -6, 8, 7); R('#ffe066', -1, -3, 2, 2); }
     else if (k === 'm_stick' || k === 'm_thread' || k === 'm_sapling') { const c = BIT_CV[k === 'm_stick' ? 'twig' : k.slice(2)], kk = Math.max(1, Math.floor(Math.min(W2 * 0.8 / c.width, H2 * 0.8 / c.height))); g.drawImage(c, Math.floor((W2 - c.width * kk) / 2), Math.floor((H2 - c.height * kk) / 2), c.width * kk, c.height * kk); }
     else if (k === 'm_hide') { R('#2b2340', -7, -6, 14, 12); R('#b07a48', -6, -5, 12, 10); R('#d9a46c', -6, -5, 12, 2); R('#8a5a30', -3, 0, 6, 3); }
+    else if (MPRules.TURRET[k]) tuIcon(g, k, W2, H2); // 던전 터렛
     else if (MPRules.MATS[k] && MPRules.MATS[k].mob && window.MPMobArt) MPMobArt.icon(g, MPRules.MATS[k].mob, W2, H2); // 몬스터 전리품 = 그 몬스터를 작게
     else if (MPRules.POTIONS[k]) { const c = { p_heal: ['#ff5a6e', '#ffb0b8'], p_mana: ['#4a8cff', '#a8ccff'], p_swift: ['#5fe0a0', '#c0ffe0'], p_power: ['#ffa53a', '#ffe0a0'], p_heal2: ['#e8304e', '#ff9aa8'], p_poison: ['#9a4ad8', '#d8b0ff'], p_revive: ['#ffd23f', '#fff4b0'] }[k] || ['#c8a0ff', '#eee']; // 물약 병 (둥근 병 + 코르크)
       R('#2b2340', -2, -9, 4, 2); R('#a87848', -2, -9, 4, 1); R('#2b2340', -3, -7, 6, 3); R('#dfe8f0', -2, -7, 4, 3); R('#2b2340', -6, -4, 12, 11); R('#2b2340', -7, -2, 14, 7); R('#dfe8f0', -5, -3, 10, 9); R('#dfe8f0', -6, -1, 12, 5); R(c[0], -5, 0, 10, 5); R(c[0], -6, 0, 12, 3); R(c[1], -4, 0, 3, 1); R('#ffffff', -4, -2, 2, 2); }
@@ -2639,7 +2640,7 @@
     $('cfName').textContent = r ? `${r.name}${r.give > 1 ? ` ×${r.give}` : ''} → ${r.cat === 'build' ? '우리 저장소' : '내 가방'}${cfOwned(r) ? ' (이미 있어요)' : ''}` : (CRAFT.cells.some(Boolean) ? '맞는 조합법이 없어요' : '재료를 칸에 놓아 보세요');
     $('cfMake').disabled = !can; $('cfMax').disabled = !can || cfTimes(r) < 2; $('cfMax').textContent = can && cfTimes(r) > 1 ? `최대로 (${cfTimes(r)}번)` : '최대로';
     // 내 재료
-    $('craftMats').innerHTML = Object.keys(MPRules.MATS).map((k) => `<button type="button" class="cfMat${cfFree(k) <= 0 ? ' zero' : ''}" data-mat="${k}" aria-pressed="${CRAFT.brush === k}" title="${mname(k)}"><canvas width="48" height="48"></canvas><i>${Math.max(0, cfFree(k))}</i></button>`).join('');
+    $('craftMats').innerHTML = Object.keys(MPRules.MATS).filter((k) => !MPRules.MATS[k].turret).map((k) => `<button type="button" class="cfMat${cfFree(k) <= 0 ? ' zero' : ''}" data-mat="${k}" aria-pressed="${CRAFT.brush === k}" title="${mname(k)}"><canvas width="48" height="48"></canvas><i>${Math.max(0, cfFree(k))}</i></button>`).join('');
     for (const b of $('craftMats').querySelectorAll('[data-mat]')) { persIcon(b.querySelector('canvas'), b.dataset.mat); b.onclick = () => { CRAFT.brush = CRAFT.brush === b.dataset.mat ? null : b.dataset.mat; openCraft(); }; }
     $('cfNote').textContent = CRAFT.tab === 'build' ? (MY_NID ? '제작소 안 제작대 ➔ 건축 자재 ➔ 나라 상자 ➔ G로 놓기' : '건축 자재는 나라가 있어야 만들 수 있어요') : CRAFT.tab === 'tool' ? '도구 · 나뭇가지 · 풀실 = 어디서나 (가방 ➔ 🔨) · 내구도 돌 20 · 철 40' : '빛·가구는 작업대에서 만들어요 · 내 가방으로 들어가요';
     $('craftBox').hidden = false;
@@ -3416,6 +3417,10 @@
       h += `<div class="enhLv"><b>+${lv}</b>${max ? '' : ` ➔ <b>+${lv + 1}</b>`}</div><p class="msg">공격 ×${MPRules.enhMul(lv).toFixed(2)}${max ? ' (가장 셈)' : ` ➔ ×${MPRules.enhMul(lv + 1).toFixed(2)}`} · 직업을 바꿔도 그대로</p>`;
       if (!max) h += `<div class="row"><span>성공 ${Math.round(E.rate[lv] * 100)}% · 실패해도 안 내려감 (재료만 사라짐)<br>${needRow(cost)}</span><button id="nbGo" ${okAll ? '' : 'disabled'}>⚒ 강화</button></div>`;
       h += `<div class="enhBar">${Array.from({ length: E.max }, (_, i) => `<span class="${i < lv ? 'on' : ''}">${i + 1}</span>`).join('')}</div>`;
+      const MJ = MPRules.JOBS.mechanic, mst = MY_JOB === 'mechanic' ? MY_JS : 0; // 던전 터렛 (누구나 · 정비공 = 더 셈)
+      h += `<div class="tuSec">🏹 던전 터렛 만들기</div><p class="msg">우리 비석 던전에 들고 R = 놓기 · 노란 구역·파란 모서리 밖 · 던전마다 ${MPRules.TUR.max}개${mst ? ` · 🔧 ${esc(MJ.stage[mst - 1])}: ${esc(MJ.now[mst - 1].replace(/^.*?터렛: /, ''))}` : ' · 🔧 정비공이 놓으면 더 세고, 부서지면 고쳐요'}</p>`;
+      for (const [id, T] of Object.entries(MPRules.TURRET)) { const can = !T.job || (MY_JOB === T.job && MY_JS >= (T.st || 1)), ok = can && Object.entries(T.mats).every(([m, v]) => invN(m) >= v);
+        h += `<div class="row tuRow${can ? '' : ' lock'}"><canvas class="tuIc" data-tuic="${id}" width="88" height="88"></canvas><span><b>${esc(T.name)}</b> <small>${esc(T.desc)}</small><br>${can ? needRow(T.mats) : `🔒 ${esc(MPRules.JOBS[T.job].stage[(T.st || 1) - 1])}부터`}</span><button data-tu="${id}" ${ok ? '' : 'disabled'}>🔨 만들기</button></div>`; }
     } else {
       $('nbTitle').textContent = '⚗ 가마솥 · 물약 만들기';
       h += `<div class="seg nbN">${[1, 5, 10].map((n) => `<button data-nbn="${n}" class="${NBW.n === n ? 'on' : ''}">×${n}</button>`).join('')}</div>`;
@@ -3429,12 +3434,14 @@
     $('nbBody').innerHTML = h;
     if ($('nbGo')) $('nbGo').onclick = () => { if (netOn) ws.send(JSON.stringify({ t: 'enh' })); SND.play('place'); };
     for (const b of $('nbBody').querySelectorAll('[data-nbn]')) b.onclick = () => { NBW.n = +b.dataset.nbn; renderNb(); };
+    for (const c of $('nbBody').querySelectorAll('[data-tuic]')) tuIcon(c.getContext('2d'), c.dataset.tuic, c.width, c.height);
+    for (const b of $('nbBody').querySelectorAll('[data-tu]')) b.onclick = () => { if (netOn) ws.send(JSON.stringify({ t: 'tuCraft', id: b.dataset.tu })); SND.play('place'); };
     for (const b of $('nbBody').querySelectorAll('[data-brew]')) b.onclick = () => { if (netOn) ws.send(JSON.stringify({ t: 'brew', id: b.dataset.brew, n: NBW.n })); SND.play('place'); };
   }
   // ------------------------------------------------------------ 수식 던전 (장면 'dungeon', 방 'dg<땅 번호>') · 서버가 넣고(dgEnter) 빼 줌(dgLeave)
   // 미로 49×49 (길 2칸) = rules.js dungeonMaze (비석마다 고정): 0 바닥 · 1 벽 · 2 노란 구역 · 3 파란 모서리 · 4 노란 구역 문
   // 지하는 어두움 (좀비고 느낌): 내 둘레 횃불 · 벽 횃불 · 노란 구역 · 파란 모서리 · 수정 · 조각만 빛남. 그림은 모두 코드 (닌자 어드벤처 돌 색)
-  const DGS = { tid: -1, name: '', nation: '', color: '#9b7cff', cap: false, hp: 0, max: 1, target: 0, tEnd: 0, pieces: new Map(), bag: [], bagMax: 6, side: null, ySec: 30, inY: false, yEnd: 0, board: null, fx: [], hitAt: 0, fireAt: 0, hudSig: '' };
+  const DGS = { tid: -1, name: '', nation: '', color: '#9b7cff', cap: false, hp: 0, max: 1, target: 0, tEnd: 0, pieces: new Map(), bag: [], bagMax: 6, side: null, ySec: 30, inY: false, yEnd: 0, board: null, fx: [], hitAt: 0, fireAt: 0, hudSig: '', tur: new Map(), tuPop: new Map() }; // tur = 던전 터렛 (id → 서버 정보 + 움직임)
   const DGC = new Map(); // 땅 번호 → { M, cv, torches } (미로 그림은 한 번만)
   function dgArt(tid) {
     let A = DGC.get(tid); if (A) return A;
@@ -3538,9 +3545,11 @@
     addLight(ctx, M.ladder[0] * TILE + 16, M.ladder[1] * TILE + 10, 'candles', { r: 70, a: 0.7, c: '#ffe0a0' });
     for (const [i, [tx, ty]] of R.torches.entries()) if (inV(tx, ty)) dgTorch(ctx, tx, ty, t, i);
     for (const p of DGS.pieces.values()) if (inV(p.x * TILE + 16, p.y * TILE + 16)) dgPiece(ctx, p, t);
+    const tms = performance.now(); tuFloor(ctx, tms, inV); // 터렛: 덫 · 깃발 둘레 · 놓기 미리 보기
     const list = [{ x: M.center[0] * TILE + 16, y: (M.center[1] + 2) * TILE - 2, draw: (g, X, Y) => dgCrystal(g, X, Y, t) }];
     for (const b of others('dungeon', R)) { list.push(b); if (b.x != null && inV(b.x, b.y)) addLight(ctx, b.x, b.y - 24, 'self', { r: 110, a: 0.6, c: '#ffd29a' }); }
-    list.push(player); drawActors(list, t);
+    tuActors(list, tms, inV); list.push(player); drawActors(list, t);
+    drawWfx(Math.min(0.05, lastDt || 0.016), camX, camY); // 칼·화살·숫자 (던전에서도)
     addLight(ctx, player.x, player.y - 24, 'self', { r: 220, a: 0.98, c: '#ffd29a', flick: 0.04 }); // 손에 든 횃불
     nightTint(1, 1, 0.84); // 12/10: 조금 덜 어둡게 (길이 보이게)
     moodGrade();
@@ -3553,20 +3562,162 @@
       ctx.globalAlpha = Math.min(1, (1 - k) * 2); ctx.font = `800 ${f.big ? 24 : 17}px ${PFONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineWidth = 4; ctx.strokeStyle = '#141b1b';
       const y = f.y - k * 44; ctx.strokeText(f.text, f.x, y); ctx.fillStyle = f.c; ctx.fillText(f.text, f.x, y); ctx.globalAlpha = 1; }
   }
+  // ---- 던전 터렛 (12/10 밤) · 서버 = world.s.tur · 그림은 모두 코드 (둥글게): 🏹 화살 탑 · 🗡 가시 덫 · 🚩 응원 깃발
+  function tuArt(g, k, X, Y, o) { // X, Y = 바닥 가운데 (덫은 칸 가운데)
+    const T = MPRules.TURRET[k]; if (!T) return; const now = o.t, col = o.color || '#c44a4a', dark = '#2b2340';
+    g.save(); g.lineJoin = 'round'; g.lineCap = 'round';
+    if (T.kind === 'spike') { // 둥근 쇠판 + 가시 (밟으면 솟음)
+      const k2 = Math.max(0, 1 - (now - (o.pop || -1e9)) / 900), up = k2 > 0 ? Math.min(1, (1 - k2) * 10) * Math.min(1, k2 * 2.5) : o.icon ? 1 : 0;
+      const gr = g.createRadialGradient(X - 3, Y - 3, 2, X, Y, 14); gr.addColorStop(0, o.broken ? '#3a3542' : '#5d566c'); gr.addColorStop(1, o.broken ? '#211d28' : '#2e2a38');
+      g.beginPath(); g.ellipse(X, Y, 13, 9, 0, 0, 7); g.fillStyle = gr; g.fill(); g.lineWidth = 2; g.strokeStyle = '#17131f'; g.stroke();
+      g.beginPath(); g.ellipse(X, Y, 9, 6, 0, 0, 7); g.lineWidth = 1.5; g.strokeStyle = o.broken ? '#3a3542' : '#7a7390'; g.stroke();
+      if (o.broken) { g.strokeStyle = '#0e0b14'; g.lineWidth = 1.6; g.beginPath(); g.moveTo(X - 10, Y - 3); g.lineTo(X - 3, Y + 1); g.lineTo(X + 1, Y - 4); g.lineTo(X + 9, Y + 3); g.moveTo(X - 2, Y + 1); g.lineTo(X - 4, Y + 7); g.stroke(); g.restore(); return; }
+      for (const [dx, dy] of [[-6, -1], [0, -4], [6, -1], [-3, 3], [3, 3], [0, 0]]) {
+        if (up > 0.02) { const h = 12 * up; g.beginPath(); g.moveTo(X + dx - 2.6, Y + dy); g.lineTo(X + dx, Y + dy - h); g.lineTo(X + dx + 2.6, Y + dy); g.closePath(); g.fillStyle = '#e4ecf4'; g.fill(); g.lineWidth = 1.2; g.strokeStyle = dark; g.stroke(); }
+        else { g.beginPath(); g.ellipse(X + dx, Y + dy, 1.8, 1.2, 0, 0, 7); g.fillStyle = '#100d16'; g.fill(); g.fillStyle = '#a8b0c0'; g.fillRect(X + dx - 0.5, Y + dy - 0.5, 1, 1); }
+      }
+      g.restore(); return;
+    }
+    g.fillStyle = 'rgba(0,0,0,.35)'; g.beginPath(); g.ellipse(X, Y, T.kind === 'tower' ? 16 : 10, T.kind === 'tower' ? 5.5 : 3.5, 0, 0, 7); g.fill();
+    if (T.kind === 'flag') { // 나무 깃대 + 나라 색 깃발 (펄럭) + 금 구슬
+      if (o.broken) { // 꺾인 깃대 · 바닥에 떨어진 깃발
+        g.beginPath(); g.ellipse(X + 9, Y - 1, 10, 4, 0.2, 0, 7); g.fillStyle = shade(col, -0.45); g.fill(); g.lineWidth = 1.6; g.strokeStyle = dark; g.stroke();
+        g.lineWidth = 5; g.strokeStyle = dark; g.beginPath(); g.moveTo(X, Y); g.lineTo(X - 1, Y - 17); g.moveTo(X - 17, Y + 3); g.lineTo(X - 5, Y - 1); g.stroke();
+        g.lineWidth = 3; g.strokeStyle = '#7a4e24'; g.beginPath(); g.moveTo(X, Y); g.lineTo(X - 1, Y - 17); g.moveTo(X - 17, Y + 3); g.lineTo(X - 5, Y - 1); g.stroke();
+        g.beginPath(); g.arc(X - 18, Y + 3, 2.6, 0, 7); g.fillStyle = '#b8902a'; g.fill(); g.restore(); return;
+      }
+      g.beginPath(); g.ellipse(X, Y - 1, 6, 3, 0, 0, 7); g.fillStyle = '#7d7890'; g.fill(); g.lineWidth = 1.5; g.strokeStyle = dark; g.stroke();
+      g.lineWidth = 5; g.strokeStyle = dark; g.beginPath(); g.moveTo(X, Y - 1); g.lineTo(X, Y - 48); g.stroke(); g.lineWidth = 3; g.strokeStyle = '#8a5e30'; g.stroke(); g.lineWidth = 1; g.strokeStyle = '#c98c4a'; g.beginPath(); g.moveTo(X - 0.8, Y - 3); g.lineTo(X - 0.8, Y - 46); g.stroke();
+      const wv = (i) => Math.sin(now / 260 + i * 0.45) * 2.2 * (i / 22), xs = []; for (let i = 0; i <= 22; i += 2) xs.push(i);
+      g.beginPath(); g.moveTo(X + 1, Y - 46); for (const i of xs) g.lineTo(X + 1 + i, Y - 46 + wv(i)); g.lineTo(X + 17, Y - 38 + wv(17)); g.lineTo(X + 23, Y - 30 + wv(22)); for (const i of xs.slice().reverse()) g.lineTo(X + 1 + i, Y - 30 + wv(i)); g.closePath();
+      g.fillStyle = col; g.fill(); g.lineWidth = 1.8; g.strokeStyle = dark; g.stroke();
+      g.beginPath(); g.moveTo(X + 2, Y - 44 + wv(1)); for (const i of xs) g.lineTo(X + 1 + i, Y - 44 + wv(i)); g.lineWidth = 1.4; g.strokeStyle = 'rgba(255,255,255,.35)'; g.stroke();
+      g.beginPath(); g.arc(X + 10, Y - 38 + wv(9), 3.6, 0, 7); g.fillStyle = 'rgba(255,248,225,.9)'; g.fill();
+      g.beginPath(); g.arc(X, Y - 50, 3.6, 0, 7); g.fillStyle = '#ffd34d'; g.fill(); g.lineWidth = 1.5; g.strokeStyle = dark; g.stroke(); g.fillStyle = '#fff6c8'; g.fillRect(X - 2, Y - 52, 1.5, 1.5);
+      g.restore(); return;
+    }
+    // 화살 탑: 둥근 돌기둥 + 나라 색 띠 + 나무 망루 + 쇠뇌 (적을 향해 돎)
+    const bw = 11, yb = Y - 3, yt = Y - 32;
+    if (o.broken) { // 낮고 들쭉날쭉 · 돌 부스러기 · 연기
+      const top = Y - 16; g.beginPath(); g.moveTo(X - bw, yb); g.lineTo(X - bw, top + 2); g.lineTo(X - 6, top - 4); g.lineTo(X - 2, top + 1); g.lineTo(X + 3, top - 6); g.lineTo(X + 7, top); g.lineTo(X + bw, top - 3); g.lineTo(X + bw, yb); g.ellipse(X, yb, bw, 4, 0, 0, Math.PI); g.closePath();
+      g.fillStyle = '#4e4a5a'; g.fill(); g.lineWidth = 2; g.strokeStyle = dark; g.stroke();
+      for (const [dx, dy, r] of [[-15, -1, 3.2], [15, 0, 2.6], [9, 3, 2], [-8, 3, 1.8]]) { g.beginPath(); g.arc(X + dx, Y + dy, r, 0, 7); g.fillStyle = '#6d6880'; g.fill(); g.lineWidth = 1.2; g.strokeStyle = dark; g.stroke(); }
+      for (let i = 0; i < 2; i++) { const q = (now / 1600 + i / 2) % 1; g.globalAlpha = (1 - q) * 0.35; g.beginPath(); g.arc(X + Math.sin(q * 6 + i) * 4, top - 6 - q * 24, 3 + q * 6, 0, 7); g.fillStyle = '#a8a4b4'; g.fill(); } g.globalAlpha = 1;
+      g.restore(); return;
+    }
+    const body = new Path2D(); body.moveTo(X - bw, yt); body.lineTo(X - bw, yb); body.ellipse(X, yb, bw, 4, 0, Math.PI, 0, true); body.lineTo(X + bw, yt); body.closePath();
+    const gr = g.createLinearGradient(X - bw, 0, X + bw, 0); gr.addColorStop(0, '#5f5a70'); gr.addColorStop(0.35, '#b3aec4'); gr.addColorStop(1, '#55506a');
+    g.fillStyle = gr; g.fill(body); g.lineWidth = 2; g.strokeStyle = dark; g.stroke(body);
+    g.lineWidth = 1.4; g.strokeStyle = 'rgba(43,35,64,.45)'; for (const yy of [yb - 8, yb - 17]) { g.beginPath(); g.ellipse(X, yy, bw, 3.5, 0, 0.2, Math.PI - 0.2); g.stroke(); }
+    g.beginPath(); g.ellipse(X, yt + 3, bw, 3.5, 0, 0, Math.PI); g.lineTo(X - bw, yt + 10); g.ellipse(X, yt + 10, bw, 3.5, 0, Math.PI, 0, true); g.closePath(); g.fillStyle = shade(col, 0.15); g.fill(); g.lineWidth = 1.2; g.strokeStyle = dark; g.stroke();
+    g.beginPath(); g.ellipse(X, yt + 4.5, bw - 1, 3, 0, 0.3, Math.PI - 0.3); g.lineWidth = 1.2; g.strokeStyle = 'rgba(255,255,255,.35)'; g.stroke();
+    g.beginPath(); g.roundRect ? g.roundRect(X - 2, yt + 14, 4, 9, 2) : g.rect(X - 2, yt + 14, 4, 9); g.fillStyle = '#1b1624'; g.fill();
+    const merl = (a) => { const px = X + Math.cos(a) * 12.5, py = yt + Math.sin(a) * 4.4 - 2.5; g.beginPath(); g.arc(px, py, 3.4, 0, 7); g.fillStyle = '#a19cb4'; g.fill(); g.lineWidth = 1.4; g.strokeStyle = dark; g.stroke(); };
+    for (const a of [-2.6, -1.57, -0.55]) merl(a); // 뒤쪽 톱니
+    g.beginPath(); g.ellipse(X, yt, 14, 5, 0, 0, 7); g.fillStyle = '#7a5028'; g.fill(); g.lineWidth = 2; g.strokeStyle = dark; g.stroke();
+    g.beginPath(); g.ellipse(X, yt - 0.5, 10, 3.2, 0, 0, 7); g.fillStyle = '#a87440'; g.fill();
+    { const fx = X - 9, fy = yt - 3, w = Math.sin(now / 240) * 1.5; g.lineWidth = 3; g.strokeStyle = dark; g.beginPath(); g.moveTo(fx, fy); g.lineTo(fx, fy - 19); g.stroke(); g.lineWidth = 1.5; g.strokeStyle = '#c98c4a'; g.stroke(); // 나라 색 작은 깃발
+      g.beginPath(); g.moveTo(fx + 1, fy - 19); g.quadraticCurveTo(fx + 6, fy - 17 + w, fx + 12, fy - 15 + w); g.quadraticCurveTo(fx + 6, fy - 13 + w, fx + 1, fy - 11); g.closePath(); g.fillStyle = shade(col, 0.15); g.fill(); g.lineWidth = 1.2; g.strokeStyle = dark; g.stroke(); }
+    const a = o.aim != null ? o.aim : Math.PI / 2 + Math.sin(now / 1500) * 0.9, ca = Math.cos(a), sa = Math.sin(a) * 0.72, rc = Math.max(0, 1 - (now - (o.shotAt || -1e9)) / 200) * 3, loaded = now - (o.shotAt || -1e9) > 450;
+    const cx = X - ca * rc, cy = yt - 6 - sa * rc, bx = cx + ca * 7, by = cy + sa * 7, px = -sa, py = ca * 0.72;
+    if (sa < 0) { /* 위를 보면 활이 몸 뒤 */ }
+    g.lineWidth = 5; g.strokeStyle = dark; g.beginPath(); g.moveTo(cx - ca * 7, cy - sa * 7); g.lineTo(cx + ca * 9, cy + sa * 9); g.stroke(); g.lineWidth = 3; g.strokeStyle = '#a8703a'; g.stroke();
+    g.lineWidth = 1; g.strokeStyle = '#efe6d2'; g.beginPath(); g.moveTo(bx + px * 8, by + py * 8); g.lineTo(cx - ca * (loaded ? 3 : 0), cy - sa * (loaded ? 3 : 0)); g.lineTo(bx - px * 8, by - py * 8); g.stroke();
+    g.beginPath(); g.moveTo(bx + px * 8, by + py * 8); g.quadraticCurveTo(bx + ca * 4, by + sa * 4, bx - px * 8, by - py * 8); g.lineWidth = 4; g.strokeStyle = dark; g.stroke(); g.lineWidth = 2; g.strokeStyle = '#d9a050'; g.stroke();
+    if (loaded) { g.lineWidth = 1.6; g.strokeStyle = '#dfe8f0'; g.beginPath(); g.moveTo(cx - ca * 3, cy - sa * 3); g.lineTo(cx + ca * 12, cy + sa * 12); g.stroke(); }
+    for (const a2 of [0.4, 1.2, 1.94, 2.74]) merl(a2); // 앞쪽 톱니
+    if (now - (o.hitAt || -1e9) < 150) { g.fillStyle = 'rgba(255,255,255,.6)'; g.fill(body); }
+    g.restore();
+  }
+  const TU_S = 1.35; // 던전 안 탑·깃발 크기 (사람보다 크게)
+  function tuDraw(g, k, X, Y, o) { const T = MPRules.TURRET[k]; if (!T) return; if (T.kind === 'spike') return tuArt(g, k, X, Y, o); g.save(); g.translate(X, Y); g.scale(TU_S, TU_S); tuArt(g, k, 0, 0, o); g.restore(); }
+  function tuIcon(g, k, W2, H2) { // 가방·도구칸·모루 창 그림
+    const T = MPRules.TURRET[k]; if (!T) return; g.save();
+    if (T.kind === 'spike') { const s = Math.min(W2 / 30, H2 / 24); g.translate(W2 / 2, H2 * 0.62); g.scale(s, s); tuArt(g, k, 0, 0, { t: 0, icon: 1 }); }
+    else { const s = Math.min(W2 / 34, H2 / 58) * 0.96; g.translate(W2 / 2 - (T.kind === 'flag' ? 5 * s : 0), H2 * 0.92); g.scale(s, s); tuArt(g, k, 0, 0, { t: 0, aim: Math.PI * 0.2, color: '#c44a4a' }); }
+    g.restore();
+  }
+  const tuName = (t) => (MPRules.TURRET[t.k] || {}).name || '터렛';
+  function tuCanPut(x, y) { // 놓을 수 있나 (서버 tuPut과 같은 규칙) · '' = 됨
+    const M = player.room && player.room.M; if (!M || DGS.tid < 0) return '던전 밖'; const v = MPRules.dgCell(M, x, y);
+    if (v === 1) return '벽'; if (v !== 0) return '노란 구역·모서리';
+    if (M.corners.some(([a, b]) => Math.max(Math.abs(a - x), Math.abs(b - y)) <= MPRules.TUR.corner)) return `파란 모서리 둘레 ${MPRules.TUR.corner}칸`;
+    for (const t of DGS.tur.values()) if (t.x === x && t.y === y) return '이미 있음';
+    if (DGS.tur.size >= MPRules.TUR.max) return `던전마다 ${MPRules.TUR.max}개 꽉 참`;
+    return '';
+  }
+  function tuFloor(g, t, inV) { // 바닥: 깃발 둘레 · 덫 · 놓기 미리 보기 (캐릭터 아래)
+    const hq = heldQ(), HT = hq && DGS.side === 'def' ? MPRules.TURRET[hq.id] : null;
+    for (const q of DGS.tur.values()) { const T = MPRules.TURRET[q.k]; if (!T) continue; const X = q.x * TILE + 16, Y = q.y * TILE + 16; if (!inV(X, Y)) continue;
+      if (T.kind === 'flag' && !q.broken) { const r = T.r * TILE + 16; g.save(); g.beginPath(); g.arc(X, Y, r, 0, 7); g.fillStyle = shade(DGS.color, 0).replace('rgb', 'rgba').replace(')', ',0.07)'); g.fill(); g.setLineDash([7, 7]); g.lineDashOffset = -t / 60; g.lineWidth = 2; g.strokeStyle = shade(DGS.color, 0.3).replace('rgb', 'rgba').replace(')', `,${0.3 + 0.12 * Math.sin(t / 400)})`); g.stroke(); g.restore(); }
+      if (T.kind === 'tower' && HT && !q.broken) { g.save(); g.beginPath(); g.arc(X, Y + 20, T.range * TILE + 8, 0, 7); g.setLineDash([4, 8]); g.lineWidth = 1.5; g.strokeStyle = 'rgba(255,220,150,.28)'; g.stroke(); g.restore(); }
+      if (T.kind === 'spike') { g.globalAlpha = DGS.side === 'def' && !q.broken && t - (q.pop || -1e9) > 900 ? 0.8 : 1; tuArt(g, q.k, X, Y, { t, broken: q.broken, pop: q.pop }); g.globalAlpha = 1; }
+      if (q.broken && DGS.side === 'def') { const by = Y - (T.kind === 'spike' ? 22 : 40) + Math.sin(t / 300) * 2; g.font = `14px ${PFONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('🔧', X, by); }
+    }
+    if (HT && player.scene === 'dungeon') { const [fx, fy] = facingTile(), why = tuCanPut(fx, fy), X = fx * TILE + 16, Y = fy * TILE + 16;
+      g.save(); g.fillStyle = why ? 'rgba(255,60,80,.28)' : 'rgba(120,255,150,.28)'; g.strokeStyle = why ? '#ff5a6e' : '#7dff9a'; g.lineWidth = 2; g.beginPath(); g.roundRect ? g.roundRect(fx * TILE + 2, fy * TILE + 2, TILE - 4, TILE - 4, 8) : g.rect(fx * TILE + 2, fy * TILE + 2, TILE - 4, TILE - 4); g.fill(); g.stroke();
+      if (!why) { const r = HT.kind === 'tower' ? HT.range * TILE + 8 : HT.kind === 'flag' ? HT.r * TILE + 16 : 0, cy = HT.kind === 'tower' ? Y + 20 : Y; if (r) { g.beginPath(); g.arc(X, cy, r, 0, 7); g.fillStyle = 'rgba(120,255,150,.06)'; g.fill(); g.setLineDash([6, 6]); g.lineDashOffset = -t / 50; g.strokeStyle = 'rgba(125,255,154,.55)'; g.stroke(); } g.globalAlpha = 0.55; g.setLineDash([]); if (HT.kind === 'spike') tuArt(g, hq.id, X, Y, { t, icon: 1 }); else tuDraw(g, hq.id, X, Y + 12, { t, color: DGS.color }); }
+      g.restore(); }
+  }
+  function tuActors(list, t, inV) { // 탑 · 깃발 = 캐릭터와 앞뒤 맞춰 그림
+    for (const q of DGS.tur.values()) { const T = MPRules.TURRET[q.k]; if (!T || T.kind === 'spike') continue; const X = q.x * TILE + 16, Y = q.y * TILE + 28; if (!inV(X, Y)) continue;
+      if (!q.broken) addLight(ctx, X, Y - 30, 'candles', { r: T.kind === 'flag' ? 90 : 70, a: 0.55, c: T.kind === 'flag' ? DGS.color : '#ffd29a' });
+      list.push({ x: X, y: Y, draw: (g, X2, Y2) => { tuDraw(g, q.k, X2, Y2, { t, broken: q.broken, aim: q.aim, shotAt: q.shotAt, hitAt: q.hitAt, color: DGS.color }); tuBar(g, q, X2, Y2 - (T.kind === 'tower' ? 50 : 58) * TU_S); } }); }
+  }
+  function tuBar(g, q, X, Y) { // 체력 줄 (닳았거나 방금 맞았을 때)
+    if (q.broken || (q.hp >= q.max && performance.now() - (q.hitAt || -1e9) > 2000)) return; const w = 28, k = Math.max(0, Math.min(1, q.hp / Math.max(1, q.max)));
+    g.fillStyle = 'rgba(20,16,30,.85)'; g.fillRect(X - w / 2 - 1, Y - 1, w + 2, 6); g.fillStyle = k > 0.5 ? '#6fdc6f' : k > 0.25 ? '#ffd34d' : '#ff5a6e'; g.fillRect(X - w / 2, Y, w * k, 4);
+  }
+  function tuOnList(list) { const old = DGS.tur; DGS.tur = new Map((list || []).map((q) => [q.id, Object.assign(old.get(q.id) || {}, q, { pop: Math.max((old.get(q.id) || {}).pop || 0, DGS.tuPop.get(q.id) || 0) })])); }
+  function tuHitShow(h, ax, ay, spike) { // 터렛 → 사람 맞음 (onFx showHit과 같은 모양)
+    if (!h) return; const o = h.id === myId ? player : remotes.get(h.id); if (!o) return; const nw = performance.now(), vol = h.id === myId ? 1 : Math.max(0.12, Math.min(0.85, 1 - Math.hypot(o.x - player.x, o.y - player.y) / 700));
+    o.hpShow = nw; o.hp = h.hp; const dx = o.x - ax, dy = o.y - ay, L = Math.hypot(dx, dy) || 1; o.hitAt = nw; o.hitDx = dx / L; o.hitDy = dy / L;
+    if (h.id === myId) { PV.hp = h.hp; PV.flash = nw; shakeT = Math.max(shakeT || 0, 0.18); }
+    wfx(spike ? 'blunt-hit' : 'hit-spark', o.x, o.y - (spike ? 8 : 24), { flip: o.x < ax }); wfx('damage-number', o.x, o.y - 66, { text: '-' + h.dmg, seed: (Math.random() * 99) | 0 });
+    if (h.dead) { o.downUntil = nw + MPRules.NUM.pvp.respawnSec * 1000; wfx('shatter-death', o.x, o.y); }
+    SND.play(h.dead ? 'ko' : 'smack', vol);
+  }
+  function tuOnShot(m) { // 탑이 쏨 / 덫이 솟음
+    loadPfxW(); if (player.scene !== 'dungeon') return; const q = DGS.tur.get(m.id), o = m.v === myId ? player : remotes.get(m.v), nw = performance.now();
+    if (m.spike) { DGS.tuPop.set(m.id, nw); if (q) q.pop = nw; SND.play('stab', m.v === myId ? 1 : 0.6); tuHitShow(m.hit, o ? o.x : 0, o ? o.y + 10 : 0, true); return; }
+    if (!q || !o) { tuHitShow(m.hit, o ? o.x : 0, o ? o.y : 0); return; }
+    const sx = q.x * TILE + 16, sy = q.y * TILE + 28 - 38 * TU_S, ex = o.x, ey = o.y - 22, a = Math.atan2(ey - sy, ex - sx), d = Math.hypot(ex - sx, ey - sy), sp = 560;
+    q.aim = Math.atan2((ey - sy) / 0.72, ex - sx); q.shotAt = nw; SND.play('bow', Math.max(0.15, Math.min(0.8, 1 - Math.hypot(sx - player.x, sy - player.y) / 600)));
+    if (!wfx('arrow', sx + Math.cos(a) * 10, sy + Math.sin(a) * 10, { angle: a }, { vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: Math.max(0.05, (d - 10) / sp), onEnd: () => tuHitShow(m.hit, sx, sy) })) tuHitShow(m.hit, sx, sy);
+  }
+  function tuOnHit(m) { // 공격팀이 터렛을 때림
+    loadPfxW(); const vol = m.a === myId ? 1 : 0.6;
+    for (const h of m.hits || []) setTimeout(() => { const q = DGS.tur.get(h.id); if (!q) return; q.hp = h.hp; q.broken = h.broken; q.hitAt = performance.now(); const T = MPRules.TURRET[q.k] || {}, X = q.x * TILE + 16, Y = q.y * TILE + (T.kind === 'spike' ? 16 : 28);
+      wfx(h.crit ? 'crit-hit' : 'blunt-hit', X, Y - (T.kind === 'spike' ? 4 : 28)); wfx(h.crit ? 'crit-number' : 'damage-number', X, Y - (T.kind === 'spike' ? 30 : 76), { text: h.crit ? h.dmg + '!' : '-' + h.dmg, seed: (Math.random() * 99) | 0 });
+      if (h.broken) { wfx('small-explosion', X, Y - 8); SND.play('boom', vol); if (DGS.side === 'def') toast(`🔧 ${tuName(q)}이(가) 부서졌어요 · 정비공이 M = 고치기`); else toast(`💥 ${tuName(q)} 부숨!`); } else SND.play(h.crit ? 'smackHeavy' : 'smack', vol);
+    }, 110);
+  }
+  function tuPrompt(tx, ty) { // 수비(우리 나라): 터렛 앞 M = 고치기 · 치우기 · 다시 줍기
+    if (DGS.side !== 'def') return null; let Q = null, qd = 1.6; for (const q of DGS.tur.values()) { const d = Math.hypot(q.x - tx, q.y - ty); if (d < qd) { qd = d; Q = q; } } if (!Q) return null;
+    const nm = tuName(Q); if (Q.broken) { if (MY_JOB !== 'mechanic') return { kind: 'tur', id: Q.id, text: `🧹 부서진 ${nm} 치우기 (정비공은 고쳐요)` };
+      const need = MPRules.turFixMats(MPRules.TURRET[Q.k], MY_JS), nt = Object.entries(need).map(([id, v]) => `${MPRules.MATS[id].name} ${v}`).join(' · '); return { kind: 'tur', id: Q.id, text: `🔧 ${nm} 고치기 · ${nt || '공짜'}` }; }
+    if (Q.by === player.name) return { kind: 'tur', id: Q.id, text: `↩ ${nm} 다시 줍기 · ❤ ${Q.hp}/${Q.max}` };
+    return { kind: 'info', text: `${Q.by}님의 ${nm} · ❤ ${Q.hp}/${Q.max}` };
+  }
   function dgCrystalXY() { const M = player.room && player.room.M; return M ? [M.center[0] * TILE + 16, M.center[1] * TILE - 140] : [0, 0]; }
   function dgPrompt() { // 던전 안 안내: 조각 줍기 · 수식판 · 사다리
     const M = player.room && player.room.M; if (!M || DGS.tid < 0) return null; const tx = player.x / TILE - 0.5, ty = player.y / TILE - 0.5;
     let P = null, pd = 1.5; for (const p of DGS.pieces.values()) { const d = Math.hypot(p.x - tx, p.y - ty); if (d < pd) { pd = d; P = p; } }
     if (P) return DGS.bag.length + dgOnBoard() >= DGS.bagMax ? { kind: 'info', text: `수식 주머니 꽉 참 (${DGS.bagMax}칸) · 수식판에 올리거나 버리기` } : { kind: 'dgPick', id: P.id, text: `조각 「${P.s}」 줍기` };
     if (Math.hypot(M.center[0] - tx, M.center[1] - ty) < 2.7 && dgInY()) return DGS.side === 'att' ? { kind: 'dgBoard', text: '🧮 수식판 열기' } : { kind: 'info', text: `💎 우리 수정 ${DGS.hp}/${DGS.max} · 적을 막아요` };
+    const hq = heldQ(), HT = hq && MPRules.TURRET[hq.id], [fx, fy] = facingTile(), why = HT && DGS.side === 'def' ? tuCanPut(fx, fy) : 'x';
+    if (!why) return { kind: 'info', text: `🔧 R = 앞 칸에 ${HT.name} 놓기 (${DGS.tur.size}/${MPRules.TUR.max})` }; // 터렛 들고 있으면 놓기 먼저
+    { const tp = tuPrompt(tx, (player.y - 8) / TILE - 0.5); if (tp) return tp; }
     if ([...M.corners, M.ladder].some(([x, y]) => Math.hypot(x - tx, y - ty) < 1.6)) return { kind: 'dgLeave', text: '🪜 밖으로 나가기' };
+    if (HT) return { kind: 'info', text: DGS.side !== 'def' ? '🔧 터렛 = 우리 나라 비석 던전에만 놓아요' : `🔧 ${HT.name}: 앞 칸 ✋ ${why}` };
     return null;
   }
   const dgOnBoard = () => (DGS.board && DGS.board.slots ? DGS.board.slots.filter((q) => q[2]).length : 0);
-  function dgReset() { DGS.tid = -1; DGS.pieces.clear(); DGS.board = null; DGS.bag = []; DGS.fx = []; DGS.inY = false; DGS.hudSig = ''; $('dgBox').hidden = true; $('dgHud').hidden = true; }
+  function dgReset() { DGS.tid = -1; DGS.pieces.clear(); DGS.tur = new Map(); DGS.tuPop.clear(); DGS.board = null; DGS.bag = []; DGS.fx = []; DGS.inY = false; DGS.hudSig = ''; $('dgBox').hidden = true; $('dgHud').hidden = true; }
   function dgOnState(m) { // 던전에 들어옴 (서버가 warp 다음에 보냄)
     Object.assign(DGS, { tid: m.terr, name: m.name, nation: m.nation, color: dgHex(m.color), cap: !!m.cap, hp: m.hp, max: m.max, target: m.target, tEnd: Date.now() + (m.targetLeft || 0) * 1000, side: m.side, bag: m.bag || [], bagMax: m.bagMax || 6, ySec: m.yellowSec || 30, inY: false, board: null, fx: [], hudSig: '' });
     DGS.pieces = new Map((m.pieces || []).map((p) => [p[0], { id: p[0], x: p[1], y: p[2], s: p[3] }]));
+    DGS.tur = new Map(); DGS.tuPop = new Map(); tuOnList(m.tur);
     if (!(player.scene === 'dungeon' && player.room && player.room.tid === m.terr)) { player.scene = 'dungeon'; player.room = dungeonRoom(m.terr); }
     if (build.on) setBuild(false);
     toast(DGS.side === 'att' ? `⚔ ${m.nation} ${m.name} 비석 던전 · 조각 줍기(M) ➔ 가운데 노란 구역 수정 앞 = 수식판` : `🛡 우리 ${m.name} 비석 던전 · 조각 먼저 줍기 · 적 막기`);
@@ -3617,7 +3768,7 @@
   $('dgbClose').addEventListener('click', () => { $('dgBox').hidden = true; });
   $('dgBox').addEventListener('pointerdown', (e) => { if (e.target === $('dgBox')) $('dgBox').hidden = true; });
   setInterval(() => { if (!$('dgBox').hidden) dgFireBtn(); }, 500); // 발사 쿨 숫자만 (창 전체를 다시 그리면 누르는 중인 칸이 사라짐)
-  if (/[?&]test=1/.test(location.search)) window.MP_DEBUG_DG = { tp: (tx, ty) => { if (player.scene !== 'dungeon') return false; player.x = tx * TILE + 16; player.y = ty * TILE + 16; netTp = true; step.on = false; return true; }, state: () => ({ tid: DGS.tid, side: DGS.side, hp: DGS.hp, bag: DGS.bag.slice(), pieces: DGS.pieces.size, board: DGS.board, inY: dgInY(), scene: player.scene, room: player.room && player.room.id, near: near && near.kind }), pieces: () => [...DGS.pieces.values()] };
+  if (/[?&]test=1/.test(location.search)) window.MP_DEBUG_DG = { tp: (tx, ty) => { if (player.scene !== 'dungeon') return false; player.x = tx * TILE + 16; player.y = ty * TILE + 16; netTp = true; step.on = false; return true; }, state: () => ({ tid: DGS.tid, side: DGS.side, hp: DGS.hp, bag: DGS.bag.slice(), pieces: DGS.pieces.size, board: DGS.board, inY: dgInY(), scene: player.scene, room: player.room && player.room.id, near: near && near.kind }), pieces: () => [...DGS.pieces.values()], tur: () => [...DGS.tur.values()].map((q) => ({ id: q.id, k: q.k, x: q.x, y: q.y, hp: q.hp, broken: q.broken, aim: q.aim })), face: (f) => { player.face = f; }, near: () => near && { kind: near.kind, text: near.text } };
 
   // ------------------------------------------------------------ 꾸미기 가게 실내 (장면 'inside', 방 'shop<광장 번호>')
   // 그림: assets/na/bld/shop_in.png = 12/10 밤 다시 그림 (사용자: "크게크게 · 나무 바닥 · 세로로 길게") 22×19칸, 16px → 2배, 전부 코드로 직접 그림 (tools/sprites/shop/compose_shop_in.py)
@@ -4109,7 +4260,7 @@
       const q = MY_INV.h[i - 1]; slotFill(b, q, qSig(q));
     });
   }
-  function onInv() { MY_TOOLS = heldKinds(); renderHotbar(); if (!$('invBox').hidden) renderInvBox(); lastPKey = ''; }
+  function onInv() { MY_TOOLS = heldKinds(); renderHotbar(); if (!$('invBox').hidden) renderInvBox(); if (!$('nbBox').hidden) renderNb(); lastPKey = ''; }
   // ---- R · M
   const R_KINDS = new Set(['place', 'pickup', 'mine', 'chop', 'harvest', 'water', 'till', 'steal', 'sapling', 'repairB', 'plant', 'node', 'hitB', 'gather', 'fish', 'fillCan', 'fert', 'dig', 'arrest', 'loot', 'bit', 'hole']);
   const keyOf = (n) => (!n || n.kind === 'info' ? '' : n.kind === 'dgEnter' ? 'E' : n.kind === 'equip' ? 'F' : R_KINDS.has(n.kind) ? 'R' : 'M'); // 그냥 알림(info)은 키 없음 · 도구 들기 = F
@@ -4125,6 +4276,7 @@
     if (near && near.kind === 'bit') { if (netOn) ws.send(JSON.stringify({ t: 'bit', x: near.x, y: near.y })); SND.play('place'); rUse(350); return; }
     if (near && near.kind === 'equip') { setHand(near.slot); return; } // 도구 들기 안내 → R로도 바로 듦
     if (q && MPRules.POTIONS[q.id]) { if (performance.now() < RUSE.until) return; if (netOn) ws.send(JSON.stringify({ t: 'drink', face: player.face | 0 })); rUse(800); return; } // 물약 들고 R = 마시기 (연금술사: 회복 물약 던지기 · 독·부활 물약)
+    if (q && MPRules.TURRET[q.id]) { if (player.scene !== 'dungeon') { handTip('🔧 우리 나라 비석 던전에서 들고 R = 앞 칸에 놓기'); return; } if (performance.now() < RUSE.until) return; const [x, y] = facingTile(); if (netOn) ws.send(JSON.stringify({ t: 'tuPut', x, y })); SND.play('place'); rUse(500); return; } // 터렛 들고 R = 놓기
     const QT = q && MPRules.TOOL_ITEMS[q.id];
     if (QT && QT.tool === 'staff' && !QT.job && player.scene !== 'inside') { castSkill(0); return; }
     if (near && R_KINDS.has(near.kind)) { rDown = true; pressE(); if (!hold.on) rUse(420); return; }
@@ -4554,6 +4706,7 @@
     if (near.kind === 'shopOut') { leaveShop(); return; }
     if (near.kind === 'dgPick') { if (netOn) ws.send(JSON.stringify({ t: 'dgPick', id: near.id })); SND.play('place'); return; }
     if (near.kind === 'dgBoard') { openDgBoard(); return; }
+    if (near.kind === 'tur') { if (netOn) ws.send(JSON.stringify({ t: 'tuFix', id: near.id })); SND.play('place'); return; }
     if (near.kind === 'dgLeave') { if (netOn) ws.send(JSON.stringify({ t: 'dgLeave' })); return; }
     if (near.kind === 'dgEnter') { if (netOn) ws.send(JSON.stringify({ t: 'dgEnter', terr: near.t.id })); return; }
     if (near.kind === 'bench') { CRAFT.tab = 'build'; openCraft(); return; }
@@ -5044,6 +5197,9 @@
       case 'groundEdit': applyGroundEdit(m); break;
       case 'rift': toast(m.text); break;
       case 'dg': dgOnState(m); break;
+      case 'tur': tuOnList(m.list); break;
+      case 'tuShot': tuOnShot(m); break;
+      case 'tuHit': tuOnHit(m); break;
       case 'dgPieces': if (m.add) for (const q of m.add) DGS.pieces.set(q[0], { id: q[0], x: q[1], y: q[2], s: q[3] }); if (m.del) for (const id of m.del) DGS.pieces.delete(id); lastPKey = ''; break;
       case 'dgBag': DGS.bag = m.bag || []; if (m.got) SND.play('coin'); lastPKey = ''; dgRender(); break;
       case 'dgBoard': DGS.board = m; if (m.target) DGS.target = m.target; dgRender(); break;
