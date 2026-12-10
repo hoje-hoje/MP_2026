@@ -4918,6 +4918,7 @@
     pix(mg, 'pin', s / 2, s / 2 + 2, 0, 34);
   }
   if (/[?&]test=1/.test(location.search)) window.__mpDead = (m) => onDead(m); // 화면 시험용: 죽는 창
+  if (/[?&]test=1/.test(location.search)) window.__mpArt = { slotIcon, itemIcon, persName }; // 시험용: 디자인 표 (아이템 그림 모아 보기)
   if (/[?&]test=1/.test(location.search)) window.__mpTp = (tx, ty, face) => { teleportTo(tx, ty); if (face != null) player.face = face; }; // 화면 시험용
   if (/[?&]test=1/.test(location.search)) window.__mpProbe = (what, zoneWant, r = 60) => { // 시험용: 가까운 나무(아래에 서서 위 보기) · 바닥 재료 칸 찾기
     const cx = Math.floor(player.x / TILE), cy = Math.floor(player.y / TILE); let best = null, bd = 1e9;
