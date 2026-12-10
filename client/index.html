@@ -934,6 +934,7 @@ body #vitals .vbar.xp b { font-size: 9px; }
   #mini canvas { width: 112px !important; height: 112px !important; }
   #tools { top: calc(168px + env(safe-area-inset-top, 0px)) !important; right: max(12px, env(safe-area-inset-right, 0px)) !important; max-width: calc(100vw - 110px) !important; }
   #tools button { font-size: 13px; padding: 0 8px; }
+  #warTabs.bigtabs button { font-size: 12px; padding: 4px 0; letter-spacing: -0.5px; line-height: 1.3; word-break: keep-all; } /* 나라 창 탭: 그림 위 · 글자 아래 (한 글자씩 끊기지 않게) */
   #skyTimer { left: max(12px, env(safe-area-inset-left, 0px)); transform: none; top: calc(154px + env(safe-area-inset-top, 0px)); } /* 감옥 남은 시간: 코인 칸 아래 */
 }
 @media (max-width: 360px) and (orientation: portrait) { body #vitals .vbar { width: 118px; } body #vitals .vbar.xp { width: 98px; } #mini canvas { width: 96px !important; height: 96px !important; } #tools { top: calc(152px + env(safe-area-inset-top, 0px)) !important; } }

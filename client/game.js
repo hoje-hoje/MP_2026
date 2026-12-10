@@ -2315,7 +2315,7 @@
   }
   function renderJob() {
     const I = MPRules.lvInfo(MY_XP), lv = I.lv, J = MY_JOB && MPRules.JOBS[MY_JOB], st = MY_JS, L0 = MPRules.JOB_LV[0];
-    let h = `<div class="jbBig"><canvas id="jobBigCv" width="72" height="72"></canvas><div><b>${J ? esc(MPRules.jobLabel(MY_JOB, st)) : '직업 없음'}</b><small>${J ? `${esc(J.stage[st - 1])}${MY_TITLE && MY_TITLE !== J.stage[st - 1] ? ` · 칭호 「${esc(MY_TITLE)}」` : ''}` : lv < L0 ? `Lv${L0}이 되면 직업을 골라요` : '오른쪽에서 직업을 골라요 👉'}</small></div></div>`;
+    let h = `<div class="jbBig"><canvas id="jobBigCv" width="72" height="72"></canvas><div><b>${J ? esc(MPRules.jobLabel(MY_JOB, st)) : '직업 없음'}</b><small>${J ? `${esc(J.stage[st - 1])}${MY_TITLE && MY_TITLE !== J.stage[st - 1] ? ` · 칭호 「${esc(MY_TITLE)}」` : ''}` : lv < L0 ? `Lv${L0}이 되면 직업을 골라요` : '직업 목록에서 골라요'}</small></div></div>`;
     h += `<div class="jbLv"><span>Lv ${lv}</span><div class="jbBar"><i style="width:${I.max ? 100 : ((I.cur / Math.max(1, I.need)) * 100).toFixed(1)}%"></i></div><span>${I.max ? 'MAX' : `${I.cur} / ${I.need}`}</span></div>`;
     h += `<div class="jbSteps">${[0, 1, 2].map((i) => `<div class="jbStep${st > i ? ' done' : ''}${st === i + 1 ? ' on' : ''}">각성${i + 1}<small>Lv${MPRules.JOB_LV[i]} · ${['견습 · 바꾸기 OK', '평생 직업', '칭호 고르기'][i]}</small></div>`).join('')}</div>`;
     if (J) {
