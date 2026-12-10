@@ -3598,6 +3598,7 @@
     }
     // 화살 탑: 둥근 돌기둥 + 나라 색 띠 + 나무 망루 + 쇠뇌 (적을 향해 돎)
     const bw = 11, yb = Y - 3, yt = Y - 32;
+    if (o.boost && !o.broken) { const pz = 0.5 + 0.5 * Math.sin(now / 70), gl = g.createRadialGradient(X, Y - 26, 2, X, Y - 26, 32); gl.addColorStop(0, `rgba(255,232,90,${0.4 + 0.3 * pz})`); gl.addColorStop(1, 'rgba(255,232,90,0)'); g.fillStyle = gl; g.fillRect(X - 34, Y - 60, 68, 68); } // 명장 차징: 노란 빛
     if (o.broken) { // 낮고 들쭉날쭉 · 돌 부스러기 · 연기
       const top = Y - 16; g.beginPath(); g.moveTo(X - bw, yb); g.lineTo(X - bw, top + 2); g.lineTo(X - 6, top - 4); g.lineTo(X - 2, top + 1); g.lineTo(X + 3, top - 6); g.lineTo(X + 7, top); g.lineTo(X + bw, top - 3); g.lineTo(X + bw, yb); g.ellipse(X, yb, bw, 4, 0, 0, Math.PI); g.closePath();
       g.fillStyle = '#4e4a5a'; g.fill(); g.lineWidth = 2; g.strokeStyle = dark; g.stroke();
@@ -3627,6 +3628,7 @@
     if (loaded) { g.lineWidth = 1.6; g.strokeStyle = '#dfe8f0'; g.beginPath(); g.moveTo(cx - ca * 3, cy - sa * 3); g.lineTo(cx + ca * 12, cy + sa * 12); g.stroke(); }
     for (const a2 of [0.4, 1.2, 1.94, 2.74]) merl(a2); // 앞쪽 톱니
     if (now - (o.hitAt || -1e9) < 150) { g.fillStyle = 'rgba(255,255,255,.6)'; g.fill(body); }
+    if (o.boost) { g.lineWidth = 1.6; g.strokeStyle = '#fff27a'; for (let i = 0; i < 3; i++) { const a2 = now / 130 + i * 2.1, sx = X + Math.cos(a2) * 17, sy = yt - 4 + Math.sin(a2) * 9; g.beginPath(); g.moveTo(sx, sy - 5); g.lineTo(sx + 3, sy - 1); g.lineTo(sx - 2, sy + 1); g.lineTo(sx + 1, sy + 5); g.stroke(); } } // 번개
     g.restore();
   }
   const TU_S = 1.35; // 던전 안 탑·깃발 크기 (사람보다 크게)
@@ -3661,8 +3663,8 @@
   }
   function tuActors(list, t, inV) { // 탑 · 깃발 = 캐릭터와 앞뒤 맞춰 그림
     for (const q of DGS.tur.values()) { const T = MPRules.TURRET[q.k]; if (!T || T.kind === 'spike') continue; const X = q.x * TILE + 16, Y = q.y * TILE + 28; if (!inV(X, Y)) continue;
-      if (!q.broken) addLight(ctx, X, Y - 30, 'candles', { r: T.kind === 'flag' ? 90 : 70, a: 0.55, c: T.kind === 'flag' ? DGS.color : '#ffd29a' });
-      list.push({ x: X, y: Y, draw: (g, X2, Y2) => { tuDraw(g, q.k, X2, Y2, { t, broken: q.broken, aim: q.aim, shotAt: q.shotAt, hitAt: q.hitAt, color: DGS.color }); tuBar(g, q, X2, Y2 - (T.kind === 'tower' ? 50 : 58) * TU_S); } }); }
+      const bo = (q.boostUntil || 0) > t; if (!q.broken) addLight(ctx, X, Y - 30, 'candles', bo ? { r: 120, a: 0.9, c: '#ffe85a' } : { r: T.kind === 'flag' ? 90 : 70, a: 0.55, c: T.kind === 'flag' ? DGS.color : '#ffd29a' });
+      list.push({ x: X, y: Y, draw: (g, X2, Y2) => { tuDraw(g, q.k, X2, Y2, { t, broken: q.broken, aim: q.aim, shotAt: q.shotAt, hitAt: q.hitAt, color: DGS.color, boost: bo }); tuBar(g, q, X2, Y2 - (T.kind === 'tower' ? 50 : 58) * TU_S); } }); }
   }
   function tuBar(g, q, X, Y) { // 체력 줄 (닳았거나 방금 맞았을 때)
     if (q.broken || (q.hp >= q.max && performance.now() - (q.hitAt || -1e9) > 2000)) return; const w = 28, k = Math.max(0, Math.min(1, q.hp / Math.max(1, q.max)));
@@ -3768,7 +3770,7 @@
   $('dgbClose').addEventListener('click', () => { $('dgBox').hidden = true; });
   $('dgBox').addEventListener('pointerdown', (e) => { if (e.target === $('dgBox')) $('dgBox').hidden = true; });
   setInterval(() => { if (!$('dgBox').hidden) dgFireBtn(); }, 500); // 발사 쿨 숫자만 (창 전체를 다시 그리면 누르는 중인 칸이 사라짐)
-  if (/[?&]test=1/.test(location.search)) window.MP_DEBUG_DG = { tp: (tx, ty) => { if (player.scene !== 'dungeon') return false; player.x = tx * TILE + 16; player.y = ty * TILE + 16; netTp = true; step.on = false; return true; }, state: () => ({ tid: DGS.tid, side: DGS.side, hp: DGS.hp, bag: DGS.bag.slice(), pieces: DGS.pieces.size, board: DGS.board, inY: dgInY(), scene: player.scene, room: player.room && player.room.id, near: near && near.kind }), pieces: () => [...DGS.pieces.values()], tur: () => [...DGS.tur.values()].map((q) => ({ id: q.id, k: q.k, x: q.x, y: q.y, hp: q.hp, broken: q.broken, aim: q.aim })), face: (f) => { player.face = f; }, near: () => near && { kind: near.kind, text: near.text } };
+  if (/[?&]test=1/.test(location.search)) window.MP_DEBUG_DG = { tp: (tx, ty) => { if (player.scene !== 'dungeon') return false; player.x = tx * TILE + 16; player.y = ty * TILE + 16; netTp = true; step.on = false; return true; }, state: () => ({ tid: DGS.tid, side: DGS.side, hp: DGS.hp, bag: DGS.bag.slice(), pieces: DGS.pieces.size, board: DGS.board, inY: dgInY(), scene: player.scene, room: player.room && player.room.id, near: near && near.kind }), pieces: () => [...DGS.pieces.values()], tur: () => [...DGS.tur.values()].map((q) => ({ id: q.id, k: q.k, x: q.x, y: q.y, hp: q.hp, broken: q.broken, aim: q.aim })), face: (f) => { player.face = f; }, boost: (id, ms = 3000) => { const q = DGS.tur.get(id); if (q) q.boostUntil = performance.now() + ms; }, near: () => near && { kind: near.kind, text: near.text } };
 
   // ------------------------------------------------------------ 꾸미기 가게 실내 (장면 'inside', 방 'shop<광장 번호>')
   // 그림: assets/na/bld/shop_in.png = 12/10 밤 다시 그림 (사용자: "크게크게 · 나무 바닥 · 세로로 길게") 22×19칸, 16px → 2배, 전부 코드로 직접 그림 (tools/sprites/shop/compose_shop_in.py)
@@ -5200,6 +5202,7 @@
       case 'tur': tuOnList(m.list); break;
       case 'tuShot': tuOnShot(m); break;
       case 'tuHit': tuOnHit(m); break;
+      case 'tuBoost': { const nw = performance.now(); for (const id of m.ids || []) { const q = DGS.tur.get(id); if (q) q.boostUntil = nw + m.ms; } SND.play('chargeFull'); break; } // 명장 차징: 터렛 빠르게
       case 'dgPieces': if (m.add) for (const q of m.add) DGS.pieces.set(q[0], { id: q[0], x: q[1], y: q[2], s: q[3] }); if (m.del) for (const id of m.del) DGS.pieces.delete(id); lastPKey = ''; break;
       case 'dgBag': DGS.bag = m.bag || []; if (m.got) SND.play('coin'); lastPKey = ''; dgRender(); break;
       case 'dgBoard': DGS.board = m; if (m.target) DGS.target = m.target; dgRender(); break;

@@ -1488,7 +1488,7 @@ wss.on('connection', (ws) => {
             if (W2.boom) { const ex = cx + dx0 * bd, ey = cy + dy0 * bd, r = W2.boom * (lv ? 2 : 1); for (const o of targets) if (Math.hypot(o.x - ex, o.y - 20 - ey) < r + 14 && !hits.some((h) => h.id === o.id)) { const [d, c] = roll(); hits.push(hurt(s, o, d, c)); } }
             else if (best && !hits.some((h) => h.id === best.id)) { const [d, c] = roll(); hits.push(hurt(s, best, d, c)); } }
         }
-        if (s.scene === 'dungeon') turHitBy(s, W2, D, cx, cy, k, roll); // 공격팀: 터렛 부수기
+        if (s.scene === 'dungeon') { turHitBy(s, W2, D, cx, cy, k, roll); if (lv) turBoost(s); } // 공격팀: 터렛 부수기 · 명장: 차징 = 내 터렛 빠르게
         areaSend(s, Object.assign({ t: 'fx', a: s.id, w: weaponOf(s), dir: m.dir | 0, lv, x: Math.round(s.x), y: Math.round(s.y), hits, mh }, rgOut ? { rg: rgOut } : null));
         break;
       }
@@ -2224,11 +2224,18 @@ setInterval(() => { // 터렛 쏘기 · 덫 (0.2초마다 · 던전에 공격팀
     if (!en.length) continue; let ch = false;
     for (const t of L) { if (t.broken) continue; const T = MPRules.TURRET[t.k]; if (!T) continue; const S = MPRules.turStat(T, t.mst), tx = t.x * 32 + 16, ty = t.y * 32 + 16;
       if (T.kind === 'tower') { if (t0 < (t.next || 0)) continue; let best = null, bd = T.range * 32 + 8; for (const o of en) { if ((o.acc.hp ?? 1) <= 0) continue; const d = Math.hypot(o.x - tx, o.y - 20 - ty); if (d < bd) { bd = d; best = o; } } if (!best) continue;
-        t.next = t0 + S.cd; const r = turHurt(t, T, best, S.dmg); dgSend(tid, { t: 'tuShot', id: t.id, v: best.id, hit: r }); }
+        t.next = t0 + S.cd / ((t.fastUntil || 0) > t0 ? MPRules.JOBS.mechanic.boost.mul : 1); const r = turHurt(t, T, best, S.dmg); dgSend(tid, { t: 'tuShot', id: t.id, v: best.id, hit: r }); }
       else if (T.kind === 'spike') { if (t0 < (t.armAt || 0)) continue; const o = en.find((q) => (q.acc.hp ?? 1) > 0 && Math.abs(q.x - tx) < 20 && Math.abs(q.y - 8 - ty) < 20); if (!o) continue;
-        t.armAt = t0 + T.rearm; t.trigAt = t0; const r = turHurt(t, T, o, S.dmg); if (!(r && r.dead)) { o.acc.stunUntil = t0 + T.stun; send(o.ws, { t: 'stun', ms: T.stun, text: '가시 덫! 잠깐 못 움직여요' }); } dgSend(tid, { t: 'tuShot', id: t.id, v: o.id, hit: r, spike: 1 }); ch = true; } }
+        t.armAt = t0 + T.rearm / ((t.fastUntil || 0) > t0 ? MPRules.JOBS.mechanic.boost.mul : 1); t.trigAt = t0; const r = turHurt(t, T, o, S.dmg); if (!(r && r.dead)) { o.acc.stunUntil = t0 + T.stun; send(o.ws, { t: 'stun', ms: T.stun, text: '가시 덫! 잠깐 못 움직여요' }); } dgSend(tid, { t: 'tuShot', id: t.id, v: o.id, hit: r, spike: 1 }); ch = true; } }
     if (ch) { dirty = true; turSend(tid); setTimeout(() => turSend(tid), 1600); } } // 덫: 밟힌 뒤 1.5초만 공격팀에게 보임
 }, 200);
+function turBoost(s) { // 명장 차징 스킬: 던전에서 망치 J 꾹 → 이 던전의 내 터렛 3초 동안 공격 속도 2배 (5분에 한 번)
+  const B = MPRules.JOBS.mechanic.boost; if (jobOf(s) !== 'mechanic' || jobSt(s) < B.st) return; const hq = MPRules.heldSlot(ensureInv(s.acc)); if (!hq || hq.id !== 'j_mechanic') return;
+  const tid = dgTid(s.room); if (tid < 0) return; const L = turOf(tid).filter((t) => t.by === s.token && !t.broken); if (!L.length) return send(s.ws, { t: 'err', text: '⚡ 이 던전에 내가 놓은 터렛이 없어요' });
+  const left = (s.acc.tuBoostAt || 0) + B.cdMs - now(); if (left > 0) { const sec = Math.ceil(left / 1000); return send(s.ws, { t: 'err', text: `⚡ 터렛 차징 스킬: ${sec >= 60 ? Math.floor(sec / 60) + '분 ' : ''}${sec % 60}초 뒤` }); }
+  const t0 = now(); s.acc.tuBoostAt = t0; for (const t of L) { t.fastUntil = t0 + B.ms; t.next = Math.min(t.next || 0, t0); t.armAt = Math.min(t.armAt || 0, t0); }
+  dirty = true; stat(s.acc, 'turretBoosts'); dgSend(tid, { t: 'tuBoost', ids: L.map((t) => t.id), ms: B.ms }); send(s.ws, { t: 'ok', text: `⚡ 내 터렛 ${L.length}개 · ${B.ms / 1000}초 동안 공격 속도 ×${B.mul}!` });
+}
 function turHitBy(s, W2, D, cx, cy, k, roll) { // 공격팀이 J로 터렛 때리기 (근접 = 앞 네모 · 멀리 = 직선 가장 가까운 것)
   const tid = dgTid(s.room); if (s.scene !== 'dungeon' || tid < 0 || dgSide(s, tid) !== 'att') return; const L = turOf(tid).filter((t) => !t.broken); if (!L.length) return; let hitT = [];
   if (!W2.proj) { const reach = W2.reach * k, wide = W2.wide * k; for (const t of L) { const dx = t.x * 32 + 16 - cx, dy = t.y * 32 + 16 - cy, along = dx * D[0] + dy * D[1], side = Math.abs(dx * D[1] - dy * D[0]); if (along > -10 && along < reach + 18 && side < wide / 2 + 18) hitT.push(t); } }
