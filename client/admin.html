@@ -148,6 +148,7 @@ main > .wide, main > .danger-zone { column-span: all; }
     <p class="muted">하늘·밤 어둠·빛만 바뀌어요 (일차·날씨는 그대로). 확인용이에요. 끝나면 꼭 '실제 시간으로'.</p>
     <div class="row" id="palRow"><b>🏰 왕궁 (시험)</b>
       <label>나라 이름 <input id="palNat" type="text" style="width:140px" placeholder="예: 고구려"></label>
+      <label>레벨 <select id="palLv"><option value="1">1 · 20×20</option><option value="2">2 · 24×24</option><option value="3">3 · 28×28</option></select></label>
       <button id="palAuto" type="button" class="primary">우리 땅에 놓기</button>
       <button id="palForce" type="button" title="땅 주인 상관없이 수도 비석 가까이">억지로 놓기</button>
       <button id="palDel" type="button">지우기</button>
@@ -956,7 +957,7 @@ main > .wide, main > .danger-zone { column-span: all; }
 })();
 </script>
 <script>(function () { const key = () => { try { return sessionStorage.getItem('mpAdminKey') || ''; } catch (e) { return ''; } }, $ = (i) => document.getElementById(i);
-  const call = (op, o) => fetch('/admin/api', { method: 'POST', body: JSON.stringify(Object.assign({ key: key(), op, nation: $('palNat').value.trim() }, o)) }).then((r) => r.json()).then((j) => { $('palMsg').textContent = j.ok ? (op === 'palDel' ? '지웠어요' : `놓았어요 · ${j.nation} (${j.x}, ${j.y})`) : '✋ ' + (j.err || '안 돼요') + (j.why ? ' · ' + Object.entries(j.why).map(([k, v]) => k + ' ' + v).join(', ') : ''); }).catch(() => { $('palMsg').textContent = '✋ 연결 안 됨'; });
+  const call = (op, o) => fetch('/admin/api', { method: 'POST', body: JSON.stringify(Object.assign({ key: key(), op, nation: $('palNat').value.trim(), lv: +$('palLv').value }, o)) }).then((r) => r.json()).then((j) => { $('palMsg').textContent = j.ok ? (op === 'palDel' ? '지웠어요' : `놓았어요 · ${j.nation} Lv${j.lv} (${j.x}, ${j.y})`) : '✋ ' + (j.err || '안 돼요') + (j.why ? ' · ' + Object.entries(j.why).map(([k, v]) => k + ' ' + v).join(', ') : ''); }).catch(() => { $('palMsg').textContent = '✋ 연결 안 됨'; });
   $('palAuto').onclick = () => call('palSet', {}); $('palForce').onclick = () => call('palSet', { force: true }); $('palDel').onclick = () => call('palDel', {}); })();</script>
 <script>(function () { const key = () => { try { return sessionStorage.getItem('mpAdminKey') || ''; } catch (e) { return ''; } }, sel = document.getElementById('moodLv'), now = document.getElementById('moodNow');
   const call = (o) => fetch('/admin/api', { method: 'POST', body: JSON.stringify(Object.assign({ key: key(), op: 'mood' }, o)) }).then((r) => r.json()).then((j) => { if (j && j.mood != null) { sel.value = String(j.mood); now.textContent = '지금 ' + j.mood + '단계 · 모든 사람 화면에 바로'; } }).catch(() => {});

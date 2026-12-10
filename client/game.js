@@ -447,7 +447,7 @@
     g.fillStyle = 'rgba(80,60,40,0.55)'; ell(g, x, y - 6, 12, 5);
     g.fillStyle = '#c9c2b6'; for (let k = -2; k <= 2; k++) { g.beginPath(); g.moveTo(x + k * 5 - 2, y - 4); g.lineTo(x + k * 5, y - 12); g.lineTo(x + k * 5 + 2, y - 4); g.fill(); }
   }
-  const BLD = ['palace', 'palace_in', 'barn', 'shop', 'shop_out', 'shop_in', 'house', 'ruin_a', 'ruin_b', 'ruin_c', 'barrel', 'crate']; // 건물 그림 (assets/na/bld · 닌자 어드벤처 CC0)
+  const BLD = ['palace1', 'palace2', 'palace3', 'palace_in', 'barn', 'shop', 'shop_out', 'shop_in', 'house', 'ruin_a', 'ruin_b', 'ruin_c', 'barrel', 'crate']; // 건물 그림 (assets/na/bld · 닌자 어드벤처 CC0)
   const BENCH_DX = -100; // 제작대: 저장소 왼쪽 (픽셀)
   let BENCH_CV = null;
   function benchArt() { if (BENCH_CV) return BENCH_CV; const c = document.createElement('canvas'); c.width = 22; c.height = 20; const g = c.getContext('2d'), R = (col, x, y, w, h) => { g.fillStyle = col; g.fillRect(x, y, w, h); };
@@ -3042,24 +3042,25 @@
   }
 
   // ------------------------------------------------------------ 왕궁 (나라마다 1개 · 20×20칸). 성 안뜰은 걸어 다님 · 본관 문 → 실내 'pal<나라>' (우리 나라·동맹)
-  // 그림 = assets/na/bld/palace.png (부분: 바닥 · 뒤 · 본관 · 옆벽 · 앞). 부분마다 '기준 줄'로 사람과 앞뒤를 정함 (16px 그림 → 2배)
-  const PAL_ART = {"w":20,"h":20,"parts":[{"k":"floor","sy":0,"w":256,"h":256,"dx":32,"dy":64,"base":null},{"k":"back","sy":257,"w":318,"h":78,"dx":1,"dy":2,"base":5},{"k":"keep","sy":336,"w":134,"h":144,"dx":93,"dy":-32,"base":7},{"k":"sides","sy":481,"w":320,"h":164,"dx":0,"dy":74,"base":5},{"k":"south","sy":646,"w":318,"h":75,"dx":1,"dy":229,"base":19}],"flags":[[32,23],[288,23],[120,243],[200,243],[32,245],[288,245],[160,-33]],"torch":[[138,274],[181,274]],"brazier":[[7,7],[12,7]],"glow":[[72,53],[248,53],[114,83],[206,83],[160,19]]};
+  // 그림 = assets/na/bld/palace1~3.png (Lv1·2·3 = 20·24·28칸 · 부분: 바닥 · 뒤 · 본관 · 옆벽 · (Lv3 옆 망루) · 앞). 부분마다 '기준 줄'로 사람과 앞뒤를 정함 (16px 그림 → 2배)
+  const PAL_ARTS = {"1":{"w":20,"h":20,"oy":8,"parts":[{"k":"floor","w":256,"h":240,"dx":32,"dy":80,"base":null},{"k":"back","w":305,"h":117,"dx":8,"dy":-31,"base":5},{"k":"keep","w":134,"h":217,"dx":93,"dy":-105,"base":7},{"k":"sides","w":320,"h":170,"dx":0,"dy":70,"base":5},{"k":"south","w":320,"h":138,"dx":0,"dy":168,"base":19}],"flags":[[32,-31,"back"],[288,-31,"back"],[160,-105,"keep"],[135,90,"keep"],[185,90,"keep"],[114,168,"south"],[206,168,"south"],[22,180,"south"],[298,180,"south"]],"glow":[[32,50,70,"back"],[288,50,70,"back"],[160,-17,60,"keep"],[113,58,44,"keep"],[205,58,44,"keep"],[114,254,60,"south"],[206,254,60,"south"]],"torch":[[137,282],[182,282]],"brazier":[[5,7],[14,7]]},"2":{"w":24,"h":24,"oy":9,"parts":[{"k":"floor","w":320,"h":304,"dx":32,"dy":80,"base":null},{"k":"back","w":369,"h":141,"dx":8,"dy":-55,"base":5},{"k":"keep","w":186,"h":255,"dx":99,"dy":-127,"base":8},{"k":"sides","w":384,"h":234,"dx":0,"dy":70,"base":5},{"k":"south","w":384,"h":147,"dx":0,"dy":223,"base":23}],"flags":[[32,-43,"back"],[352,-43,"back"],[80,-55,"back"],[304,-55,"back"],[192,-127,"keep"],[167,106,"keep"],[217,106,"keep"],[146,223,"south"],[238,223,"south"],[22,235,"south"],[362,235,"south"]],"glow":[[32,50,70,"back"],[352,50,70,"back"],[192,-25,60,"keep"],[129,58,44,"keep"],[160,58,44,"keep"],[223,58,44,"keep"],[253,58,44,"keep"],[146,318,60,"south"],[238,318,60,"south"]],"torch":[[169,346],[214,346]],"brazier":[[6,8],[17,8],[9,17],[14,17]]},"3":{"w":28,"h":28,"oy":11,"parts":[{"k":"floor","w":384,"h":368,"dx":32,"dy":80,"base":null},{"k":"back","w":433,"h":151,"dx":8,"dy":-65,"base":5},{"k":"keep","w":218,"h":299,"dx":115,"dy":-155,"base":9},{"k":"sides","w":448,"h":298,"dx":0,"dy":70,"base":5},{"k":"midW","w":39,"h":101,"dx":0,"dy":139,"base":15},{"k":"midE","w":38,"h":101,"dx":410,"dy":139,"base":15},{"k":"south","w":448,"h":156,"dx":0,"dy":278,"base":27}],"flags":[[32,-55,"back"],[416,-55,"back"],[96,-65,"back"],[352,-65,"back"],[224,-155,"keep"],[199,122,"keep"],[249,122,"keep"],[16,139,"midW"],[432,139,"midE"],[178,278,"south"],[270,278,"south"],[22,290,"south"],[426,290,"south"]],"glow":[[32,50,70,"back"],[416,50,70,"back"],[224,-37,60,"keep"],[145,56,44,"keep"],[176,56,44,"keep"],[271,56,44,"keep"],[301,56,44,"keep"],[178,382,60,"south"],[270,382,60,"south"]],"torch":[[201,410],[246,410]],"brazier":[[7,9],[20,9],[11,21],[16,21]]}}; // Lv1·2·3 그림 부분 (palace1~3.png)
   const PALIN_ART = {"w":18,"h":13,"parts":[{"k":"floor","sy":0,"w":288,"h":240,"dx":0,"dy":-32,"base":null},{"k":"throne","sy":241,"w":44,"h":47,"dx":122,"dy":16,"base":4},{"k":"pil0","sy":289,"w":18,"h":58,"dx":79,"dy":52,"base":7},{"k":"pil1","sy":348,"w":18,"h":58,"dx":191,"dy":52,"base":7},{"k":"pil2","sy":407,"w":18,"h":58,"dx":79,"dy":100,"base":10},{"k":"pil3","sy":466,"w":18,"h":58,"dx":191,"dy":100,"base":10},{"k":"table","sy":525,"w":44,"h":28,"dx":18,"dy":98,"base":8},{"k":"shelfL","sy":554,"w":30,"h":35,"dx":17,"dy":29,"base":4},{"k":"knightR","sy":590,"w":18,"h":38,"dx":239,"dy":25,"base":4},{"k":"bin","sy":629,"w":16,"h":22,"dx":240,"dy":104,"base":8},{"k":"plantL","sy":652,"w":19,"h":27,"dx":15,"dy":164,"base":12},{"k":"plantR","sy":680,"w":19,"h":27,"dx":255,"dy":164,"base":12},{"k":"knightL2","sy":708,"w":18,"h":38,"dx":15,"dy":137,"base":11},{"k":"knightR2","sy":747,"w":18,"h":38,"dx":255,"dy":137,"base":11}],"banners":[[112,9],[176,9]],"brazier":[[5,3],[12,3]],"sconce":[[63,22],[223,22]],"enter":[8.5,11],"table":[1,6,3,7],"bin":[15,7],"throne":[8,3]};
-  { let y = 0; for (const A of [PAL_ART, PALIN_ART]) { y = 0; for (const q of A.parts) { q.sy = y; y += q.h + 1; } } } // 그림 안 세로 위치
+  { let y = 0; for (const A of [...Object.values(PAL_ARTS), PALIN_ART]) { y = 0; for (const q of A.parts) { q.sy = y; y += q.h + 1; } } } // 그림 안 세로 위치
+  const palA = (p) => PAL_ARTS[p && p.lv] || PAL_ARTS[1], palGeo = (p) => MPRules.PALACE.of(p && p.lv), palIm = (p) => ART['x_b_palace' + (PAL_ARTS[p && p.lv] ? p.lv : 1)]; // 레벨마다 그림·칸
   const PALACES = new Map(); let PAL_PENDING = null; // nid → { nid, x, y, lv, save }
   function applyPalaces(list) {
     if (!Array.isArray(list)) return;
     if (!W || !solid || solid.length !== W * H) { PAL_PENDING = list; return; }
     const want = new Map(list.map(([nid, x, y, lv]) => [nid, { nid, x, y, lv }])); let ch = false;
-    for (const [nid, p] of PALACES) { const q = want.get(nid); if (q && q.x === p.x && q.y === p.y) { p.lv = q.lv; want.delete(nid); continue; } palUnset(p); PALACES.delete(nid); ch = true; }
+    for (const [nid, p] of PALACES) { const q = want.get(nid); if (q && q.x === p.x && q.y === p.y && q.lv === p.lv) { want.delete(nid); continue; } palUnset(p); PALACES.delete(nid); ch = true; }
     for (const p of want.values()) { palSet(p); PALACES.set(p.nid, p); ch = true; }
     if (ch) invalidateChunks();
   }
-  function palSet(p) { const G = MPRules.PALACE; p.save = [];
+  function palSet(p) { const G = palGeo(p); p.save = [];
     for (let y = 0; y < G.h; y++) for (let x = 0; x < G.w; x++) { const tx = p.x + x, ty = p.y + y; if (tx < 0 || ty < 0 || tx >= W || ty >= H) continue; const i = ty * W + tx; p.save.push([i, solid[i], noTree[i]]); if (G.grid[y * G.w + x] !== '0') solid[i] = 1; noTree[i] = 1; } } // 안뜰 칸은 원래대로 (비석·저장소가 안뜰에 있을 수 있음)
   function palUnset(p) { for (const [i, s0, n0] of p.save || []) { solid[i] = s0; noTree[i] = n0; } }
-  const palAtTile = (tx, ty) => { for (const p of PALACES.values()) if (tx >= p.x && ty >= p.y && tx < p.x + MPRules.PALACE.w && ty < p.y + MPRules.PALACE.h) return p; return null; };
-  const palDoorAt = (tx, ty) => { const p = palAtTile(tx, ty), G = MPRules.PALACE; return p && G.grid[(ty - p.y) * G.w + (tx - p.x)] === '2' ? p : null; };
+  const palAtTile = (tx, ty) => { for (const p of PALACES.values()) { const G = palGeo(p); if (tx >= p.x && ty >= p.y && tx < p.x + G.w && ty < p.y + G.h) return p; } return null; };
+  const palDoorAt = (tx, ty) => { const p = palAtTile(tx, ty), G = p && palGeo(p); return p && G.grid[(ty - p.y) * G.w + (tx - p.x)] === '2' ? p : null; };
   const palMay = (nid) => MY_ADMIN || nid === MY_NID || !!(myView && (myView.allies || []).some((a) => a.id === nid));
   function palDark(c, k = 0.62) { const n = parseInt(c.slice(1), 16); return `rgb(${((n >> 16) & 255) * k | 0},${((n >> 8) & 255) * k | 0},${(n & 255) * k | 0})`; }
   function palBlit(g, im, q, ox, oy) { if (!im) return; const pv = g.imageSmoothingEnabled; g.imageSmoothingEnabled = false; g.drawImage(im, 0, q.sy, q.w, q.h, ox + q.dx * 2, oy + q.dy * 2, q.w * 2, q.h * 2); g.imageSmoothingEnabled = pv; }
@@ -3075,22 +3076,20 @@
     g.fillStyle = '#8d977f'; g.fillRect(X - 11, Y - 20, 22, 4); g.fillStyle = '#5f7160'; g.fillRect(X - 5, Y - 14, 10, 13); g.fillStyle = '#b5b1a9'; g.fillRect(X - 11, Y - 20, 22, 1);
     pxFire(g, X, Y - 20, 2.4, 7, 2, t, seed); addLight(g, X, Y - 30, 'd_torch');
   }
-  function palPart(p, q, t) { // 땅 위 왕궁 부분 하나 (깊이 정렬용 물체)
-    const ox = p.x * TILE, oy = p.y * TILE, col = natColor(p.nid);
-    return { x: ox + 10 * TILE, y: oy + q.base * TILE, draw: (g) => { palBlit(g, ART.x_b_palace, q, ox, oy);
-      const F = PAL_ART.flags, L = (i, r) => addLight(g, ox + PAL_ART.glow[i][0] * 2, oy + PAL_ART.glow[i][1] * 2, 'candles', { r, a: 0.75 });
-      if (q.k === 'back') { palFlag(g, ox + F[0][0] * 2, oy + F[0][1] * 2, col, t, 1); palFlag(g, ox + F[1][0] * 2, oy + F[1][1] * 2, col, t, 2); L(0, 80); L(1, 80); }
-      else if (q.k === 'keep') { palFlag(g, ox + F[6][0] * 2, oy + F[6][1] * 2 + 4, col, t, 3); L(2, 70); L(3, 70); L(4, 90); }
-      else if (q.k === 'south') { for (let i = 2; i < 6; i++) palFlag(g, ox + F[i][0] * 2, oy + F[i][1] * 2, col, t, i + 3);
-        for (const [i, [tx, ty]] of PAL_ART.torch.entries()) { pxFire(g, ox + tx * 2, oy + ty * 2 + 4, 1.4, 5, 2, t, 40 + i); addLight(g, ox + tx * 2, oy + ty * 2 - 4, 'd_torch'); } } } };
+  function palPart(p, q, t) { // 땅 위 왕궁 부분 하나 (깊이 정렬용 물체) · 깃발·불빛·횃불은 그 부분에 딸림
+    const ox = p.x * TILE, oy = p.y * TILE, col = natColor(p.nid), A = palA(p), G = palGeo(p);
+    return { x: ox + G.w / 2 * TILE, y: oy + q.base * TILE, draw: (g) => { palBlit(g, palIm(p), q, ox, oy);
+      A.flags.forEach(([fx, fy, k], i) => { if (k === q.k) palFlag(g, ox + fx * 2, oy + fy * 2 + 2, col, t, i + 1); });
+      for (const [gx, gy, r, k] of A.glow) if (k === q.k) addLight(g, ox + gx * 2, oy + gy * 2, 'candles', { r, a: 0.75, c: '#9fe8dc' }); // 청록 창 불빛
+      if (q.k === 'south') for (const [i, [tx, ty]] of A.torch.entries()) { pxFire(g, ox + tx * 2, oy + ty * 2 + 4, 1.4, 5, 2, t, 40 + i); addLight(g, ox + tx * 2, oy + ty * 2 - 4, 'd_torch'); } } };
   }
-  function palSeen(p, x0, x1, y0, y1) { return (p.x + 20) * TILE > x0 && p.x * TILE < x1 && (p.y + 20) * TILE > y0 && (p.y - 4) * TILE < y1; }
-  function drawPalaceFloors(x0, x1, y0, y1) { for (const p of PALACES.values()) if (palSeen(p, x0, x1, y0, y1)) palBlit(ctx, ART.x_b_palace, PAL_ART.parts[0], p.x * TILE, p.y * TILE); }
+  function palSeen(p, x0, x1, y0, y1) { const G = palGeo(p); return (p.x + G.w) * TILE > x0 && p.x * TILE < x1 && (p.y + G.h + 1) * TILE > y0 && (p.y - palA(p).oy) * TILE < y1; }
+  function drawPalaceFloors(x0, x1, y0, y1) { for (const p of PALACES.values()) if (palSeen(p, x0, x1, y0, y1)) palBlit(ctx, palIm(p), palA(p).parts[0], p.x * TILE, p.y * TILE); }
   function pushPalaceParts(list, x0, x1, y0, y1, t) {
-    for (const p of PALACES.values()) { if (!palSeen(p, x0, x1, y0, y1)) continue;
-      for (const q of PAL_ART.parts) if (q.base != null) list.push(palPart(p, q, t));
-      for (const [i, [bx, by]] of PAL_ART.brazier.entries()) list.push({ x: (p.x + bx) * TILE + 16, y: (p.y + by) * TILE + 28, draw: (g, X, Y) => palBrazier(g, X, Y, t, i * 7) });
-      const nm = natName(p.nid); if (palSeen(p, x0 + 200, x1 - 200, y0, y1 - 100)) list.push({ x: (p.x + 10) * TILE, y: (p.y + 19) * TILE + 30, draw: (g) => sign(g, (p.x + 10) * TILE, (p.y + 20) * TILE + 30, p.nid === MY_NID ? '우리 왕궁' : `${nm} 왕궁`) }); }
+    for (const p of PALACES.values()) { if (!palSeen(p, x0, x1, y0, y1)) continue; const A = palA(p), G = palGeo(p);
+      for (const q of A.parts) if (q.base != null) list.push(palPart(p, q, t));
+      for (const [i, [bx, by]] of A.brazier.entries()) list.push({ x: (p.x + bx) * TILE + 16, y: (p.y + by) * TILE + 28, draw: (g, X, Y) => palBrazier(g, X, Y, t, i * 7) });
+      const nm = natName(p.nid); if (palSeen(p, x0 + 200, x1 - 200, y0, y1 - 100)) list.push({ x: (p.x + G.w / 2) * TILE, y: (p.y + G.h - 1) * TILE + 30, draw: (g) => sign(g, (p.x + G.w / 2) * TILE, (p.y + G.h) * TILE + 30, p.nid === MY_NID ? '우리 왕궁' : `${nm} 왕궁`) }); }
   }
   let PALIN_GRID = null;
   function palaceRoom(nid) {
@@ -3108,7 +3107,7 @@
     const G = MPRules.PALACE; player.scene = 'inside'; player.room = palaceRoom(p.nid); player.x = G.enter[0] * TILE + 16; player.y = G.enter[1] * TILE + 16; player.face = 1;
     fadeT = 0.35; lastTerr = null; netTp = true; step.on = false; hold.on = false; SND.play('open');
   }
-  function roomDoorFront(R) { if (!R) return null; if (R.kind === 'pal') { const p = PALACES.get(R.nid); return p ? { x: (p.x + 9) * TILE + 16, y: (p.y + 7) * TILE + 16 } : null; } return shopDoorFront(R.k); }
+  function roomDoorFront(R) { if (!R) return null; if (R.kind === 'pal') { const p = PALACES.get(R.nid), G = p && palGeo(p); return p ? { x: (p.x + G.door[0]) * TILE + 16, y: (p.y + G.door[1] + 1) * TILE + 16 } : null; } return shopDoorFront(R.k); }
   function drawPalaceIn(t) {
     const R = player.room, RW = R.w * TILE, RH = R.h * TILE;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.fillStyle = '#100d18'; ctx.fillRect(0, 0, vw, vh);
@@ -4013,7 +4012,7 @@
   function groundAction() {
     const ptx = player.x / TILE, pty = player.y / TILE;
     for (const v of VILLAGE) if (Math.hypot(v.door[0] + 0.5 - ptx, v.door[1] + 1.5 - pty) < 1.2) return { kind: 'shopIn', v, text: '🚪 꾸미기 가게 들어가기' };
-    for (const p of PALACES.values()) if (Math.hypot(p.x + 10 - ptx, p.y + 7.5 - pty) < 1.4) return { kind: 'palIn', p, text: palMay(p.nid) ? (p.nid === MY_NID ? '🏰 우리 왕궁 들어가기' : `🏰 ${natName(p.nid)} 왕궁 들어가기`) : `🏰 ${natName(p.nid)} 왕궁 · 그 나라·동맹만` };
+    for (const p of PALACES.values()) { const G = palGeo(p); if (Math.hypot(p.x + G.door[0] + 1 - ptx, p.y + G.door[1] + 1.5 - pty) < 1.4) return { kind: 'palIn', p, text: palMay(p.nid) ? (p.nid === MY_NID ? '🏰 우리 왕궁 들어가기' : `🏰 ${natName(p.nid)} 왕궁 들어가기`) : `🏰 ${natName(p.nid)} 왕궁 · 그 나라·동맹만` }; }
     const [fx, fy] = facingTile(), i = fy * W + fx, e = TILES[i];
     if (palAtTile(fx, fy) && !build.on) return null; // 왕궁 안: 땅 일 ✋
     if (build.on && myView && build.moving) { // 옮기는 중: 앞 칸에 놓기

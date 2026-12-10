@@ -557,36 +557,39 @@ const shopK = (room) => { const m = /^shop(\d{1,3})$/.exec(room || ''); return m
 function shopDoor(room) { const k = shopK(room); return k < 0 ? null : { x: SPAWNS[k].x, y: SPAWNS[k].y - 64, scene: 'ground', room: null }; }
 const nearShopDoor = (room, x, y) => { const d = shopDoor(room); return !!d && x != null && Math.hypot(x - d.x, y - d.y) <= 2.5 * 32; };
 // ---- 왕궁 (나라마다 1개 · 수도 땅 안 · 20×20칸). 성 안뜰은 걸어 다님, 본관 문 → 실내 방 'pal<나라 번호>' (우리 나라·동맹만)
-const PAL = MPRules.PALACE, PAL_W = PAL.inW * 32, PAL_H = PAL.inH * 32;
+const PAL = MPRules.PALACE, PAL_W = PAL.inW * 32, PAL_H = PAL.inH * 32, palG = (p) => PAL.of(p && p.lv); // 왕궁 Lv1·2·3 = 20·24·28칸
 const palOf = (nid) => (world.s.pal || {})[nid] || null;
 const palAlive = (nid) => world.alive().some((n) => n.id === nid);
 const palList = () => Object.entries(world.s.pal || {}).filter(([nid]) => palAlive(nid)).map(([nid, p]) => [nid, p.x, p.y, p.lv || 1]);
 const palK = (room) => { const m = /^pal([a-z]{0,2}\d{1,5})$/.exec(room || ''); return m && palOf(m[1]) && palAlive(m[1]) ? m[1] : null; }; // 방 'pal<나라 id>' → 나라 id
-function palDoor(nid) { const p = palOf(nid); return p ? { x: (p.x + PAL.door[0]) * 32 + 32, y: (p.y + PAL.door[1] + 1) * 32 + 16, scene: 'ground', room: null } : null; } // 본관 계단 위 (문 두 칸 사이)
-function palAt(x, y) { for (const [nid, p] of Object.entries(world.s.pal || {})) if (x >= p.x && y >= p.y && x < p.x + PAL.w && y < p.y + PAL.h && palAlive(nid)) return p; return null; } // 칸 좌표
+function palDoor(nid) { const p = palOf(nid), G = palG(p); return p ? { x: (p.x + G.door[0]) * 32 + 32, y: (p.y + G.door[1] + 1) * 32 + 16, scene: 'ground', room: null } : null; } // 본관 계단 위 (문 두 칸 사이)
+function palAt(x, y) { for (const [nid, p] of Object.entries(world.s.pal || {})) { const G = palG(p); if (x >= p.x && y >= p.y && x < p.x + G.w && y < p.y + G.h && palAlive(nid)) return p; } return null; } // 칸 좌표
 function palMayEnter(s, nid) { if (s.acc.admin || s.acc.teacher) return true; const n = world.nationOfPlayer(s.token); return !!n && (n.id === nid || world.allyOf(n.id).includes(nid)); }
-function palFits(n, x, y, force) { // 놓을 수 있으면 '' · 아니면 까닭
+function palFits(n, x, y, force, lv = 1) { // 놓을 수 있으면 '' · 아니면 까닭
+  const G = PAL.of(lv);
   if (!n || !world.t[n.capital]) return '수도가 없어요';
-  if (x < 1 || y < 1 || x + PAL.w >= MAP.width - 1 || y + PAL.h >= MAP.height - 1) return '맵 밖이에요';
+  if (x < 1 || y < 1 || x + G.w >= MAP.width - 1 || y + G.h >= MAP.height - 1) return '맵 밖이에요';
   const t = world.t[n.capital], keep = [[t.altar, 2], [portalOf(n), 1], [storageOf(n), 2]];
   const mn = mineOf(n.capital); if (mn) keep.push([Array.isArray(mn) ? mn : [mn.x, mn.y], 1]);
   for (const [q, r] of keep) { if (!q) continue; // 비석·포털·저장소·광산은 왕궁 안뜰(걸어 다니는 칸)에 있어도 됨, 벽·망루 밑은 ✋
-    for (let yy = q[1] - r; yy <= q[1] + r; yy++) for (let xx = q[0] - r; xx <= q[0] + r; xx++) if (xx >= x && yy >= y && xx < x + PAL.w && yy < y + PAL.h && PAL.grid[(yy - y) * PAL.w + (xx - x)] !== '0') return '비석·포털·저장소·광산이 벽 밑에 깔려요'; }
-  for (const [q, r] of keep) if (q && q[0] + r >= x + 6 && q[0] - r <= x + 13 && q[1] + r >= y + 18 && q[1] - r <= y + PAL.h + 3) return '정문 앞을 막아요'; // 정문 통로·계단·문 앞 3칸은 비움
-  for (let yy = y + PAL.h; yy < y + PAL.h + 2; yy++) for (let xx = x + 8; xx < x + 12; xx++) if (!walkableTerrain(tileAt(xx, yy))) return '정문 앞이 물·산이에요';
-  for (const [nid2, p2] of Object.entries(world.s.pal || {})) if (nid2 !== n.id && palAlive(nid2) && x < p2.x + PAL.w + 2 && x + PAL.w + 2 > p2.x && y < p2.y + PAL.h + 2 && y + PAL.h + 2 > p2.y) return '다른 왕궁과 겹쳐요';
-  for (let yy = y; yy < y + PAL.h; yy++) for (let xx = x; xx < x + PAL.w; xx++) {
+    for (let yy = q[1] - r; yy <= q[1] + r; yy++) for (let xx = q[0] - r; xx <= q[0] + r; xx++) if (xx >= x && yy >= y && xx < x + G.w && yy < y + G.h && G.grid[(yy - y) * G.w + (xx - x)] !== '0') return '비석·포털·저장소·광산이 벽 밑에 깔려요'; }
+  for (const [q, r] of keep) if (q && q[0] + r >= x + G.gate[0] && q[0] - r <= x + G.gate[1] && q[1] + r >= y + G.h - 2 && q[1] - r <= y + G.h + 3) return '정문 앞을 막아요'; // 정문 통로·계단·문 앞 3칸은 비움
+  for (const [q, r] of keep) if (q && q[0] + r >= x + G.door[0] - 3 && q[0] - r <= x + G.door[0] + 4 && q[1] + r >= y + G.door[1] - 1 && q[1] - r <= y + G.door[1] + 3) return '본관 계단을 막아요'; // 본관 문·계단 앞은 비움
+  for (let yy = y + G.h; yy < y + G.h + 2; yy++) for (let xx = x + G.door[0] - 1; xx <= x + G.door[0] + 2; xx++) if (!walkableTerrain(tileAt(xx, yy))) return '정문 앞이 물·산이에요';
+  for (const [nid2, p2] of Object.entries(world.s.pal || {})) if (nid2 !== n.id && palAlive(nid2) && x < p2.x + palG(p2).w + 2 && x + G.w + 2 > p2.x && y < p2.y + palG(p2).h + 2 && y + G.h + 2 > p2.y) return '다른 왕궁과 겹쳐요';
+  for (let yy = y; yy < y + G.h; yy++) for (let xx = x; xx < x + G.w; xx++) {
     if (!force && world.ownerOf(terrAtTile(xx, yy)) !== n.id) return '우리 나라 땅 안에만 지어요'; // (12/10) 수도 땅만으로는 20×20이 안 들어가는 수도가 많아서 우리 땅 전체
     if (!walkableTerrain(tileAt(xx, yy))) return '물·산이 있어요';
     if (!force && world.s.tiles[tileIdx(xx, yy)]) return '설치물이 있어요';
   }
   return '';
 }
-function palAuto(n, force) { // 수도 비석 가까운 빈자리 (문 앞이 비석에 가까운 순)
+function palAuto(n, force, lv = 1) { // 수도 비석 가까운 빈자리 (문 앞이 비석에 가까운 순)
+  const G = PAL.of(lv);
   const t = n && world.t[n.capital]; if (!t || !t.altar) return null; const [ax, ay] = t.altar, cand = [];
-  for (let y = ay - 34; y <= ay + 14; y++) for (let x = ax - 30; x <= ax + 10; x++) cand.push([x, y, Math.hypot(x + PAL.door[0] + 1 - ax, y + PAL.door[1] + 2 - ay)]);
+  for (let y = ay - G.h - 14; y <= ay + 14; y++) for (let x = ax - G.w - 10; x <= ax + 10; x++) cand.push([x, y, Math.hypot(x + G.door[0] + 1 - ax, y + G.door[1] + 2 - ay)]);
   cand.sort((a, b) => a[2] - b[2]);
-  const why = {}; for (const [x, y] of cand) { const w = palFits(n, x, y, force); if (!w) return [x, y]; why[w] = (why[w] || 0) + 1; }
+  const why = {}; for (const [x, y] of cand) { const w = palFits(n, x, y, force, lv); if (!w) return [x, y]; why[w] = (why[w] || 0) + 1; }
   palAuto.why = why; return null;
 }
 function palBroadcast() { const msg = JSON.stringify({ t: 'pal', list: palList() }); for (const o of online.values()) if (o.ws.readyState === 1) o.ws.send(msg); }
@@ -2319,12 +2322,13 @@ async function adminOp(m) {
     }
     case 'palSet': { // 12/10 왕궁 놓기 (관리자 · 시험용): nation(번호·이름), x·y 없으면 수도 비석 가까이 자동
       const n = world.alive().find((q) => q.id === String(m.nation) || q.name === String(m.nation || '')); if (!n) return { ok: false, err: '그 나라가 없어요' };
-      let x = m.x, y = m.y;
-      if (x == null || y == null) { const q = palAuto(n, !!m.force); if (!q) return { ok: false, err: '우리 땅에 20×20 빈자리가 없어요', why: palAuto.why }; [x, y] = q; }
-      else { x |= 0; y |= 0; const why = palFits(n, x, y, !!m.force); if (why) return { ok: false, err: why }; }
-      world.s.pal = world.s.pal || {}; world.s.pal[n.id] = { x, y, lv: 1, at: now() };
-      for (let yy = y; yy < y + PAL.h; yy++) for (let xx = x; xx < x + PAL.w; xx++) { const i = tileIdx(xx, yy); if (world.s.tiles[i]) { delete world.s.tiles[i]; sendTile(i); } if (world.s.traps[i]) delete world.s.traps[i]; }
-      dirty = true; palBroadcast(); return { ok: true, nation: n.name, x, y, door: palDoor(n.id) };
+      let x = m.x, y = m.y; const lv = Math.max(1, Math.min(3, (m.lv | 0) || (palOf(n.id) || {}).lv || 1)), G = PAL.of(lv); // lv 1~3 (20·24·28칸)
+      if (x == null || y == null) { const q = palAuto(n, !!m.force, lv); if (!q) return { ok: false, err: `우리 땅에 ${G.w}×${G.h} 빈자리가 없어요`, why: palAuto.why }; [x, y] = q; }
+      else { x |= 0; y |= 0; const why = palFits(n, x, y, !!m.force, lv); if (why) return { ok: false, err: why }; }
+      world.s.pal = world.s.pal || {}; world.s.pal[n.id] = { x, y, lv, at: now() };
+      for (const o of online.values()) if (o.scene === 'inside' && o.room === 'pal' + n.id) placeAt(o, palDoor(n.id)); // 크기가 바뀌면 안에 있던 사람은 문 앞으로
+      for (let yy = y; yy < y + G.h; yy++) for (let xx = x; xx < x + G.w; xx++) { const i = tileIdx(xx, yy); if (world.s.tiles[i]) { delete world.s.tiles[i]; sendTile(i); } if (world.s.traps[i]) delete world.s.traps[i]; }
+      dirty = true; palBroadcast(); return { ok: true, nation: n.name, x, y, lv, door: palDoor(n.id) };
     }
     case 'palDel': { const n = world.alive().find((q) => q.id === String(m.nation) || q.name === String(m.nation || '')); if (!n || !palOf(n.id)) return { ok: false, err: '왕궁이 없어요' };
       for (const o of online.values()) if (o.scene === 'inside' && o.room === 'pal' + n.id) placeAt(o, palDoor(n.id));
