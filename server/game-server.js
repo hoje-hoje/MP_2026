@@ -747,7 +747,7 @@ wss.on('connection', (ws) => {
         t: 'welcome', _d: markDay(acc), xp: acc.xp | 0, xpLife: acc.xpDay && acc.xpDay.day === gameDayKey() ? acc.xpDay.life : 0, admin: !!acc.admin, chp: Object.fromEntries(Object.entries(world.s.chp || {}).map(([k, v]) => [k, Math.round(v)])), tune: state.tune, recipes: state.recipes, texts: state.texts, bgm: bgmMsg(), id: s.id, token, name: acc.name, nameSet: !!acc.nameSet, renamesLeft: NAME_CHANGES - (acc.renames || 0), pos: jailed(acc) ? jailPos(acc, token) : acc.x == null ? null : { x: acc.x, y: acc.y, scene: s.scene, room: s.room }, carry: acc.carry || null, red: acc.arrestStack | 0, jailUntil: jailed(acc) ? acc.jailUntil : 0,
         chat: nat ? (state.chats['nation:' + nat.id] || []).slice(-30) : [], emotes: EMOTES, wander: state.wander.map(({ token, ...r }) => r), board: boardPub(),
         view: nat ? world.view(nat.id, token) : null, fog: nationFog(token), owners: world.s.owner, nations: pubNations(), testMode: testMode(), foundingOpen: foundingOpen(), notice: state.notice || null,
-        frags: fragList(), myFrags: myFrags(acc), side: acc.side || null, hp: acc.hp ?? NUM.pvp.hp, loot: [...LOOT.values()], picked: Object.entries(world.s.picked || {}).filter(([, t]) => MPRules.stillPicked(t, now())).map(([i]) => +i), bits: [...BIT_AT].filter(([, t]) => MPRules.bitGone(t, now())).map(([i, t]) => [i, now() - t]), rest: [...ROCK_AT].filter(([, t]) => now() - t < MPRules.MINE_REST).map(([i, t]) => [i, now() - t]), job: acc.job || null, jobStage: MPRules.jobStage(acc), natB: nat ? natBuff(nat.id) : {}, title: acc.title || null, titles: MPRules.jobTitles(acc), tools: toolKinds(acc.inv), inv: acc.inv, can: acc.can ?? MPRules.GARDEN.canMax, skills: acc.skills || {}, slots: acc.slots || [null, null], mana: Math.min(MPRules.MANA.max, (acc.mana ?? MPRules.MANA.max) + (Date.now() - (acc.manaAt || 0)) / 1000 * MPRules.MANA.rate), pcoin: acc.pcoin || 0, hats: acc.hats || {}, bag: MPRules.invCounts(acc.inv), roomEdits: state.roomEdits, groundEdits: state.groundEdits, clock: clockMsg(), battles: world.publicBattles(), mines: world.s.mines, pal: palList(), enh: acc.enh | 0, tiles: world.s.tiles, chopped: Object.keys(world.s.chopped).map(Number), dug: Object.keys(world.s.dug || {}).map(Number), weapons: acc.weapons || {}, weapon: acc.weapon || null, startDay: gameClock().day, traps: nat ? trapsOf(nat.id) : [], stun: Math.max(0, (acc.stunUntil || 0) - Date.now()),
+        frags: fragList(), myFrags: myFrags(acc), side: acc.side || null, hp: acc.hp ?? NUM.pvp.hp, loot: [...LOOT.values()], picked: Object.entries(world.s.picked || {}).filter(([, t]) => MPRules.stillPicked(t, now())).map(([i]) => +i), bits: [...BIT_AT].filter(([, t]) => MPRules.bitGone(t, now())).map(([i, t]) => [i, now() - t]), rest: [...ROCK_AT].filter(([, t]) => now() - t < MPRules.MINE_REST).map(([i, t]) => [i, now() - t]), job: acc.job || null, jobStage: MPRules.jobStage(acc), natB: nat ? natBuff(nat.id) : {}, bosses: bossList(), title: acc.title || null, titles: MPRules.jobTitles(acc), tools: toolKinds(acc.inv), inv: acc.inv, can: acc.can ?? MPRules.GARDEN.canMax, skills: acc.skills || {}, slots: acc.slots || [null, null], mana: Math.min(MPRules.MANA.max, (acc.mana ?? MPRules.MANA.max) + (Date.now() - (acc.manaAt || 0)) / 1000 * MPRules.MANA.rate), pcoin: acc.pcoin || 0, hats: acc.hats || {}, bag: MPRules.invCounts(acc.inv), roomEdits: state.roomEdits, groundEdits: state.groundEdits, clock: clockMsg(), battles: world.publicBattles(), mines: world.s.mines, pal: palList(), enh: acc.enh | 0, tiles: world.s.tiles, chopped: Object.keys(world.s.chopped).map(Number), dug: Object.keys(world.s.dug || {}).map(Number), weapons: acc.weapons || {}, weapon: acc.weapon || null, startDay: gameClock().day, traps: nat ? trapsOf(nat.id) : [], stun: Math.max(0, (acc.stunUntil || 0) - Date.now()),
       });
       if (nat && nat.king === token && nat.kingName !== acc.name) { nat.kingName = acc.name; broadcastOwners(); } // 접속할 때마다 모두에게 나라 정보를 다시 보내지 않음 (전송량 절약)
       return;
@@ -1953,6 +1953,8 @@ function mobSpawn(sl) { const k = mobPick(sl), SP = MPRules.MOBS[k]; mobSeq = (m
   const M = { id: mobSeq, k, si: MPRules.MOB_KEYS.indexOf(k), sl, x: sl.hx, y: sl.hy, hp: SP.hp, max: SP.hp, tgt: null, atkAt: 0, novaAt: now() + 3000, dir: 1, face: 0, moving: 0, goal: null, goalAt: 0, awake: false, seen: 0, by: new Map(), atkFx: 0, back: false, ch: 1 };
   sl.mob = M; MOBS.set(M.id, M); return M; }
 { const bt = (world.s.bossAt = world.s.bossAt || {}); for (const sl of MOB_SLOTS) { if (sl.boss && bt[sl.boss] && bt[sl.boss] > now()) sl.respawnAt = bt[sl.boss]; else mobSpawn(sl); } } // 보스 부활 시각은 저장 (서버를 다시 켜도 그대로)
+const bossList = () => MOB_SLOTS.filter((sl) => sl.boss).map((sl) => ({ k: sl.boss, x: Math.floor(sl.hx / 32), y: Math.floor(sl.hy / 32), left: sl.mob ? 0 : Math.max(0, (sl.respawnAt || 0) - now()) })); // 지도 보스 표시 (남은 부활 시간 ms)
+function bossSend() { const str = JSON.stringify({ t: 'bosses', b: bossList() }); for (const o of online.values()) if (o.ws.readyState === 1) o.ws.send(str); }
 const mobOk = (o) => o && o.ws && o.ws.readyState === 1 && o.scene === 'ground' && o.x != null && !((o.deadUntil || 0) > now()) && !jailed(o.acc) && zoneAtPx(o.x, o.y) >= 3; // 몬스터가 노릴 수 있는 사람 (몬스터 영역 안)
 function mobHit(M, o, dmg, how) { // 몬스터 → 사람
   if ((o.invUntil || 0) > now()) return; const SP = MPRules.MOBS[M.k], att = { mob: M, id: -M.id, acc: { name: SP.name }, token: null, atkName: SP.name };
@@ -1997,7 +1999,7 @@ setInterval(() => { // 몬스터 한 걸음 (MOB.tick ms)
   for (const o of online.values()) if (mobOk(o)) ppl.push(o);
   for (const sl of MOB_SLOTS) {
     const M = sl.mob;
-    if (!M) { if (t >= sl.respawnAt) { const N = mobSpawn(sl); N.ch = 1; N.fresh = 1; } continue; }
+    if (!M) { if (t >= sl.respawnAt) { const N = mobSpawn(sl); N.ch = 1; N.fresh = 1; if (sl.boss) bossSend(); } continue; }
     const SP = MPRules.MOBS[M.k], near = ppl.filter((o) => Math.abs(o.x - M.x) < wake && Math.abs(o.y - M.y) < wake);
     if (!near.length) { if (M.awake && t - M.seen > MOBR.sleepSec * 1000) { M.awake = false; M.tgt = null; M.back = false; M.goal = null; M.x = sl.hx; M.y = sl.hy; M.hp = M.max; M.by.clear(); M.moving = 0; M.ch = 1; } continue; }
     M.awake = true; M.seen = t; mobAI(M, SP, t, near);
@@ -2024,6 +2026,7 @@ function mobKill(M, killer, o = {}) {
   const SP = MPRules.MOBS[M.k], sl = M.sl; MOBS.delete(M.id); sl.mob = null;
   if (SP.tier >= 4) { sl.respawnAt = now() + MOBR.bossMin * 60e3; (world.s.bossAt = world.s.bossAt || {})[M.k] = sl.respawnAt; dirty = true; }
   else sl.respawnAt = now() + (MOBR.respawnSec[0] + Math.random() * (MOBR.respawnSec[1] - MOBR.respawnSec[0])) * 1000;
+  if (sl.boss) bossSend();
   for (const v of online.values()) if (v.mobKnown && v.mobKnown.has(M.id)) { v.mobKnown.delete(M.id); send(v.ws, { t: 'mobDie', id: M.id, k: M.k, x: Math.round(M.x), y: Math.round(M.y), by: killer.acc.name }); }
   const total = [...M.by.values()].reduce((a, b) => a + b, 0) || 1;
   for (const [tok, d] of M.by) { // 보상: 막타 = 다 · 도운 사람 = 경험치 절반 · 보스는 3% 넘게 때린 사람 모두 다
@@ -2511,7 +2514,7 @@ async function adminOp(m) {
     case 'mobPut': { // 관리자·시험: 그 자리 몬스터를 k 종류로 바꿔 다시 생기게 (k 없으면 같은 종류로 · all = 모든 자리 지금 다시)
       if (m.all) { for (const sl of MOB_SLOTS) { if (sl.mob) MOBS.delete(sl.mob.id); sl.mob = null; sl.respawnAt = 0; } world.s.bossAt = {}; dirty = true; return { ok: true }; }
       const sl = MOB_SLOTS[m.slot | 0]; if (!sl) return { ok: false, err: '그런 자리가 없어요' }; const k = m.k ? String(m.k) : null; if (k && !MPRules.MOBS[k]) return { ok: false, err: '그런 몬스터가 없어요' };
-      if (sl.mob) MOBS.delete(sl.mob.id); const keep = sl.boss; if (k) sl.boss = k; const M = mobSpawn(sl); sl.boss = keep; M.ch = 1; M.fresh = 1; if (world.s.bossAt && k) delete world.s.bossAt[k]; return { ok: true, id: M.id, k: M.k, x: Math.floor(sl.hx / 32), y: Math.floor(sl.hy / 32) }; }
+      if (sl.mob) MOBS.delete(sl.mob.id); const keep = sl.boss; if (k) sl.boss = k; const M = mobSpawn(sl); sl.boss = keep; M.ch = 1; M.fresh = 1; if (m.hp && testMode()) M.hp = Math.max(1, Math.min(M.max, +m.hp)); if (world.s.bossAt && k) delete world.s.bossAt[k]; if (keep) bossSend(); return { ok: true, id: M.id, k: M.k, x: Math.floor(sl.hx / 32), y: Math.floor(sl.hy / 32) }; }
     case 'giveBag': { // 관리자: 이름으로 찾은 사람 가방에 물건 넣기 (재료·마법석 시험용)
       const name = String(m.name || ''), k = String(m.k || ''), n = Math.max(1, Math.min(999, m.n | 0)); if (!/^(m_|ms_|fi_|f_|t_|p_|mo_)\w+$/.test(k)) return { ok: false, err: '물건 이름이 이상해요' };
       const ent = Object.entries(state.accounts).find(([, a]) => a && a.name === name); if (!ent) return { ok: false, err: '그 이름의 사람이 없어요' };

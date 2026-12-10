@@ -2326,6 +2326,19 @@
     const pv = g.imageSmoothingEnabled; g.imageSmoothingEnabled = false; g.save(); g.translate(Math.round(x), Math.round(y - bob)); if (dir > 0) g.scale(-1, 1); g.drawImage(im, -Math.round(w / 2), -h, w, h); g.restore(); g.imageSmoothingEnabled = pv; // 동물 그림은 왼쪽을 보고 있어서 오른쪽으로 갈 때 뒤집음
   }
   let NATB = {}; // 우리 나라 각성3 효과: mp3 · spd3 · pot3
+  let BOSSES = []; // 지도 보스 표시 { k, x, y(칸), until (performance.now ms · 0 = 살아 있음) }
+  const setBosses = (b) => { const t = performance.now(); BOSSES = (b || []).map((q) => ({ k: q.k, x: q.x, y: q.y, until: q.left ? t + q.left : 0 })); };
+  const BOSS_IC = {};
+  const bossIcon = (k) => BOSS_IC[k] || (BOSS_IC[k] = (() => { const c = document.createElement('canvas'); c.width = c.height = 48; if (window.MPMobArt) MPMobArt.icon(c.getContext('2d'), k, 48, 48); return c; })());
+  const bossLeft = (B) => { const ms = B.until - performance.now(); if (ms <= 0) return ''; const m = Math.ceil(ms / 60000); return m >= 60 ? `${Math.floor(m / 60)}시간${m % 60 ? ` ${m % 60}분` : ''}` : `${m}분`; };
+  function bossMark(g, X, Y, r, B, name) { // 동그란 보스 얼굴 · 쓰러짐 = 회색 + 남은 시간
+    const dead = B.until && B.until > performance.now();
+    g.save(); g.beginPath(); g.arc(X, Y, r + 2, 0, Math.PI * 2); g.fillStyle = '#2b2340'; g.fill();
+    g.beginPath(); g.arc(X, Y, r, 0, Math.PI * 2); g.fillStyle = dead ? '#5b5670' : '#c22f53'; g.fill(); g.lineWidth = 2; g.strokeStyle = dead ? '#9a94ad' : '#ffd25a'; g.stroke();
+    g.clip(); if (dead) g.globalAlpha = 0.45; g.imageSmoothingEnabled = true; g.drawImage(bossIcon(B.k), X - r * 1.1, Y - r * 1.1, r * 2.2, r * 2.2); g.restore();
+    const txt = dead ? bossLeft(B) : name ? (MPRules.MOBS[B.k] || {}).name : '';
+    if (txt) { g.save(); g.font = `bold ${Math.max(10, Math.round(r * 1.05))}px sans-serif`; g.textAlign = 'center'; g.textBaseline = 'top'; g.lineWidth = 3; g.strokeStyle = '#1a1030'; g.strokeText(txt, X, Y + r + 3); g.fillStyle = dead ? '#d8d2e8' : '#ffe08a'; g.fillText(txt, X, Y + r + 3); g.restore(); }
+  }
   let WEATHER = 'clear', lastAct = null, FISHPOP = null, MY_TOOLS = {}, MY_CAN = 10, MY_PCOIN = 0, MY_HATS = {}, MY_JOB = null, MY_JS = 0, MY_TITLE = null, MY_TITLES = [], JOBINFO = null, MY_XP = 0, MY_XPLIFE = 0;
   const myLv = () => MPRules.levelOf(MY_XP);
   function paintXp() { const I = MPRules.lvInfo(MY_XP); $('lvTxt').textContent = 'Lv ' + I.lv; $('xpFill').style.width = (I.max ? 100 : (I.cur / Math.max(1, I.need)) * 100).toFixed(1) + '%'; $('xpTxt').textContent = I.max ? 'MAX' : `${I.cur} / ${I.need}`;
@@ -4746,6 +4759,7 @@
     const vw = canvas.clientWidth / zoom / TILE * k, vh = canvas.clientHeight / zoom / TILE * k;
     mg.strokeStyle = '#ffffff'; mg.lineWidth = 2; mg.strokeRect(s / 2 - vw / 2, s / 2 - vh / 2, vw, vh);
     for (const b of BATTLES) if (b.f) for (const [fx, fy] of b.f) { const bx = (fx + 0.5 - tx + span / 2) * k, by = (fy + 0.5 - ty + span / 2) * k; if (bx > 0 && by > 0 && bx < s && by < s) { mg.fillStyle = '#2b2340'; mg.fillRect(bx - 5, by - 5, 10, 10); mg.fillStyle = '#ff3355'; mg.fillRect(bx - 3, by - 3, 6, 6); } } // 전선
+    for (const B of BOSSES) { const bx = (B.x + 0.5 - tx + span / 2) * k, by = (B.y + 0.5 - ty + span / 2) * k; if (bx > -8 && by > -8 && bx < s + 8 && by < s + 8) bossMark(mg, bx, by, 7, B, false); }
     pix(mg, 'pin', s / 2, s / 2 + 2, 0, 34);
   }
   if (/[?&]test=1/.test(location.search)) window.__mpDead = (m) => onDead(m); // 화면 시험용: 죽는 창
@@ -4789,6 +4803,7 @@
     for (const t of terrs) { const q = t && !gone[t.id] && portalOf(t); if (q && !fogHid(q[0], q[1])) { bg.fillStyle = '#ffec8c'; bg.beginPath(); bg.arc(q[0] * k, q[1] * k, 3, 0, Math.PI * 2); bg.fill(); } }
     for (const f of FRAGS) if (!MY_FRAGS.has(f.i)) { const X = f.x / TILE * k, Y = f.y / TILE * k, pu = 5 + Math.sin(performance.now() / 200) * 1.5; bg.fillStyle = '#2b2340'; bg.beginPath(); bg.moveTo(X, Y - pu - 2); bg.lineTo(X + pu + 2, Y); bg.lineTo(X, Y + pu + 2); bg.lineTo(X - pu - 2, Y); bg.fill(); bg.fillStyle = '#b48aff'; bg.beginPath(); bg.moveTo(X, Y - pu); bg.lineTo(X + pu, Y); bg.lineTo(X, Y + pu); bg.lineTo(X - pu, Y); bg.fill(); } // 멸망 조각
     const px = player.scene === 'sky' ? MPRules.portalSpot(player.entry || home, tileAt)[0] * TILE : player.x, py = player.scene === "sky" ? MPRules.portalSpot(player.entry || home, tileAt)[1] * TILE : player.y;
+    for (const B of BOSSES) bossMark(bg, (B.x + 0.5) * k, (B.y + 0.5) * k, 14, B, true);
     pix(bg, 'pin', px / TILE * k, py / TILE * k + 2, 0, 40);
   }
   function toggleMap(force) {
@@ -4808,6 +4823,7 @@
     for (const ty of TYPES) { const s = document.createElement('span'); s.className = 'chip'; s.style.background = TYPE_TAG[ty]; s.textContent = `${ty} 지방`; L.appendChild(s); }
     const c = document.createElement('span'); c.className = 'chip'; c.style.background = '#c22f53'; c.textContent = '■ 수도 후보'; L.appendChild(c);
     const q = document.createElement('span'); q.className = 'chip'; q.style.background = '#7a5c00'; q.textContent = '● 하늘 포털'; L.appendChild(q);
+    const bo = document.createElement('span'); bo.className = 'chip'; bo.style.background = '#8a1f3a'; bo.textContent = '◉ 보스 (회색 = 다시 생기는 중)'; L.appendChild(bo);
     const n = document.createElement('span'); n.className = 'chip line'; n.textContent = '지도를 누르면 그곳으로 이동 (테스트)'; L.appendChild(n);
   })();
 
@@ -4934,7 +4950,7 @@
         if (m.picked) { PICKED.clear(); const t0 = Date.now(); for (const i of m.picked) PICKED.set(i, t0); } // 뜯긴 풀·꽃
         if (m.bgm) { SND.setFiles(m.bgm.files); BGM_CUR = m.bgm.cur && m.bgm.cur.startsWith('f:') ? 'f:/bgm/' + m.bgm.cur.slice(2) : (m.bgm.cur || 'peace'); }
         if (m.name) { player.name = m.name; nameSet = !!m.nameSet; renamesLeft = m.renamesLeft; tagW.clear(); renderNameBox(); }
-        player.carry = m.carry || null; player.look.red = m.red | 0; jailUntil = m.jailUntil || 0; MY_TOOLS = m.tools || {}; if (m.inv) MY_INV = m.inv; setTimeout(onInv, 0); MY_CAN = m.can ?? MPRules.GARDEN.canMax; CHP.clear(); for (const [k, v] of Object.entries(m.chp || {})) CHP.set(+k, v); MY_JOB = m.job || null; MY_JS = m.jobStage | 0; NATB = m.natB || {}; MY_TITLE = m.title || null; MY_TITLES = m.titles || []; PV.hp = m.hp ?? HPMAX; player.hp = PV.hp; loadPfxW(); /* 전투 이펙트 미리 불러 둠 (첫 공격부터 보이게) */ MY_FRAGS = new Set(m.myFrags || []); MY_SIDE = m.side || null; FRAGS = m.frags || []; LOOTS.clear(); for (const L of m.loot || []) LOOTS.set(L.id, L); MY_PCOIN = m.pcoin | 0; MY_HATS = m.hats || {}; MY_BAG = m.bag || {}; if (player.look.hat && !MY_HATS[player.look.hat]) player.look.hat = ''; renderInv();
+        player.carry = m.carry || null; player.look.red = m.red | 0; jailUntil = m.jailUntil || 0; MY_TOOLS = m.tools || {}; if (m.inv) MY_INV = m.inv; setTimeout(onInv, 0); MY_CAN = m.can ?? MPRules.GARDEN.canMax; CHP.clear(); for (const [k, v] of Object.entries(m.chp || {})) CHP.set(+k, v); MY_JOB = m.job || null; MY_JS = m.jobStage | 0; NATB = m.natB || {}; setBosses(m.bosses); MY_TITLE = m.title || null; MY_TITLES = m.titles || []; PV.hp = m.hp ?? HPMAX; player.hp = PV.hp; loadPfxW(); /* 전투 이펙트 미리 불러 둠 (첫 공격부터 보이게) */ MY_FRAGS = new Set(m.myFrags || []); MY_SIDE = m.side || null; FRAGS = m.frags || []; LOOTS.clear(); for (const L of m.loot || []) LOOTS.set(L.id, L); MY_PCOIN = m.pcoin | 0; MY_HATS = m.hats || {}; MY_BAG = m.bag || {}; if (player.look.hat && !MY_HATS[player.look.hat]) player.look.hat = ''; renderInv();
         if (!store('mp2026.guideHint')) setTimeout(() => { store('mp2026.guideHint', 1); toast('📖 모르면 H ➔ 게임 방법'); }, 2500);
         setTimeout(() => { if ((MY_BAG.ms_root_0 | 0) > 0 && !(MY_SKILLS.root > 0)) toast('✨ 마법석 있음 ➔ K ➔ 가운데 칸에 끼우기'); }, 4000); // 첫 마법 안내
         if (m.roomEdits) for (const [id, e] of Object.entries(m.roomEdits)) applyRoomEdit(id, e);
@@ -4967,6 +4983,7 @@
       case 'mh': { const isMe = m.a === myId, a = isMe ? player : remotes.get(m.a), ax = a && a.x != null ? a.x : m.x, ay = a && a.y != null ? a.y : m.y, vol = isMe ? 1 : Math.max(0.12, Math.min(0.85, 1 - Math.hypot(ax - player.x, ay - player.y) / 700)); (m.mh || []).forEach((h) => mobHitFx(h, ax, ay, isMe, vol, 'magic')); break; } // 마법이 몬스터에 맞음
       case 'potFx': POTFX.push({ k: m.k, x: m.x, y: m.y, r: m.r || 40, t0: performance.now(), ms: m.ms || 900 }); SND.play(m.k === 'poison' ? 'boom' : 'chargeFull'); break; // 던진 물약
       case 'sneak': { const o = remotes.get(m.id); if (o) o.sneak = !!m.on; if (m.id === myId && !m.on) SNEAK = false; break; }
+      case 'bosses': setBosses(m.b); break; // 보스 쓰러짐 · 다시 생김
       case 'natB': NATB = m.b || {}; break; // 우리 나라 각성3 효과 (대마법사 마나 · 명궁 이동 · 대연금술사 물약)
       case 'state':
         onlineCount = m.n;
