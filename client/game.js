@@ -120,7 +120,7 @@
     return dd(x, y) * (1 - u) * (1 - v) + dd(x + 1, y) * u * (1 - v) + dd(x, y + 1) * (1 - u) * v + dd(x + 1, y + 1) * u * v; }
   const sinkOf = (o) => (player.scene === 'ground' && ART.w_wsh && !isLand(Math.floor(o.x / TILE), Math.floor(o.y / TILE)) && !frozenAt(Math.floor(o.y / TILE) * W + Math.floor(o.x / TILE)) ? Math.pow(Math.max(0, Math.min(1, (depthAtPx(o.x, o.y) - 0.75) / 3.75)), 2.4) : 0);
   function sinkSmooth(o) { const g = sinkOf(o), nw = performance.now(), dt = Math.min(0.1, (nw - (o._skT || nw)) / 1000); o._skT = nw; const c = o._sk || 0; o._sk = g > c ? Math.min(g, c + dt * 0.35) : Math.max(g, c - dt * 1.2); return o._sk; } // 천천히 잠기고 나올 땐 빨리 // 모래 위에선 안 잠김, 첫 물칸은 발만 // 0 = 안 잠김, 1 = 머리만
-  function speedAt(x, y) { const sw = performance.now() < BUFF.swift ? MPRules.POTIONS.p_swift.mul : 1; if (performance.now() < BUFF.speed) return 1.6 * sw * speedAt0(x, y); return sw * speedAt0(x, y); } // 순풍·신속 물약: 빨라짐
+  function speedAt(x, y) { const sw = performance.now() < BUFF.swift ? BUFF.swiftMul || MPRules.POTIONS.p_swift.mul : 1; if (performance.now() < BUFF.speed) return 1.6 * sw * speedAt0(x, y); return sw * speedAt0(x, y); } // 순풍·신속 물약: 빨라짐
   function speedAt0(x, y) { if (frozenAt(y * W + x)) return 1; if (swimmable(x, y) && !(TILES[y * W + x] && TILES[y * W + x].k === 'bridge')) return 0.55; const e = TILES[y * W + x]; if (e && (e.k === 'floor' || e.under) && e.n === MY_NID) return MPRules.NUM.floorSpeed; const t = tileAt(x, y); return t === T.FOREST ? 0.7 : t === T.SAND ? 0.85 : 1; }
 
   const money = (n) => `<span class="money"><span class="coinIco"></span><b>${(+n || 0).toLocaleString()}</b></span>`; // 돈 표시는 어디서나 이것 하나: 코인 그림 + 숫자
@@ -1980,11 +1980,12 @@
     ws.send(JSON.stringify({ t: 'equipWeapon', w: next })); SND.play('place');
   }
   function swapIcon() { const cv = $('swapCv'); if (!cv) return; const g = cv.getContext('2d'), w = myWeapon(), S2 = TOOL[WPN_SPR[w]]; g.clearRect(0, 0, cv.width, cv.height); g.imageSmoothingEnabled = false; if (!S2) return; const k = w === 'fist' ? 5 : Math.max(1, Math.min(30 / S2.cv.width, 30 / S2.cv.height) | 0); g.save(); g.translate(cv.width / 2, cv.height / 2); g.rotate(S2.noRot ? 0 : 0.6); g.drawImage(S2.cv, -S2.cv.width * k / 2, -S2.cv.height * k / 2, S2.cv.width * k, S2.cv.height * k); g.restore(); }
-  function atkDown() { if (ATK.down || !canAttack()) return; loadPfxW(); ATK.down = true; ATK.t0 = performance.now(); }
+  let SNEAK = false; function sneakSet(on) { on = !!on && MPRules.canSneak(MY_JOB, MY_JS) && inMobZone(); if (on === SNEAK) return; SNEAK = on; netSend({ t: 'sneak', on: on ? 1 : 0 }); } // 도적 각성2~: J 꾹 = 은신 (몬스터가 바로 옆이 아니면 못 알아챔)
+  function atkDown() { if (ATK.down || !canAttack()) return; loadPfxW(); ATK.down = true; ATK.t0 = performance.now(); sneakSet(true); }
   function atkUp() {
-    if (!ATK.down) return; ATK.down = false; if (ATK.chFx) { ATK.chFx.f.stop(); ATK.chFx.stopped = true; ATK.chFx = null; }
-    if (!canAttack()) return; const W2 = MPRules.WEAPONS[myWeapon()], lv = performance.now() - ATK.t0 >= 550 ? 1 : 0, now = performance.now();
-    if (now - PV.lastAtk < W2.cd * (lv ? 1.5 : 1)) return; PV.lastAtk = now; PV.atkCd = W2.cd * (lv ? 1.5 : 1);
+    if (!ATK.down) return; ATK.down = false; if (ATK.chFx) { ATK.chFx.f.stop(); ATK.chFx.stopped = true; ATK.chFx = null; } SNEAK = false; // 은신은 서버가 공격 때 풀어 줌
+    if (!canAttack()) { netSend({ t: 'sneak', on: 0 }); return; } const W2 = MPRules.WEAPONS[myWeapon()], lv = performance.now() - ATK.t0 >= 550 ? 1 : 0, now = performance.now(), cdM = W2.cd * (lv ? 1.5 : 1) * MPRules.jobAtkCd(MY_JOB, MY_JS, W2, inMobZone()); // 궁수: 몬스터 영역에서 활 빨라짐
+    if (now - PV.lastAtk < cdM) { netSend({ t: 'sneak', on: 0 }); return; } PV.lastAtk = now; PV.atkCd = cdM;
     ws.send(JSON.stringify({ t: 'atk', dir: player.face | 0, lv }));
   }
   const atkCharge = () => ATK.down ? Math.min(1, (performance.now() - ATK.t0) / 550) : -1;
@@ -2039,7 +2040,7 @@
       else wfx(fxn, ax + D[0] * 3, ay - (D[1] ? 20 : 0), { flip, angle: ang });
       (m.hits || []).forEach((h) => showHit(h, 110)); (m.mh || []).forEach((h) => setTimeout(() => mobHitFx(h, ax, ay, isMe, vol, m.w), 110));
     } else {
-      const rays = m.w === 'bow' && m.lv ? [-0.22, 0, 0.22] : [0], sp = m.w === 'bow' ? 520 : 300, range = W2.range * (m.lv ? 1.3 : 1);
+      const rays = m.w === 'bow' && m.lv ? [-0.22, 0, 0.22] : [0], sp = m.w === 'bow' ? 520 : 300, range = m.rg || W2.range * (m.lv ? 1.3 : 1); // rg = 궁수 늘어난 사거리
       const hits = (m.hits || []).slice().concat((m.mh || []).map((h) => Object.assign({ mob: 1 }, h))); // 몬스터 맞은 것도 같이 (화살이 거기서 멈춤)
       const tgt0 = tgt, tgt2 = (h) => (h.mob ? MOBV.get(h.id) : tgt0(h)), show2 = (h, dl) => (h.mob ? setTimeout(() => mobHitFx(h, ax, ay, isMe, vol, m.w), dl) : showHit(h, dl));
       rays.forEach((ra) => {
@@ -2057,7 +2058,7 @@
     }
   }
   function onDead(m) {
-    PV.deadUntil = performance.now() + m.sec * 1000; PV.hp = 0; player.downUntil = PV.deadUntil; step.on = false; hold.on = false; stopFishing(); ATK.down = false;
+    PV.deadUntil = performance.now() + m.sec * 1000; PV.hp = 0; player.downUntil = PV.deadUntil; step.on = false; hold.on = false; stopFishing(); ATK.down = false; SNEAK = false;
     $('deadBy').textContent = m.by; $('deadWho').textContent = [m.byNation, m.byJob].filter(Boolean).join(' · '); $('deadHow').textContent = `${m.how} · 마지막 한 방 ${m.dmg}`;
     { // 12/10 "죽으면 죽는 창 다 얘기해주고": 쓰러진 곳 · 가방 · 도구칸·돈 · 훔친 것 · 던전 · 일어날 곳
       const L = [], row = (ic, k, v, cls = '', sub = '') => L.push(`<li class="${cls}"><span>${ic}</span><b>${k}</b><span>${v}${sub ? `<small>${sub}</small>` : ''}</span></li>`);
@@ -2079,8 +2080,8 @@
     if (m.a === myId) toast(`💫 ${m.who}을(를) 기절시켰어요! (${m.how})`); else if (m.v !== myId) toast(`💫 ${m.by} → ${m.who} 기절 (${m.how})`);
   }
   function onHp(m) {
-    if (m.id === myId) { PV.hp = m.hp; player.hp = m.hp; if (m.respawn) { PV.deadUntil = 0; player.downUntil = 0; PV.invUntil = performance.now() + MPRules.NUM.pvp.invMs; player.invUntil = PV.invUntil; $('dead').hidden = true; loadPfxW().then(() => wfx('respawn-beam', player.x, player.y)); toast('수도에서 다시 일어났어요 · 3초 동안 무적'); } return; }
-    const r = remotes.get(m.id); if (!r) return; r.hp = m.hp; if (m.hp >= HPMAX) { if (r.downUntil) wfx('respawn-beam', r.x, r.y); r.downUntil = 0; }
+    if (m.id === myId) { PV.hp = m.hp; player.hp = m.hp; if (m.respawn) { PV.deadUntil = 0; player.downUntil = 0; PV.invUntil = performance.now() + MPRules.NUM.pvp.invMs; player.invUntil = PV.invUntil; $('dead').hidden = true; loadPfxW().then(() => wfx('respawn-beam', player.x, player.y)); toast(m.revive ? `✨ ${m.revive}님의 부활 물약으로 일어났어요` : '수도에서 다시 일어났어요 · 3초 동안 무적'); } return; }
+    const r = remotes.get(m.id); if (!r) return; r.hp = m.hp; if (m.hp >= HPMAX || m.revive) { if (r.downUntil) wfx('respawn-beam', r.x, r.y); r.downUntil = 0; }
   }
   // ---------------------------------------------------------- 몬스터 (12/10 밤 11 · 서버가 움직임 · 그림 = mobart.js)
   const MOBV = new Map(), MOB_NOVA = []; // id → { id, k, x, y, tx, ty, hp(%), dir, moving, face, back, atkT, hitAt, hpShow, born } · 보스 둘레 공격 예고 { m, r, el, t0, ms }
@@ -2322,6 +2323,7 @@
     g.fillStyle = 'rgba(0,0,0,0.18)'; ell(g, x, y, w * 0.32, 3);
     const pv = g.imageSmoothingEnabled; g.imageSmoothingEnabled = false; g.save(); g.translate(Math.round(x), Math.round(y - bob)); if (dir > 0) g.scale(-1, 1); g.drawImage(im, -Math.round(w / 2), -h, w, h); g.restore(); g.imageSmoothingEnabled = pv; // 동물 그림은 왼쪽을 보고 있어서 오른쪽으로 갈 때 뒤집음
   }
+  let NATB = {}; // 우리 나라 각성3 효과: mp3 · spd3 · pot3
   let WEATHER = 'clear', lastAct = null, FISHPOP = null, MY_TOOLS = {}, MY_CAN = 10, MY_PCOIN = 0, MY_HATS = {}, MY_JOB = null, MY_JS = 0, MY_TITLE = null, MY_TITLES = [], JOBINFO = null, MY_XP = 0, MY_XPLIFE = 0;
   const myLv = () => MPRules.levelOf(MY_XP);
   function paintXp() { const I = MPRules.lvInfo(MY_XP); $('lvTxt').textContent = 'Lv ' + I.lv; $('xpFill').style.width = (I.max ? 100 : (I.cur / Math.max(1, I.need)) * 100).toFixed(1) + '%'; $('xpTxt').textContent = I.max ? 'MAX' : `${I.cur} / ${I.need}`;
@@ -2418,7 +2420,7 @@
     else if (k === 'm_stick' || k === 'm_thread' || k === 'm_sapling') { const c = BIT_CV[k === 'm_stick' ? 'twig' : k.slice(2)], kk = Math.max(1, Math.floor(Math.min(W2 * 0.8 / c.width, H2 * 0.8 / c.height))); g.drawImage(c, Math.floor((W2 - c.width * kk) / 2), Math.floor((H2 - c.height * kk) / 2), c.width * kk, c.height * kk); }
     else if (k === 'm_hide') { R('#2b2340', -7, -6, 14, 12); R('#b07a48', -6, -5, 12, 10); R('#d9a46c', -6, -5, 12, 2); R('#8a5a30', -3, 0, 6, 3); }
     else if (MPRules.MATS[k] && MPRules.MATS[k].mob && window.MPMobArt) MPMobArt.icon(g, MPRules.MATS[k].mob, W2, H2); // 몬스터 전리품 = 그 몬스터를 작게
-    else if (MPRules.POTIONS[k]) { const c = { p_heal: ['#ff5a6e', '#ffb0b8'], p_mana: ['#4a8cff', '#a8ccff'], p_swift: ['#5fe0a0', '#c0ffe0'], p_power: ['#ffa53a', '#ffe0a0'] }[k] || ['#c8a0ff', '#eee']; // 물약 병 (둥근 병 + 코르크)
+    else if (MPRules.POTIONS[k]) { const c = { p_heal: ['#ff5a6e', '#ffb0b8'], p_mana: ['#4a8cff', '#a8ccff'], p_swift: ['#5fe0a0', '#c0ffe0'], p_power: ['#ffa53a', '#ffe0a0'], p_heal2: ['#e8304e', '#ff9aa8'], p_poison: ['#9a4ad8', '#d8b0ff'], p_revive: ['#ffd23f', '#fff4b0'] }[k] || ['#c8a0ff', '#eee']; // 물약 병 (둥근 병 + 코르크)
       R('#2b2340', -2, -9, 4, 2); R('#a87848', -2, -9, 4, 1); R('#2b2340', -3, -7, 6, 3); R('#dfe8f0', -2, -7, 4, 3); R('#2b2340', -6, -4, 12, 11); R('#2b2340', -7, -2, 14, 7); R('#dfe8f0', -5, -3, 10, 9); R('#dfe8f0', -6, -1, 12, 5); R(c[0], -5, 0, 10, 5); R(c[0], -6, 0, 12, 3); R(c[1], -4, 0, 3, 1); R('#ffffff', -4, -2, 2, 2); }
   }
   function persIcon(cv, k) { // 개인 물건 그림: 물고기 · 모자 · 도구
@@ -2526,7 +2528,7 @@
     h += `<div class="jbLv"><span>Lv ${lv}</span><div class="jbBar"><i style="width:${I.max ? 100 : ((I.cur / Math.max(1, I.need)) * 100).toFixed(1)}%"></i></div><span>${I.max ? 'MAX' : `${I.cur} / ${I.need}`}</span></div>`;
     h += `<div class="jbSteps">${[0, 1, 2].map((i) => `<div class="jbStep${st > i ? ' done' : ''}${st === i + 1 ? ' on' : ''}">각성${i + 1}<small>Lv${MPRules.JOB_LV[i]} · ${['견습 · 바꾸기 OK', '평생 직업', '칭호 고르기'][i]}</small></div>`).join('')}</div>`;
     if (J) {
-      h += `<h3>지금 효과</h3><p class="setNote">✅ ${esc(J.now[st - 1])}<br>🛠 ${esc(MPRules.TOOL_ITEMS[J.tool].name)} = 무기 (들고 J) · 내구도 무한<br>🔜 나중에: ${esc(J.later)}</p>`;
+      h += `<h3>지금 효과</h3><p class="setNote">✅ ${esc(J.now[st - 1])}<br>🛠 ${esc(MPRules.TOOL_ITEMS[J.tool].name)} = 무기 (들고 J) · 내구도 무한${J.later ? `<br>🔜 나중에: ${esc(J.later)}` : ''}</p>`;
       if (st < 3) { const nx = st + 1, need = MPRules.JOB_LV[nx - 1], C = JOBINFO && JOBINFO.job === MY_JOB ? JOBINFO['c' + nx] : null, ok = lv >= need && C && C.ok;
         h += `<h3>각성${nx} → ${esc(J.stage[nx - 1])}</h3>${jobCondHtml(C, lv >= need, need)}<div class="setBtns"><button type="button" id="jobUpBtn" ${ok ? '' : 'disabled'}>✨ 각성${nx} 하기</button></div>`; }
       if (MY_TITLES.length > 1) h += `<h3>칭호 <small>이름표에 보여요</small></h3><div class="jbTitles">${MY_TITLES.map((t) => `<button type="button" data-jtitle="${esc(t)}" aria-pressed="${t === MY_TITLE}">${esc(t)}</button>`).join('')}</div>`;
@@ -2535,7 +2537,7 @@
     $('jobMe').innerHTML = h;
     $('jobGrid').innerHTML = Object.entries(MPRules.JOBS).map(([k, Jb]) => { const mine = k === MY_JOB, T = MPRules.TOOL_ITEMS[Jb.tool];
       const btn = mine ? '<button type="button" disabled>✔ 지금 직업</button>' : lv < L0 ? `<button type="button" disabled>Lv${L0}부터</button>` : st >= 2 ? '<button type="button" disabled>각성2부터는 못 바꿈</button>' : `<button type="button" data-jpick="${k}">${MY_JOB ? '이걸로 바꾸기' : '고르기'}</button>`;
-      return `<div class="jbCard${mine ? ' mine' : ''}"><canvas data-jcv="${Jb.tool}" width="48" height="48"></canvas><b>${Jb.icon} ${esc(Jb.name)}</b><span class="jbPath">${Jb.stage.map(esc).join(' → ')}</span><p>🛠 ${esc(T.name)} · J ${esc(T.wName || MPRules.WEAPONS[T.w].name)}</p><p>✅ ${esc(Jb.now[0])}</p><p class="later">🔜 ${esc(Jb.later)}</p>${btn}</div>`; }).join('');
+      return `<div class="jbCard${mine ? ' mine' : ''}"><canvas data-jcv="${Jb.tool}" width="48" height="48"></canvas><b>${Jb.icon} ${esc(Jb.name)}</b><span class="jbPath">${Jb.stage.map(esc).join(' → ')}</span><p>🛠 ${esc(T.name)} · J ${esc(T.wName || MPRules.WEAPONS[T.w].name)}</p><p>✅ ${esc(Jb.now[0])}</p>${Jb.later ? `<p class="later">🔜 ${esc(Jb.later)}</p>` : ''}${btn}</div>`; }).join('');
     for (const c of document.querySelectorAll('#jobGrid [data-jcv]')) slotIcon(c, c.dataset.jcv);
     { const c = $('jobBigCv'); if (J) slotIcon(c, J.tool); else { const g = c.getContext('2d'); g.clearRect(0, 0, 72, 72); g.font = '40px sans-serif'; g.textAlign = 'center'; g.fillText('❔', 36, 50); } }
   }
@@ -2660,7 +2662,7 @@
   }
   function openBag() {
     const list = myTradables();
-    $('bagCoin').innerHTML = `${MY_JOB && MPRules.JOBS[MY_JOB] ? `<span class="bagJob">${jobIcon(MY_JOB)}${MPRules.jobLabel(MY_JOB, MY_JS)} · ${MPRules.JOBS[MY_JOB].now[Math.max(0, MY_JS - 1)]}</span>` : `<span class="bagJob">직업 없음 · Lv${MPRules.JOB_LV[0]}부터 고르기 (L)</span>`} 내 코인 ${money(MY_PCOIN)}`;
+    $('bagCoin').innerHTML = `${MY_JOB && MPRules.JOBS[MY_JOB] ? `<span class="bagJob">${jobIcon(MY_JOB)}${MPRules.jobLabel(MY_JOB, MY_JS)} </span>` : `<span class="bagJob">직업 없음 · Lv${MPRules.JOB_LV[0]}부터 고르기 (L)</span>`} 내 코인 ${money(MY_PCOIN)}`;
     $('bagBody').innerHTML = list.length ? list.map((q) => `<div class="stItem"><canvas data-pk="${q.k}" width="56" height="56"></canvas><span>${esc(persName(q.k))}</span>${q.n > 1 || !q.k.includes(':') ? `<i>${q.n}</i>` : ''}</div>`).join('') : '<p class="stEmpty">가방이 비었어요 · 🎣 낚시 · 🔨 만들기</p>';
     for (const c of $('bagBody').querySelectorAll('[data-pk]')) persIcon(c, c.dataset.pk);
     $('bagDonate').hidden = true; /* 나라 코인 없음 */ $('bagFrag').textContent = `📜 멸망 조각 ${MY_FRAGS.size}/${FRAG_N}${ONLINE && DAY >= SIDE_DAY && !MY_SIDE ? ' · ⚖ 편 고르기' : ''}`; $('bagFrag').hidden = !DOOM; $('bagBox').hidden = false;
@@ -3302,7 +3304,13 @@
   const nbMay = (k, nid) => k !== 'sto' || MY_ADMIN || nid === MY_NID; // 제작소 = 우리 나라만 · 마을 건물 = 누구나
   const DMY = new Map(), NB_NUMS = []; // 허수아비 번호 → 맞은 때 (흔들림) · 실내에 뜨는 숫자 { x, y, t0, text, col }
   const dmyShake = (i) => { const t0 = DMY.get(i); if (!t0) return 0; const e = (performance.now() - t0) / 1000; return e > 0.45 ? 0 : Math.round(Math.sin(e * 42) * (1 - e / 0.45)) * 2; };
-  function onDrank(m) { toast(m.text); SND.play('coin'); if (m.mana != null) { MANA.v = m.mana; MANA.at = Date.now(); } if (m.buff) BUFF[m.buff] = performance.now() + (m.ms || 0); }
+  function onDrank(m) { toast(m.text); SND.play('coin'); if (m.mana != null) { MANA.v = m.mana; MANA.at = Date.now(); } if (m.buff) { BUFF[m.buff] = performance.now() + (m.ms || 0); if (m.mul) BUFF[m.buff + 'Mul'] = m.mul; } }
+  const POTFX = []; // 던진 물약 자리: { k: heal·poison·revive, x, y, r, t0, ms }
+  function drawPotFx() { const now = performance.now(); for (let i = POTFX.length - 1; i >= 0; i--) { const f = POTFX[i], k = (now - f.t0) / f.ms; if (k >= 1) { POTFX.splice(i, 1); continue; }
+    const col = { heal: '120,240,150', poison: '170,90,230', revive: '255,220,110' }[f.k] || '255,255,255', grow = Math.min(1, k * 4), a = f.k === 'poison' ? 0.32 * (1 - k * 0.6) : 0.45 * (1 - k);
+    ctx.fillStyle = `rgba(${col},${a})`; ctx.beginPath(); ctx.ellipse(f.x, f.y, f.r * grow, f.r * grow * 0.6, 0, 0, Math.PI * 2); ctx.fill(); ctx.strokeStyle = `rgba(${col},${Math.min(1, a * 2)})`; ctx.lineWidth = 2; ctx.stroke();
+    if (f.k === 'poison') for (let b = 0; b < 6; b++) { const ph = ((now / 900) + b / 6) % 1, ang = b * 1.7 + f.t0; ctx.fillStyle = `rgba(${col},${0.6 * (1 - ph)})`; ctx.beginPath(); ctx.arc(f.x + Math.cos(ang) * f.r * 0.55, f.y + Math.sin(ang) * f.r * 0.3 - ph * 18, 3 + ph * 3, 0, Math.PI * 2); ctx.fill(); }
+    else for (let b = 0; b < 8; b++) { const ang = b / 8 * Math.PI * 2, rr = f.r * grow * 0.8; ctx.fillStyle = `rgba(255,255,255,${0.8 * (1 - k)})`; ctx.fillRect(f.x + Math.cos(ang) * rr - 1, f.y + Math.sin(ang) * rr * 0.6 - k * 24 - 1, 3, 3); } } }
   function onDmy(m) { // 허수아비 맞음: 흔들림 + 피해 숫자
     if (!inTrnRoom()) return; const now = performance.now();
     for (const h of m.hits || []) { const p = MPRules.TRN_DUMMY[h.i]; if (!p) continue; DMY.set(h.i, now); NB_NUMS.push({ x: (p[0] + 0.5) * TILE + (Math.random() * 10 - 5), y: (p[1] + 1) * TILE - 60, t0: now, text: h.crit ? `${h.dmg}!` : `-${h.dmg}`, col: h.crit ? '#ffd34d' : '#ffffff', big: !!h.crit }); }
@@ -3396,9 +3404,12 @@
     } else {
       $('nbTitle').textContent = '⚗ 가마솥 · 물약 만들기';
       h += `<div class="seg nbN">${[1, 5, 10].map((n) => `<button data-nbn="${n}" class="${NBW.n === n ? 'on' : ''}">×${n}</button>`).join('')}</div>`;
-      for (const [id, P] of Object.entries(MPRules.POTIONS)) { const okAll = Object.entries(P.mats).every(([m, v]) => invN(m) >= v * NBW.n);
-        h += `<div class="row"><span><b>${esc(P.name)}</b> <small>${esc(P.desc)}</small><br>${needRow(P.mats, NBW.n)}</span><button data-brew="${id}" ${okAll ? '' : 'disabled'}>만들기 ×${NBW.n}</button></div>`; }
-      h += '<p class="note">물약 ➔ 도구칸에 놓고 R = 마시기</p>';
+      const AJ = MPRules.JOBS.alchemist, al = MY_JOB === 'alchemist' ? MY_JS : 0, cut = al ? AJ.potCut[al - 1] : 0, per = al ? AJ.potN[al - 1] : 1; // 연금술사: 재료 줄이기 · 한 번에 여러 개
+      const need = (mats) => Object.fromEntries(Object.entries(mats).map(([m, v]) => [m, Math.max(1, Math.ceil(v * NBW.n * (1 - cut) - 1e-9))]));
+      if (al) h += `<p class="msg">⚗ ${esc(AJ.stage[al - 1])}: 재료 −${Math.round(cut * 100)}% · 한 번에 ${per}개 · 효과 ×${AJ.potFx[al - 1]}</p>`;
+      for (const [id, P] of Object.entries(MPRules.POTIONS)) { const can = !P.job || (MY_JOB === P.job && MY_JS >= (P.st || 1)), nd = need(P.mats), okAll = can && Object.entries(nd).every(([m, v]) => invN(m) >= v);
+        h += `<div class="row${can ? '' : ' lock'}"><span><b>${esc(P.name)}</b> <small>${esc(P.desc)}</small><br>${can ? needRow(nd) : `🔒 ${esc(MPRules.JOBS[P.job].stage[(P.st || 1) - 1])}부터`}</span><button data-brew="${id}" ${okAll ? '' : 'disabled'}>만들기 ×${NBW.n * per}</button></div>`; }
+      h += `<p class="note">물약 ➔ 도구칸에 놓고 R = 마시기${al ? ' · 회복 물약은 앞에 던져 우리 편 모두 회복' : ''}</p>`;
     }
     $('nbBody').innerHTML = h;
     if ($('nbGo')) $('nbGo').onclick = () => { if (netOn) ws.send(JSON.stringify({ t: 'enh' })); SND.play('place'); };
@@ -4098,7 +4109,7 @@
     if (near && (near.kind === 'loot' || near.kind === 'bundle')) { if (netOn) ws.send(JSON.stringify({ t: 'pickLoot', id: near.id })); rUse(350); return; }
     if (near && near.kind === 'bit') { if (netOn) ws.send(JSON.stringify({ t: 'bit', x: near.x, y: near.y })); SND.play('place'); rUse(350); return; }
     if (near && near.kind === 'equip') { setHand(near.slot); return; } // 도구 들기 안내 → R로도 바로 듦
-    if (q && MPRules.POTIONS[q.id]) { if (performance.now() < RUSE.until) return; if (netOn) ws.send(JSON.stringify({ t: 'drink' })); rUse(800); return; } // 물약 들고 R = 마시기
+    if (q && MPRules.POTIONS[q.id]) { if (performance.now() < RUSE.until) return; if (netOn) ws.send(JSON.stringify({ t: 'drink', face: player.face | 0 })); rUse(800); return; } // 물약 들고 R = 마시기 (연금술사: 회복 물약 던지기 · 독·부활 물약)
     const QT = q && MPRules.TOOL_ITEMS[q.id];
     if (QT && QT.tool === 'staff' && !QT.job && player.scene !== 'inside') { castSkill(0); return; }
     if (near && R_KINDS.has(near.kind)) { rDown = true; pressE(); if (!hold.on) rUse(420); return; }
@@ -4921,7 +4932,7 @@
         if (m.picked) { PICKED.clear(); const t0 = Date.now(); for (const i of m.picked) PICKED.set(i, t0); } // 뜯긴 풀·꽃
         if (m.bgm) { SND.setFiles(m.bgm.files); BGM_CUR = m.bgm.cur && m.bgm.cur.startsWith('f:') ? 'f:/bgm/' + m.bgm.cur.slice(2) : (m.bgm.cur || 'peace'); }
         if (m.name) { player.name = m.name; nameSet = !!m.nameSet; renamesLeft = m.renamesLeft; tagW.clear(); renderNameBox(); }
-        player.carry = m.carry || null; player.look.red = m.red | 0; jailUntil = m.jailUntil || 0; MY_TOOLS = m.tools || {}; if (m.inv) MY_INV = m.inv; setTimeout(onInv, 0); MY_CAN = m.can ?? MPRules.GARDEN.canMax; CHP.clear(); for (const [k, v] of Object.entries(m.chp || {})) CHP.set(+k, v); MY_JOB = m.job || null; MY_JS = m.jobStage | 0; MY_TITLE = m.title || null; MY_TITLES = m.titles || []; PV.hp = m.hp ?? HPMAX; player.hp = PV.hp; loadPfxW(); /* 전투 이펙트 미리 불러 둠 (첫 공격부터 보이게) */ MY_FRAGS = new Set(m.myFrags || []); MY_SIDE = m.side || null; FRAGS = m.frags || []; LOOTS.clear(); for (const L of m.loot || []) LOOTS.set(L.id, L); MY_PCOIN = m.pcoin | 0; MY_HATS = m.hats || {}; MY_BAG = m.bag || {}; if (player.look.hat && !MY_HATS[player.look.hat]) player.look.hat = ''; renderInv();
+        player.carry = m.carry || null; player.look.red = m.red | 0; jailUntil = m.jailUntil || 0; MY_TOOLS = m.tools || {}; if (m.inv) MY_INV = m.inv; setTimeout(onInv, 0); MY_CAN = m.can ?? MPRules.GARDEN.canMax; CHP.clear(); for (const [k, v] of Object.entries(m.chp || {})) CHP.set(+k, v); MY_JOB = m.job || null; MY_JS = m.jobStage | 0; NATB = m.natB || {}; MY_TITLE = m.title || null; MY_TITLES = m.titles || []; PV.hp = m.hp ?? HPMAX; player.hp = PV.hp; loadPfxW(); /* 전투 이펙트 미리 불러 둠 (첫 공격부터 보이게) */ MY_FRAGS = new Set(m.myFrags || []); MY_SIDE = m.side || null; FRAGS = m.frags || []; LOOTS.clear(); for (const L of m.loot || []) LOOTS.set(L.id, L); MY_PCOIN = m.pcoin | 0; MY_HATS = m.hats || {}; MY_BAG = m.bag || {}; if (player.look.hat && !MY_HATS[player.look.hat]) player.look.hat = ''; renderInv();
         if (!store('mp2026.guideHint')) setTimeout(() => { store('mp2026.guideHint', 1); toast('📖 모르면 H ➔ 게임 방법'); }, 2500);
         setTimeout(() => { if ((MY_BAG.ms_root_0 | 0) > 0 && !(MY_SKILLS.root > 0)) toast('✨ 마법석 있음 ➔ K ➔ 가운데 칸에 끼우기'); }, 4000); // 첫 마법 안내
         if (m.roomEdits) for (const [id, e] of Object.entries(m.roomEdits)) applyRoomEdit(id, e);
@@ -4951,6 +4962,10 @@
       }
       case 'leave': remotes.delete(m.id); break;
       case 'mobGone': case 'mobDie': case 'mobAtk': case 'mobNova': case 'mobLoot': onMobNet(m); break;
+      case 'mh': { const isMe = m.a === myId, a = isMe ? player : remotes.get(m.a), ax = a && a.x != null ? a.x : m.x, ay = a && a.y != null ? a.y : m.y, vol = isMe ? 1 : Math.max(0.12, Math.min(0.85, 1 - Math.hypot(ax - player.x, ay - player.y) / 700)); (m.mh || []).forEach((h) => mobHitFx(h, ax, ay, isMe, vol, 'magic')); break; } // 마법이 몬스터에 맞음
+      case 'potFx': POTFX.push({ k: m.k, x: m.x, y: m.y, r: m.r || 40, t0: performance.now(), ms: m.ms || 900 }); SND.play(m.k === 'poison' ? 'boom' : 'chargeFull'); break; // 던진 물약
+      case 'sneak': { const o = remotes.get(m.id); if (o) o.sneak = !!m.on; if (m.id === myId && !m.on) SNEAK = false; break; }
+      case 'natB': NATB = m.b || {}; break; // 우리 나라 각성3 효과 (대마법사 마나 · 명궁 이동 · 대연금술사 물약)
       case 'state':
         onlineCount = m.n;
         for (const [id, x, y, dir, mv, f] of m.p) {
@@ -6032,7 +6047,7 @@
     if (room ? (EDIT.on || room.inside ? roomBlocked(room, nx, ny) : skyBlocked(room, nx, ny)) : ((blocked(nx, ny) && !swimmable(nx, ny)) || heightBlocked(cx, cy, nx, ny))) { player.x = cx * TILE + 16; player.y = cy * TILE + 16; player.moving = false; return; }
     step.on = true; step.t = 0;
     step.fx = player.x; step.fy = player.y; step.tx = nx * TILE + 16; step.ty = ny * TILE + 16;
-    step.dur = (keys.has('shift') && canTp() ? 0.04 : STEP) / (room ? 1 : speedAt(nx, ny)) / ((MY_JOB && MPRules.JOBS[MY_JOB].speed) || 1) * (player.carry ? 1.25 : 1); // 훔친 걸 들면 느려짐
+    step.dur = (keys.has('shift') && canTp() ? 0.04 : STEP) / (room ? 1 : speedAt(nx, ny)) / ((MY_JOB && MPRules.JOBS[MY_JOB].speed) || 1) / (SNEAK && ATK.down ? MPRules.JOBS.thief.sneak[MY_JS - 1] || 1 : 1) / (NATB.spd3 ? MPRules.JOBS.archer.natSpeed : 1) * (player.carry ? 1.25 : 1); // 훔친 걸 들면 느려짐 · 은신 ×0.8 · 우리 나라 명궁 +5%
     if (spare > 0) { step.t = Math.min(spare, step.dur * 0.9); const k = step.t / step.dur; player.x = step.fx + (step.tx - step.fx) * k; player.y = step.fy + (step.ty - step.fy) * k; }
     player.moving = true;
   }
@@ -6049,7 +6064,7 @@
       if (o.draw) o.draw(ctx, o.x, o.y);
       else {
         const down = (o.downUntil || 0) > performance.now(), inv = (o.invUntil || 0) > performance.now();
-        if (down) ctx.globalAlpha = 0.35; else if (inv && Math.floor(performance.now() / 90) % 2) ctx.globalAlpha = 0.5;
+        if (down) ctx.globalAlpha = 0.35; else if (inv && Math.floor(performance.now() / 90) % 2) ctx.globalAlpha = 0.5; else if (o === player ? SNEAK : o.sneak) ctx.globalAlpha = o === player ? 0.45 : 0.18; // 은신: 나는 반투명 · 남에겐 거의 안 보임
         const hid0 = o === player ? (heldQ() || {}).id : o.held, JT0 = hid0 && MPRules.TOOL_ITEMS[hid0] && MPRules.TOOL_ITEMS[hid0].w ? MPRules.TOOL_ITEMS[hid0] : null;
         const wpn = JT0 ? JT0.w : o === player ? myWeapon() : remWeapon(o), act = o === player ? curAct() : o.act, nowT = performance.now();
         const drawHand = (G) => { const sw = o.swing ? (nowT - o.swing) / 1000 : 9; if (sw < 0.4 || (o === player && atkCharge() >= 0)) drawWeaponOn(G, o, wpn, t); }; // 12/10 사용자: 손에 늘 들고 다니기 ✋ → 칠 때만 잠깐 보임 (든 것은 R 버튼 그림)
@@ -6071,7 +6086,7 @@
       }
     }
     for (const o of list) {
-      if (o.draw) continue;
+      if (o.draw || (o !== player && o.sneak)) continue; // 은신한 도적: 이름·체력 줄도 안 보임
       { const hp = o === player ? PV.hp : o.hp, dl = (o.downUntil || 0) - performance.now(); if ((player.scene === 'ground' || player.scene === 'dungeon') && hp != null && hp < HPMAX && dl <= 0) drawHpBar2(ctx, o.x, o.y - 76, hp);
         if (dl > 0) { const txt = `💫 기절 · 부활 중 ${Math.ceil(dl / 1000)}`; ctx.font = `700 13px ${PFONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; const w = ctx.measureText(txt).width + 14; ctx.fillStyle = 'rgba(43,35,64,0.85)'; ctx.fillRect(o.x - w / 2, o.y - 92, w, 20); ctx.fillStyle = '#ffd84d'; ctx.fillText(txt, o.x, o.y - 82);
           const k = 1 - dl / (MPRules.NUM.pvp.respawnSec * 1000); ctx.fillStyle = '#5a1a2a'; ctx.fillRect(o.x - w / 2, o.y - 72, w, 4); ctx.fillStyle = '#9fd3ff'; ctx.fillRect(o.x - w / 2, o.y - 72, w * Math.max(0, Math.min(1, k)), 4); } }
@@ -6317,6 +6332,7 @@
     drawLoots(ctx, t); if (player.scene === 'ground' && ROCK_AT.size) drawRocks(ctx);
     buildShadeMask(tx0, tx1, ty0, ty1);
     drawMarks(); // 마법 자국 (캐릭터 아래)
+    if (POTFX.length) drawPotFx(); // 던진 물약 (캐릭터 아래)
     GFX.drawGround(ctx); // 마법: 땅에 붙는 것 (그림자·마법진·장판)
     drawActors(list, t);
     SHADE.on = false;

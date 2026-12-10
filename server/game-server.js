@@ -264,6 +264,13 @@ function jobFix(acc) { // 예전 직업 이름 → 새 이름 · 단계 · 칭�
   if (!(acc.jobStage >= 1)) { acc.jobStage = 1; dirty = true; }
   if (!acc.title || !MPRules.jobTitles(acc).includes(acc.title)) { acc.title = MPRules.JOBS[acc.job].stage[acc.jobStage - 1]; dirty = true; }
 }
+// 우리 나라 각성3 효과 (같은 효과는 겹치지 않음 · docs/JOBS.md 4장): 대마법사 = 모두 마나 −30% · 명궁 = 모두 이동 +5% · 대연금술사 = 모두 물약 효과 +15%
+const NATB_C = new Map();
+function natBuff(nid) { if (!nid) return {}; const c = NATB_C.get(nid); if (c && now() - c.at < 10000) return c.b; const N = world.nation(nid), b = {};
+  if (N) for (const tok of N.members || []) { const a = state.accounts[tok]; if (!a || MPRules.jobStage(a) < 3) continue; const j = MPRules.jobKey(a.job); if (j === 'mage') b.mp3 = 1; if (j === 'archer') b.spd3 = 1; if (j === 'alchemist') b.pot3 = 1; }
+  NATB_C.set(nid, { at: now(), b }); return b; }
+const natBOf = (s) => { const n = s && world.nationOfPlayer(s.token); return n ? natBuff(n.id) : {}; };
+function natBSend(nid) { NATB_C.delete(nid); const N = world.nation(nid); if (!N) return; const b = natBuff(nid); for (const o of online.values()) if ((N.members || []).includes(o.token)) send(o.ws, { t: 'natB', b }); }
 function jobSet(token, acc, job, stage, text, opt = {}) { // 직업·단계 정하기: 도구 바꾸기 · 단계 칭호 · 서버 최초 각성3
   const prev = MPRules.jobKey(acc.job); if (prev !== job) jobToolTake(acc);
   acc.job = job || null; acc.jobStage = job ? stage : 0; acc.title = job ? MPRules.JOBS[job].stage[stage - 1] : null;
@@ -272,6 +279,7 @@ function jobSet(token, acc, job, stage, text, opt = {}) { // 직업·단계 정�
   if (job) jobToolGive(acc); dirty = true;
   const o = [...online.values()].find((x) => x.token === token);
   if (o) { send(o.ws, jobMsg(acc, text)); sendInv(o); sendMeta(o); }
+  { const n = world.nationOfPlayer(token); if (n) natBSend(n.id); } // 나라 효과 다시 계산
   if (first) { const msg = JSON.stringify({ t: 'ok', text: `🏆 ${acc.name}님이 서버 최초 ${MPRules.JOBS[job].stage[2]}! 칭호 「${first}」` }); for (const x of online.values()) if (x.ws.readyState === 1) x.ws.send(msg); }
   return first;
 }
@@ -293,7 +301,7 @@ function canHurt(a, b) {
   return true;
 }
 function areaSend(s, msg) { const str = JSON.stringify(msg); for (const o of online.values()) if ((o === s || o.known.has(s.id) || (o.scene === s.scene && ((s.scene !== 'inside' && s.scene !== 'dungeon') || o.room === s.room) && o.x != null && Math.hypot(o.x - s.x, o.y - s.y) < 900)) && o.ws.readyState === 1) o.ws.send(str); }
-const atkMul = (s) => MPRules.enhMul(s.acc.enh) * ((s.acc.buff && s.acc.buff.power > now()) ? MPRules.POTIONS.p_power.mul : 1); // 대장간 강화 × 힘 물약
+const atkMul = (s) => MPRules.enhMul(s.acc.enh) * ((s.acc.buff && s.acc.buff.power > now()) ? ((s.acc.buffMul || {}).power || MPRules.POTIONS.p_power.mul) : 1); // 대장간 강화 × 힘 물약 (연금술사·대연금술사면 더 셈)
 function hurt(att, t, dmg, crit, howO) {
   t.acc.hp = Math.max(0, (t.acc.hp ?? NUM.pvp.hp) - dmg); t.lastHurt = now(); dirty = true;
   if (t.acc.hp > 0) return { id: t.id, dmg, hp: t.acc.hp, crit };
@@ -683,6 +691,7 @@ function addXp(acc, n, life) {
   acc.xp = Math.max(0, acc.xp | 0) + n; dirty = true; return n;
 }
 const LV_MILESTONE = { 10: '🎓 Lv10! 직업을 고를 수 있어요 (L)', 20: '🎓 Lv20! 각성2 전직을 할 수 있어요 (L)', 40: '🎓 Lv40! 각성3 전직을 할 수 있어요 (L)' };
+function dexAdd(acc, k) { acc.dex = acc.dex || {}; acc.dex[k] = (acc.dex[k] | 0) + 1; } // 도감 기록 (물고기 fi_ · 식물 pl_ · 물약 po_)
 function statMax(acc, k, v) { acc.stats = acc.stats || {}; if (v > (acc.stats[k] || 0)) acc.stats[k] = v; }
 // 기여도: 어느 나라를 위해 한 일 (나라를 옮겨도 예전 나라 점수는 그 나라 기록으로 남음) · cap: 하루 상한 이름 (게임 날짜 기준)
 function contrib(acc, nid, pts, cap) {
@@ -738,7 +747,7 @@ wss.on('connection', (ws) => {
         t: 'welcome', _d: markDay(acc), xp: acc.xp | 0, xpLife: acc.xpDay && acc.xpDay.day === gameDayKey() ? acc.xpDay.life : 0, admin: !!acc.admin, chp: Object.fromEntries(Object.entries(world.s.chp || {}).map(([k, v]) => [k, Math.round(v)])), tune: state.tune, recipes: state.recipes, texts: state.texts, bgm: bgmMsg(), id: s.id, token, name: acc.name, nameSet: !!acc.nameSet, renamesLeft: NAME_CHANGES - (acc.renames || 0), pos: jailed(acc) ? jailPos(acc, token) : acc.x == null ? null : { x: acc.x, y: acc.y, scene: s.scene, room: s.room }, carry: acc.carry || null, red: acc.arrestStack | 0, jailUntil: jailed(acc) ? acc.jailUntil : 0,
         chat: nat ? (state.chats['nation:' + nat.id] || []).slice(-30) : [], emotes: EMOTES, wander: state.wander.map(({ token, ...r }) => r), board: boardPub(),
         view: nat ? world.view(nat.id, token) : null, fog: nationFog(token), owners: world.s.owner, nations: pubNations(), testMode: testMode(), foundingOpen: foundingOpen(), notice: state.notice || null,
-        frags: fragList(), myFrags: myFrags(acc), side: acc.side || null, hp: acc.hp ?? NUM.pvp.hp, loot: [...LOOT.values()], picked: Object.entries(world.s.picked || {}).filter(([, t]) => MPRules.stillPicked(t, now())).map(([i]) => +i), bits: [...BIT_AT].filter(([, t]) => MPRules.bitGone(t, now())).map(([i, t]) => [i, now() - t]), rest: [...ROCK_AT].filter(([, t]) => now() - t < MPRules.MINE_REST).map(([i, t]) => [i, now() - t]), job: acc.job || null, jobStage: MPRules.jobStage(acc), title: acc.title || null, titles: MPRules.jobTitles(acc), tools: toolKinds(acc.inv), inv: acc.inv, can: acc.can ?? MPRules.GARDEN.canMax, skills: acc.skills || {}, slots: acc.slots || [null, null], mana: Math.min(MPRules.MANA.max, (acc.mana ?? MPRules.MANA.max) + (Date.now() - (acc.manaAt || 0)) / 1000 * MPRules.MANA.rate), pcoin: acc.pcoin || 0, hats: acc.hats || {}, bag: MPRules.invCounts(acc.inv), roomEdits: state.roomEdits, groundEdits: state.groundEdits, clock: clockMsg(), battles: world.publicBattles(), mines: world.s.mines, pal: palList(), enh: acc.enh | 0, tiles: world.s.tiles, chopped: Object.keys(world.s.chopped).map(Number), dug: Object.keys(world.s.dug || {}).map(Number), weapons: acc.weapons || {}, weapon: acc.weapon || null, startDay: gameClock().day, traps: nat ? trapsOf(nat.id) : [], stun: Math.max(0, (acc.stunUntil || 0) - Date.now()),
+        frags: fragList(), myFrags: myFrags(acc), side: acc.side || null, hp: acc.hp ?? NUM.pvp.hp, loot: [...LOOT.values()], picked: Object.entries(world.s.picked || {}).filter(([, t]) => MPRules.stillPicked(t, now())).map(([i]) => +i), bits: [...BIT_AT].filter(([, t]) => MPRules.bitGone(t, now())).map(([i, t]) => [i, now() - t]), rest: [...ROCK_AT].filter(([, t]) => now() - t < MPRules.MINE_REST).map(([i, t]) => [i, now() - t]), job: acc.job || null, jobStage: MPRules.jobStage(acc), natB: nat ? natBuff(nat.id) : {}, title: acc.title || null, titles: MPRules.jobTitles(acc), tools: toolKinds(acc.inv), inv: acc.inv, can: acc.can ?? MPRules.GARDEN.canMax, skills: acc.skills || {}, slots: acc.slots || [null, null], mana: Math.min(MPRules.MANA.max, (acc.mana ?? MPRules.MANA.max) + (Date.now() - (acc.manaAt || 0)) / 1000 * MPRules.MANA.rate), pcoin: acc.pcoin || 0, hats: acc.hats || {}, bag: MPRules.invCounts(acc.inv), roomEdits: state.roomEdits, groundEdits: state.groundEdits, clock: clockMsg(), battles: world.publicBattles(), mines: world.s.mines, pal: palList(), enh: acc.enh | 0, tiles: world.s.tiles, chopped: Object.keys(world.s.chopped).map(Number), dug: Object.keys(world.s.dug || {}).map(Number), weapons: acc.weapons || {}, weapon: acc.weapon || null, startDay: gameClock().day, traps: nat ? trapsOf(nat.id) : [], stun: Math.max(0, (acc.stunUntil || 0) - Date.now()),
       });
       if (nat && nat.king === token && nat.kingName !== acc.name) { nat.kingName = acc.name; broadcastOwners(); } // 접속할 때마다 모두에게 나라 정보를 다시 보내지 않음 (전송량 절약)
       return;
@@ -794,6 +803,7 @@ wss.on('connection', (ws) => {
           }
         }
         { const nd = m.dir < 0 ? -1 : 1, nf = Math.max(0, Math.min(3, m.f | 0)), nm = m.moving ? 1 : 0; if (s.x !== x || s.y !== y || s.dir !== nd || s.face !== nf || s.moving !== nm || s.scene !== scene || s.room !== room) s.moved = true;
+        if (s.x == null || Math.abs(s.x - x) + Math.abs(s.y - y) > 1 || s.scene !== scene) s.stillAt = now; // 궁수: 가만히 있던 시간
         s.x = x; s.y = y; s.dir = nd; s.face = nf; s.moving = nm; s.scene = scene; s.room = room; s.lastMove = now; }
         if (roomMoved) { const mm = meta(s); for (const o of online.values()) if (o !== s && o.known.has(s.id)) send(o.ws, { t: 'meta', p: mm }); } // 다른 사람 화면에서도 그 방 위치로
         Object.assign(s.acc, { x, y, scene, room }); dirty = true;
@@ -1027,7 +1037,7 @@ wss.on('connection', (ws) => {
           addMat(s, 'm_wood', got); if (sap) addMat(s, 'm_sapling', 1); if (axe) wearTool(s, 'axe'); const msg = JSON.stringify({ t: 'chopped', i, grown: 1 }); for (const o of online.values()) if (o.ws.readyState === 1) o.ws.send(msg); sendTile(i);
           return send(ws, { t: 'ok', text: `🪵 목재 +${got}${sap ? ' · 🌱 묘목 +1' : ''} (내 가방)` }); } }
         if (!nextTo(s, x, y) || !treeHere(x, y) || world.s.chopped[i]) return send(ws, { t: 'err', text: '벨 수 있는 나무가 없어요' });
-        s.lastChop = now(); world.s.chopped[i] = 1; stat(s.acc, 'chop'); dirty = true;
+        s.lastChop = now(); world.s.chopped[i] = 1; stat(s.acc, 'chop'); { const tk = MPRules.treeKind(tileAt(x, y), x, y); if (tk) dexAdd(s.acc, 'pl_' + tk); } dirty = true;
         const got = axe ? NUM.woodPerTree : 1, sap = Math.random() < MPRules.GARDEN.saplingChance; addMat(s, 'm_wood', got); if (sap) addMat(s, 'm_sapling', 1); if (axe) wearTool(s, 'axe');
         const msg = JSON.stringify({ t: 'chopped', i }); for (const o of online.values()) if (o.ws.readyState === 1) o.ws.send(msg);
         send(ws, { t: 'ok', text: `🪵 목재 +${got}${sap ? ' · 🌱 묘목 +1' : ''} (내 가방)` });
@@ -1257,7 +1267,7 @@ wss.on('connection', (ws) => {
             if (!e.crop) continue;
             if (Date.now() - e.crop.at < e.crop.d) { why = '아직 덜 자랐어요'; continue; }
             const c = e.crop.c, k2 = 'p_' + c, yf = CROPS[c].yield * (e.crop.g ? GJ.goldX : 1) * (e.crop.k || 1), y2 = Math.floor(yf) + (Math.random() < yf % 1 ? 1 : 0); if (e.crop.g) gold++;
-            n.items[k2] = (n.items[k2] || 0) + y2; got[c] = (got[c] || 0) + y2; delete e.crop; done++; sendTile(i);
+            n.items[k2] = (n.items[k2] || 0) + y2; got[c] = (got[c] || 0) + y2; dexAdd(s.acc, 'pl_' + c); if (e.crop.g) dexAdd(s.acc, 'pl_g_' + c); delete e.crop; done++; sendTile(i);
           }
         }
         if (done) { dirty = true; sendViews([n.id]); stat(s.acc, m.t === 'harvest' ? 'harvest' : m.t === 'plant' ? 'plant' : 'fert', done); wearTool(s, 'shovel'); }
@@ -1286,14 +1296,14 @@ wss.on('connection', (ws) => {
         const lv = (s.acc.skills || {})[key] | 0; if (!lv) return; const T = MPRules.magicCost(key); s.acc.cdAt = s.acc.cdAt || {};
         const manaNow = () => Math.min(MPRules.MANA.max, (s.acc.mana ?? MPRules.MANA.max) + (now() - (s.acc.manaAt || 0)) / 1000 * MPRules.MANA.rate);
         const ADM = !!s.acc.admin; // 관리자 계정: 마나·쿨타임·하루 1번 제한 없음
-        const MP = Math.round(T.mp * MPRules.jobMpMul(s.acc)); if (!ADM && manaNow() < MP) return send(ws, { t: 'err', text: `마나가 모자라요 (${MP} 필요)` });
+        const MP = Math.round(T.mp * MPRules.jobMpMul(s.acc, natBOf(s))); if (!ADM && manaNow() < MP) return send(ws, { t: 'err', text: `마나가 모자라요 (${MP} 필요)` });
         if (ADM) { /* 제한 없음 */ } else if (T.cd) { if (now() - (s.acc.cdAt[key] || 0) < T.cd * 1000 - 300) return; s.acc.cdAt[key] = now(); }
         else { const day = gameDayKey(); s.acc.ultDay = s.acc.ultDay || {}; if (s.acc.ultDay[key] === day) return send(ws, { t: 'err', text: '궁극기는 하루에 1번만 써요' }); s.acc.ultDay[key] = day; }
         const face = m.face | 0, D = [[0, 1], [0, -1], [-1, 0], [1, 0]][face] || [0, 1], tx = Math.floor(s.x / 32), ty = Math.floor(s.y / 32);
         let text = '', extra = {};
         if (M.eff === 'grow') { let n2 = 0; for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const e = world.s.tiles[tileIdx(tx + D[0] + dx, ty + D[1] + dy)]; if (e && e.k === 'farm' && e.crop) { const left = Math.max(0, e.crop.at + e.crop.d - Date.now()); e.crop.at -= left * Math.min(0.6, 0.2 + 0.1 * (lv - 1)); n2++; sendTile(tileIdx(tx + D[0] + dx, ty + D[1] + dy)); } } if (n2) dirty = true; text = n2 ? `🌱 밭 ${n2}칸이 쑥쑥 자랐어요` : '🌱 앞에 밭이 없어요'; }
         else if (M.eff === 'boulder' || M.eff === 'quake') { const R2 = M.eff === 'quake' ? 2 : 0; let n2 = 0; for (let dy = -R2; dy <= R2; dy++) for (let dx = -R2; dx <= R2; dx++) { const x = tx + D[0] * (R2 ? 2 : 1) + dx, y = ty + D[1] * (R2 ? 2 : 1) + dy, i = tileIdx(x, y); if (tileAt(x, y) !== TT.MOUNTAIN) continue; world.s.dug = world.s.dug || {}; world.s.dug[i] = 1; CLEAR_SET.add(i); n2++; const msg = JSON.stringify({ t: 'dug', i }); for (const o of online.values()) if (o.ws.readyState === 1) o.ws.send(msg); } if (n2) { addMat(s, 'm_stone', n2 * 2); dirty = true; } text = n2 ? `⛰ 산 ${n2}칸을 부쉈어요 · 돌 +${n2 * 2}` : '⛰ 앞에 산이 없어요'; }
-        else if (M.eff === 'gatherArea' || M.eff === 'gatherBig') { const R2 = M.eff === 'gatherBig' ? 5 : 3; world.s.picked = world.s.picked || {}; const got = {}; for (let dy = -R2; dy <= R2; dy++) for (let dx = -R2; dx <= R2; dx++) { const x = tx + dx, y = ty + dy, i = tileIdx(x, y), P2 = MPRules.plantKind(tileAt(x, y), x, y); if (!P2 || treeHere(x, y) || MPRules.stillPicked(world.s.picked[i], now())) continue; world.s.picked[i] = now(); got[P2.mat] = (got[P2.mat] || 0) + P2.n; const msg = JSON.stringify({ t: 'picked', i }); for (const o of online.values()) if (o.ws.readyState === 1) o.ws.send(msg); } for (const [k, v] of Object.entries(got)) addMat(s, k, v); dirty = true; text = Object.keys(got).length ? `🍃 ${Object.entries(got).map(([k, v]) => `${MPRules.MATS[k].name} +${v}`).join(', ')}` : '🍃 둘레에 뜯을 풀·꽃이 없어요'; }
+        else if (M.eff === 'gatherArea' || M.eff === 'gatherBig') { const R2 = M.eff === 'gatherBig' ? 5 : 3; world.s.picked = world.s.picked || {}; const got = {}; for (let dy = -R2; dy <= R2; dy++) for (let dx = -R2; dx <= R2; dx++) { const x = tx + dx, y = ty + dy, i = tileIdx(x, y), P2 = MPRules.plantKind(tileAt(x, y), x, y); if (!P2 || treeHere(x, y) || MPRules.stillPicked(world.s.picked[i], now())) continue; world.s.picked[i] = now(); got[P2.mat] = (got[P2.mat] || 0) + P2.n; dexAdd(s.acc, 'pl_' + P2.k); const msg = JSON.stringify({ t: 'picked', i }); for (const o of online.values()) if (o.ws.readyState === 1) o.ws.send(msg); } for (const [k, v] of Object.entries(got)) addMat(s, k, v); dirty = true; text = Object.keys(got).length ? `🍃 ${Object.entries(got).map(([k, v]) => `${MPRules.MATS[k].name} +${v}`).join(', ')}` : '🍃 둘레에 뜯을 풀·꽃이 없어요'; }
         else if (M.eff === 'freeze' || M.eff === 'bridge') { const len = M.eff === 'bridge' ? 6 : 2 + lv, tiles = []; for (let k = 1; k <= len; k++) { const x = tx + D[0] * k, y = ty + D[1] * k; if (tileAt(x, y) === TT.WATER || tileAt(x, y) === TT.VOID) tiles.push(tileIdx(x, y)); } extra = { frozen: tiles, sec: M.eff === 'bridge' ? 30 : 10 }; text = tiles.length ? `❄ 물 ${tiles.length}칸이 얼었어요` : '❄ 앞에 물이 없어요'; }
         else if (M.eff === 'blink') { let x = tx, y = ty; for (let k = 1; k <= 4; k++) { const nx = tx + D[0] * k, ny = ty + D[1] * k; if (!walkableTerrain(tileAt(nx, ny)) || treeHere(nx, ny) && !world.s.chopped[tileIdx(nx, ny)]) break; const e = world.s.tiles[tileIdx(nx, ny)]; if (e && (e.k === 'wall' || e.k === 'water')) break; x = nx; y = ny; } if (x !== tx || y !== ty) { s.x = x * 32 + 16; s.y = y * 32 + 16; send(ws, { t: 'pos', x: s.x, y: s.y }); } }
         else if (M.eff === 'recall') { const pos = capitalPos(s.acc, s.token); if (pos) { placeAt(s, pos); text = '✨ 우리 수도로 돌아왔어요'; } else text = '나라가 없어서 돌아갈 수도가 없어요'; }
@@ -1303,6 +1313,7 @@ wss.on('connection', (ws) => {
         { const tt = magicTrees(s, M, tx, ty, D); if (tt) text = text ? `${text} · ${tt}` : tt; } // 마법이 나무에 닿으면
         { const ff = magicFire(M, tx, ty, D); if (ff) text = text ? `${text} · ${ff}` : ff; }
         s.acc.mana = ADM ? MPRules.MANA.max : manaNow() - MP; s.acc.manaAt = now(); stat(s.acc, 'magic'); dirty = true;
+        spellMobs(s, key, lv, D); // 몬스터 영역: 마법이 몬스터에게 피해
         areaSend(s, Object.assign({ t: 'cast', id: s.id, key, x: s.x, y: s.y, face }, extra));
         send(ws, { t: 'castOk', key, slot: m.slot === 1 ? 1 : 0, cd: ADM ? 0 : T.cd, text, mana: s.acc.mana });
         break;
@@ -1351,7 +1362,7 @@ wss.on('connection', (ws) => {
         const x = m.x | 0, y = m.y | 0, i = tileIdx(x, y), P = MPRules.plantKind(tileAt(x, y), x, y);
         if (!P || !nextTo(s, x, y) || treeHere(x, y) || now() - (s.lastGather || 0) < NUM.gatherSec * 800) return;
         world.s.picked = world.s.picked || {}; if (MPRules.stillPicked(world.s.picked[i], now())) return send(ws, { t: 'err', text: '아직 안 자람 ➔ 밤 12시 · 낮 12시에 다시' });
-        s.lastGather = now(); world.s.picked[i] = now(); addMat(s, P.mat, P.n); stat(s.acc, 'gather'); dirty = true;
+        s.lastGather = now(); world.s.picked[i] = now(); addMat(s, P.mat, P.n); stat(s.acc, 'gather'); dexAdd(s.acc, 'pl_' + P.k); dirty = true;
         const msg = JSON.stringify({ t: 'picked', i }); for (const o of online.values()) if (o.ws.readyState === 1) o.ws.send(msg);
         send(ws, { t: 'ok', text: `${P.mat === 'm_flower' ? '🌸' : '🌿'} ${MPRules.MATS[P.mat].name} +${P.n} (내 가방)` }); break;
       }
@@ -1446,7 +1457,7 @@ wss.on('connection', (ws) => {
         const mobZone = s.scene === 'ground' && s.x != null && zoneOf(s) >= 3; // 몬스터 영역: 싸우기 꺼 둬도 몬스터는 때림 (12/10 밤 11)
         if (!NUM.pvp.on && s.scene !== 'dungeon' && !inTrn && !mobZone) return; // 플레이어끼리 싸우기 꺼 둠 (던전 안은 언제나 켬)
         if ((s.scene !== 'ground' && s.scene !== 'dungeon' && !inTrn) || s.x == null || (s.deadUntil || 0) > now() || jailed(s.acc)) return;
-        const W2 = MPRules.WEAPONS[weaponOf(s)], lv = m.lv ? 1 : 0, cd = W2.cd * (lv ? 1.5 : 1);
+        const W2 = MPRules.WEAPONS[weaponOf(s)], lv = m.lv ? 1 : 0, cd = W2.cd * (lv ? 1.5 : 1) * MPRules.jobAtkCd(jobOf(s), jobSt(s), W2, mobZone); // 궁수: 몬스터 영역에서 활 빨라짐
         if (now() - (s.lastAtk || 0) < cd - 60) return; s.lastAtk = now(); s.invUntil = 0; s.atkW = weaponOf(s); s.atkLv = lv; { const hq = MPRules.heldSlot(ensureInv(s.acc)), JT = hq && MPRules.TOOL_ITEMS[hq.id]; s.atkName = JT && JT.w ? JT.wName || null : null; } // 때리면 무적 풀림
         const D = [[0, 1], [0, -1], [-1, 0], [1, 0]][m.dir | 0] || [0, 1], cx = s.x, cy = s.y - 20, k = lv ? 1.3 : 1, roll = () => { const c = Math.random() < NUM.pvp.crit; const v = (W2.dmg[0] + Math.random() * (W2.dmg[1] - W2.dmg[0])) * (lv ? 1.8 : 1) * (c ? 1.8 : 1) * atkMul(s); return [Math.round(v), c]; };
         if (inTrn) { // 허수아비: 맞은 만큼 경험치 (한 대 TRN.xpHit · 하루 TRN.xpDay까지)
@@ -1456,9 +1467,14 @@ wss.on('connection', (ws) => {
           areaSend(s, { t: 'fx', a: s.id, w: weaponOf(s), dir: m.dir | 0, lv, x: Math.round(s.x), y: Math.round(s.y), hits: [] }); areaSend(s, { t: 'dmy', a: s.id, hits: hitsD });
           if (hitsD.length) send(ws, { t: 'dmyXp', xp, left: Math.max(0, MPRules.TRN.xpDay - s.acc.trnDay.xp) }); break; }
         const hits = [], targets = NUM.pvp.on || s.scene === 'dungeon' ? [...online.values()].filter((o) => canHurt(s, o)) : [], mh = [];
-        if (mobZone) { const ranged = !!W2.proj, wk2 = weaponOf(s), MT = mobTargets(s, Object.assign({}, W2, { ray: wk2 === 'bow' && lv }), D, cx, cy, k, lv); // 몬스터: 직업 보너스 (검사 근접 · 궁수 원거리 · 마법사 보스 · 도적 뒤치기)
+        let rgOut = 0; if (mobZone) { const J = jobOf(s), JS = jobSt(s), ranged = !!W2.proj, wk2 = weaponOf(s), SW = J === 'sword' && !ranged ? MPRules.JOBS.sword : null; // 몬스터: 직업 보너스 (검사 범위·차징 · 궁수 원거리·사거리 · 마법사 보스 · 도적 뒤치기)
+          const rAdd = ranged ? MPRules.jobRangeAdd(J, JS, (now() - (s.stillAt || 0)) / 1000) : 0, WM = Object.assign({}, W2, { ray: wk2 === 'bow' && lv }, SW ? { wide: Math.max(W2.wide, SW.mobWide[JS - 1]), reach: Math.max(W2.reach, SW.mobReach[JS - 1]) } : null, rAdd ? { range: W2.range + rAdd } : null);
+          if (rAdd) rgOut = Math.round(WM.range * k); const MT = mobTargets(s, WM, D, cx, cy, k, lv), raid = MT.some((M) => MPRules.MOBS[M.k].tier >= 4) && raidNear(s);
           for (const M of MT) { const SP = MPRules.MOBS[M.k], F = [[0, 1], [0, -1], [-1, 0], [1, 0]][M.face & 3], ax = s.x - M.x, ay = s.y - M.y, al = Math.hypot(ax, ay) || 1, back = !ranged && !M.tgt ? true : !ranged && (F[0] * ax + F[1] * ay) / al < -0.3;
-            const [d, c] = roll(), r = mobHurt(s, M, Math.max(1, Math.round(d * MPRules.mobDmgMul(jobOf(s), jobSt(s), SP.tier, { ranged, back, magic: !!W2.boom }))), c, { ranged, back }); if (r) { if (back && jobOf(s) === 'thief') r.back = 1; mh.push(r); } } }
+            if (ranged && Math.hypot(M.x - cx, M.y - 12 - cy) >= WM.range * k * 0.85) stat(s.acc, 'farHits'); // 궁수 각성3 조건: 최대 사거리에서 맞히기
+            const mul = MPRules.mobDmgMul(J, JS, SP.tier, { ranged, back, magic: !!W2.boom }) * (lv && SW ? SW.charge[JS - 1] / 1.8 : 1) * (raid && SP.tier >= 4 ? MPRules.JOBS.sword.raid.dmg : 1);
+            const [d, c] = roll(), r = mobHurt(s, M, Math.max(1, Math.round(d * mul)), c, { ranged, back }); if (r) { if (back && J === 'thief') r.back = 1; mh.push(r); } }
+          if (s.sneak) { s.sneak = false; areaSend(s, { t: 'sneak', id: s.id, on: 0 }); } } // 때리면 은신 풀림
         if (!W2.proj) {
           const reach = W2.reach * k, wide = W2.wide * k;
           for (const o of targets) { const dx = o.x - cx, dy = (o.y - 20) - cy, along = dx * D[0] + dy * D[1], side = Math.abs(dx * D[1] - dy * D[0]); if (along > -10 && along < reach + 14 && side < wide / 2 + 14) { const [d, c] = roll(); hits.push(hurt(s, o, d, c)); } }
@@ -1469,8 +1485,12 @@ wss.on('connection', (ws) => {
             if (W2.boom) { const ex = cx + dx0 * bd, ey = cy + dy0 * bd, r = W2.boom * (lv ? 2 : 1); for (const o of targets) if (Math.hypot(o.x - ex, o.y - 20 - ey) < r + 14 && !hits.some((h) => h.id === o.id)) { const [d, c] = roll(); hits.push(hurt(s, o, d, c)); } }
             else if (best && !hits.some((h) => h.id === best.id)) { const [d, c] = roll(); hits.push(hurt(s, best, d, c)); } }
         }
-        areaSend(s, { t: 'fx', a: s.id, w: weaponOf(s), dir: m.dir | 0, lv, x: Math.round(s.x), y: Math.round(s.y), hits, mh });
+        areaSend(s, Object.assign({ t: 'fx', a: s.id, w: weaponOf(s), dir: m.dir | 0, lv, x: Math.round(s.x), y: Math.round(s.y), hits, mh }, rgOut ? { rg: rgOut } : null));
         break;
+      }
+      case 'sneak': { // 도적 각성2~: J 꾹 누른 동안 은신 (몬스터가 바로 옆이 아니면 못 알아챔)
+        const on = !!m.on && MPRules.canSneak(jobOf(s), jobSt(s)) && s.scene === 'ground' && s.x != null && !((s.deadUntil || 0) > now());
+        if (!!s.sneak === on) return; s.sneak = on; areaSend(s, { t: 'sneak', id: s.id, on: on ? 1 : 0 }); break;
       }
       case 'dgEnter': { // 비석 5×5 안에서 E → 던전 (우리 나라·동맹 = 노란 구역 · 다른 나라 = 파란 모서리)
         const tid = m.terr | 0, t = world.t[tid]; if (!t || s.scene !== 'ground' || s.x == null || (s.deadUntil || 0) > now() || jailed(s.acc)) return;
@@ -1645,24 +1665,47 @@ wss.on('connection', (ws) => {
         const ok = Math.random() < E.rate[lv]; if (ok) s.acc.enh = lv + 1; stat(s.acc, 'enhTry'); if (ok) statMax(s.acc, 'enhMax', s.acc.enh); dirty = true; sendInv(s);
         return send(ws, { t: 'enh', lv: s.acc.enh | 0, ok, text: ok ? `⚒ 강화 성공! +${s.acc.enh} (공격 ×${MPRules.enhMul(s.acc.enh).toFixed(2)})` : `💥 강화 실패… +${lv} 그대로 (재료만 사라짐)` });
       }
-      case 'brew': { // 물약제작소 가마솥: 재료 → 물약 (한 번에 1~10개) · 재료 = 내 가방
+      case 'brew': { // 물약제작소 가마솥: 재료 → 물약 (한 번에 1~10번) · 재료 = 내 가방 · 연금술사: 재료 −20/35/50% · 한 번에 1/2/3개
         if (!inTown(s, 'pot')) return send(ws, { t: 'err', text: '⚗ 물약제작소 가마솥에서 해요' });
         const id = String(m.id || ''), P = Object.prototype.hasOwnProperty.call(MPRules.POTIONS, id) ? MPRules.POTIONS[id] : null; if (!P) return;
-        const cnt = Math.max(1, Math.min(10, m.n | 0)), inv = ensureInv(s.acc);
-        const lack = Object.entries(P.mats).filter(([mid, v]) => MPRules.invCount(inv, mid) < v * cnt).map(([mid, v]) => `${MPRules.MATS[mid].name} ${v * cnt - MPRules.invCount(inv, mid)}`);
+        if (!MPRules.potCanBrew(s.acc, P)) return send(ws, { t: 'err', text: `⚗ ${P.name} = ${MPRules.JOBS[P.job].stage[(P.st || 1) - 1]}부터 만들어요` });
+        const AJ = MPRules.JOBS.alchemist, al = jobOf(s) === 'alchemist' ? jobSt(s) : 0, cut = al ? AJ.potCut[al - 1] : 0, per = al ? AJ.potN[al - 1] : 1;
+        const cnt = Math.max(1, Math.min(10, m.n | 0)), inv = ensureInv(s.acc), need = (v) => Math.max(1, Math.ceil(v * cnt * (1 - cut) - 1e-9));
+        const lack = Object.entries(P.mats).filter(([mid, v]) => MPRules.invCount(inv, mid) < need(v)).map(([mid, v]) => `${MPRules.MATS[mid].name} ${need(v) - MPRules.invCount(inv, mid)}`);
         if (lack.length) return send(ws, { t: 'err', text: `재료가 모자라요: ${lack.join(' · ')}` });
-        for (const [mid, v] of Object.entries(P.mats)) MPRules.invTake(inv, mid, v * cnt);
-        const got = give(s, id, cnt); stat(s.acc, 'brew', cnt); dirty = true; sendInv(s);
-        return send(ws, { t: 'ok', text: `⚗ ${P.name} ${got}개 완성 · 도구칸에 놓고 R = 마시기` });
+        for (const [mid, v] of Object.entries(P.mats)) MPRules.invTake(inv, mid, need(v));
+        const got = give(s, id, cnt * per); stat(s.acc, 'brew', cnt * per); dexAdd(s.acc, 'po_' + id); dirty = true; sendInv(s);
+        return send(ws, { t: 'ok', text: `⚗ ${P.name} ${got}개 완성${per > 1 ? ` (연금술사 ×${per})` : ''}${cut ? ` · 재료 −${Math.round(cut * 100)}%` : ''} · 도구칸에 놓고 R` });
       }
-      case 'drink': { // 손에 든 물약 마시기 (R)
+      case 'drink': { // 손에 든 물약 (R): 마시기 · 연금술사 = 회복 물약 던지기 (둘레 우리 편) · 독 물약 던지기 · 부활 물약
         if (s.x == null || (s.deadUntil || 0) > now()) return; const inv = ensureInv(s.acc), hq = MPRules.heldSlot(inv), id = hq && hq.id, P = id && Object.prototype.hasOwnProperty.call(MPRules.POTIONS, id) ? MPRules.POTIONS[id] : null;
         if (!P) return; if (now() - (s.lastDrink || 0) < 800) return; s.lastDrink = now();
+        const fx = MPRules.potFxOf(s.acc, natBOf(s)), AJ = MPRules.JOBS.alchemist, al = jobOf(s) === 'alchemist' ? jobSt(s) : 0, D = [[0, 1], [0, -1], [-1, 0], [1, 0]][m.face | 0] || [0, 1];
+        const friend = (o) => { if (o === s) return true; const a = world.nationOfPlayer(s.token), b = world.nationOfPlayer(o.token); return !!(a && b && (a.id === b.id || world.allyOf(a.id).includes(b.id))); };
+        const healTo = (o, n) => { o.acc.hp = Math.min(NUM.pvp.hp, (o.acc.hp ?? NUM.pvp.hp) + n); send(o.ws, { t: 'hp', id: o.id, hp: o.acc.hp }); areaSend(o, { t: 'hp', id: o.id, hp: o.acc.hp }); };
+        if (P.revive) { // 부활 물약: 가까이 쓰러진 우리 편 (나라·동맹)
+          let best = null, bd = 72; for (const o of online.values()) if (o !== s && (o.deadUntil || 0) > now() && o.scene === s.scene && o.room === s.room && friend(o)) { const d = Math.hypot(o.x - s.x, o.y - s.y); if (d < bd) { bd = d; best = o; } }
+          if (!best) return send(ws, { t: 'err', text: '💫 쓰러진 우리 편 옆(2칸)에서 써요' }); if (!MPRules.invTake(inv, id, 1)) return;
+          best.deadUntil = 0; best.acc.hp = Math.round(NUM.pvp.hp / 2); best.invUntil = now() + NUM.pvp.invMs; best.lastHurt = now();
+          send(best.ws, { t: 'hp', id: best.id, hp: best.acc.hp, respawn: true, revive: s.acc.name }); areaSend(best, { t: 'hp', id: best.id, hp: best.acc.hp, revive: 1 }); areaSend(s, { t: 'potFx', k: 'revive', x: Math.round(best.x), y: Math.round(best.y), r: 40 });
+          stat(s.acc, 'revives'); dirty = true; sendInv(s); return send(ws, { t: 'drank', id, text: `✨ ${best.acc.name}님을 일으켰어요` }); }
+        if (P.toss) { // 독 물약: 앞 2.5칸에 던짐 → 둘레 몬스터 독
+          if (!MPRules.invTake(inv, id, 1)) return; const r = ((al ? AJ.throwR[al - 1] : 1) + 0.5) * 32, ex = s.x + D[0] * 80, ey = s.y - 16 + D[1] * 80, Q = P.poison, dmg = Math.max(1, Math.round(Q.dmg * fx)), sec = Math.round(Q.sec * (al ? AJ.potSec[al - 1] : 1));
+          areaSend(s, { t: 'potFx', k: 'poison', x: Math.round(ex), y: Math.round(ey + 16), r: Math.round(r), ms: sec * 1000 });
+          const hit = s.scene === 'ground' && zoneOf(s) >= 3 ? [...MOBS.values()].filter((M) => M.hp > 0 && Math.hypot(M.x - ex, M.y - 12 - ey) < r + 14 * ((MPRules.MOBS[M.k].look || {}).sz || 1)) : [];
+          for (let k = 1; k <= sec; k++) setTimeout(() => { const mh = []; for (const M of hit) if (MOBS.has(M.id) && M.hp > 0) { const q = mobHurt(s, M, dmg, false, {}); if (q) mh.push(q); } if (mh.length && s.x != null) areaSend(s, { t: 'mh', a: s.id, x: Math.round(s.x), y: Math.round(s.y), mh }); }, k * 1000);
+          stat(s.acc, 'drink'); dirty = true; sendInv(s); return send(ws, { t: 'drank', id, text: `☠ ${P.name} · ${hit.length ? `몬스터 ${hit.length}마리 독` : '맞은 몬스터 없음'}` }); }
+        if (P.hp && al) { // 연금술사: 회복 물약 = 던지기 (앞 1.5칸 · 3×3/5×5/7×7 안 우리 편 모두)
+          const half = (AJ.throwR[al - 1] + 0.5) * 32, ex = s.x + D[0] * 48, ey = s.y + D[1] * 48, n = Math.round(P.hp * fx);
+          const who = [...online.values()].filter((o) => o.scene === s.scene && o.room === s.room && o.x != null && !((o.deadUntil || 0) > now()) && Math.abs(o.x - ex) <= half && Math.abs(o.y - ey) <= half && friend(o) && (o.acc.hp ?? NUM.pvp.hp) < NUM.pvp.hp);
+          if (!who.length) return send(ws, { t: 'err', text: `던질 곳(앞 ${AJ.throwR[al - 1] * 2 + 1}×${AJ.throwR[al - 1] * 2 + 1})에 다친 우리 편이 없어요` }); if (!MPRules.invTake(inv, id, 1)) return;
+          for (const o of who) healTo(o, n); areaSend(s, { t: 'potFx', k: 'heal', x: Math.round(ex), y: Math.round(ey), r: Math.round(half) });
+          stat(s.acc, 'drink'); if (who.length > 1) stat(s.acc, 'healOthers', who.length - 1); dirty = true; sendInv(s); return send(ws, { t: 'drank', id, text: `🧪 ${P.name} 던짐 · ${who.length}명 체력 +${n}` }); }
         if (P.hp && (s.acc.hp ?? NUM.pvp.hp) >= NUM.pvp.hp) return send(ws, { t: 'err', text: '체력이 꽉 차 있어요' });
-        if (!MPRules.invTake(inv, id, 1)) return; const out = { t: 'drank', id, text: `🧪 ${P.name} · ${P.desc}` };
-        if (P.hp) { s.acc.hp = Math.min(NUM.pvp.hp, (s.acc.hp ?? NUM.pvp.hp) + P.hp); send(ws, { t: 'hp', id: s.id, hp: s.acc.hp }); areaSend(s, { t: 'hp', id: s.id, hp: s.acc.hp }); }
-        if (P.mp) { const mn = Math.min(MPRules.MANA.max, (s.acc.mana ?? MPRules.MANA.max) + (now() - (s.acc.manaAt || 0)) / 1000 * MPRules.MANA.rate); s.acc.mana = Math.min(MPRules.MANA.max, mn + P.mp); s.acc.manaAt = now(); out.mana = s.acc.mana; }
-        if (P.buff) { s.acc.buff = Object.assign({}, s.acc.buff, { [P.buff]: now() + P.sec * 1000 }); out.buff = P.buff; out.ms = P.sec * 1000; out.mul = P.mul; }
+        if (!MPRules.invTake(inv, id, 1)) return; const out = { t: 'drank', id, text: `🧪 ${P.name} · ${P.desc}${fx > 1 ? ` (효과 ×${fx})` : ''}` };
+        if (P.hp) healTo(s, Math.round(P.hp * fx));
+        if (P.mp) { const mn = Math.min(MPRules.MANA.max, (s.acc.mana ?? MPRules.MANA.max) + (now() - (s.acc.manaAt || 0)) / 1000 * MPRules.MANA.rate); s.acc.mana = Math.min(MPRules.MANA.max, mn + Math.round(P.mp * fx)); s.acc.manaAt = now(); out.mana = s.acc.mana; }
+        if (P.buff) { const sec = P.sec * (al ? AJ.potSec[al - 1] : 1), mul = 1 + (P.mul - 1) * fx; s.acc.buff = Object.assign({}, s.acc.buff, { [P.buff]: now() + sec * 1000 }); s.acc.buffMul = Object.assign({}, s.acc.buffMul, { [P.buff]: mul }); out.buff = P.buff; out.ms = sec * 1000; out.mul = mul; }
         stat(s.acc, 'drink'); dirty = true; sendInv(s); return send(ws, out);
       }
       case 'moveB': { // 설치 모드: 우리 저장소·우리 땅 금광 옮기기
@@ -1911,8 +1954,14 @@ function mobSpawn(sl) { const k = mobPick(sl), SP = MPRules.MOBS[k]; mobSeq = (m
 const mobOk = (o) => o && o.ws && o.ws.readyState === 1 && o.scene === 'ground' && o.x != null && !((o.deadUntil || 0) > now()) && !jailed(o.acc) && zoneAtPx(o.x, o.y) >= 3; // 몬스터가 노릴 수 있는 사람 (몬스터 영역 안)
 function mobHit(M, o, dmg, how) { // 몬스터 → 사람
   if ((o.invUntil || 0) > now()) return; const SP = MPRules.MOBS[M.k], att = { mob: M, id: -M.id, acc: { name: SP.name }, token: null, atkName: SP.name };
+  if (SP.tier >= 4 && raidNear(o)) dmg = Math.max(1, Math.round(dmg * MPRules.JOBS.sword.raid.guard)); // 소드마스터 둘레: 보스에게 받는 피해 −20%
   const h = hurt(att, o, dmg, false, how || `${SP.name}에게 맞음`); M.atkFx = now(); M.ch = 1;
   areaSend(o, { t: 'mobAtk', m: M.id, v: o.id, dmg, hp: h.hp, dead: !!h.dead, nova: how ? 1 : 0 });
+}
+function raidNear(o) { // 소드마스터(검사 각성3)가 8칸 안에 있나 (나 또는 우리 나라)
+  const n = world.nationOfPlayer(o.token), R = MPRules.JOBS.sword.raid.r * 32;
+  for (const p of online.values()) { if (jobOf(p) !== 'sword' || jobSt(p) < 3 || p.scene !== 'ground' || p.x == null || (p.deadUntil || 0) > now() || Math.hypot(p.x - o.x, p.y - o.y) > R) continue; if (p === o) return true; const pn = world.nationOfPlayer(p.token); if (n && pn && pn.id === n.id) return true; }
+  return false;
 }
 function mobMove(M, SP, gx, gy, k) { // 목표 쪽으로 한 걸음 (막히면 옆으로 미끄러짐)
   const dx = gx - M.x, dy = gy - M.y, L = Math.hypot(dx, dy); if (L < 2) { M.moving = 0; return true; }
@@ -1929,7 +1978,7 @@ function mobAI(M, SP, t, ppl) {
   if (M.back) { if (home < 24) { M.back = false; M.hp = M.max; M.by.clear(); M.ch = 1; } else { if (!mobMove(M, SP, M.sl.hx, M.sl.hy, 1.2)) { M.x = M.sl.hx; M.y = M.sl.hy; } return; } } // 집으로 돌아가는 중: 사람 무시 · 도착하면 체력 다 참
   if (home > leash) { M.tgt = null; M.back = true; return; }
   if (M.tgt && (!mobOk(M.tgt) || Math.hypot(M.tgt.x - M.sl.hx, M.tgt.y - M.sl.hy) > leash + 96)) M.tgt = null;
-  if (!M.tgt) { let best = null, bd = SP.see * 32; for (const o of ppl) { const d = Math.hypot(o.x - M.x, o.y - 16 - M.y); if (d < bd) { bd = d; best = o; } } if (best && !SP.flee) M.tgt = best; if (SP.flee && best) M.flee = best; else M.flee = null; }
+  if (!M.tgt) { let best = null, bd = SP.see * 32; for (const o of ppl) { const d = Math.hypot(o.x - M.x, o.y - 16 - M.y); if (o.sneak && d > MPRules.JOBS.thief.sneakSee) continue; if (d < bd) { bd = d; best = o; } } /* 은신한 도적은 바로 옆이 아니면 못 알아챔 */ if (best && !SP.flee) M.tgt = best; if (SP.flee && best) M.flee = best; else M.flee = null; }
   if (SP.nova && t >= M.novaAt && ppl.some((o) => Math.hypot(o.x - M.x, o.y - 16 - M.y) < SP.nova.r * 1.8)) { // 보스: 둘레 공격 (빨간 원이 먼저 보이고 0.7초 뒤 터짐)
     M.novaAt = t + SP.nova.every; areaSend(M.tgt || ppl[0], { t: 'mobNova', m: M.id, r: SP.nova.r, el: SP.el, ms: 700 });
     setTimeout(() => { if (!MOBS.has(M.id)) return; for (const o of online.values()) if (mobOk(o) && Math.hypot(o.x - M.x, o.y - 16 - M.y) < SP.nova.r + 12) mobHit(M, o, SP.nova.dmg, `${SP.name}의 ${({ fire: '불꽃 폭발', ice: '얼음 폭풍', earth: '땅 울림', wind: '회오리' })[SP.el] || '둘레 공격'}`); }, 700); }
@@ -1980,7 +2029,8 @@ function mobKill(M, killer, o = {}) {
     const isK = p === killer, full = isK || (SP.tier >= 4 && d / M.max >= MOBR.bossShare); if (!full && d / total < 0.1) continue;
     const xp = addXp(p.acc, Math.round(SP.xp * (full ? 1 : MOBR.assistXp)), false), items = [];
     let coin = 0; if (full) { coin = Math.round(SP.coin[0] + Math.random() * (SP.coin[1] - SP.coin[0])) + MPRules.mobGold(jobOf(p), jobSt(p)); if (coin > 0) addPcoin(p, coin, `${SP.name} 잡음`);
-      if (Math.random() < SP.drop) items.push(['mo_' + M.k, 1]); for (const [id, n, pr] of SP.mats || []) if (Math.random() < pr) items.push([id, n]);
+      if (Math.random() < SP.drop) { const nT = SP.tier >= 4 && jobOf(p) === 'thief' && jobSt(p) >= 3 ? 2 : 1; items.push(['mo_' + M.k, nT]); p.acc.tro = p.acc.tro || {}; p.acc.tro[M.k] = (p.acc.tro[M.k] | 0) + nT; } // 전리품 (누적 기록 = 직업 조건) · 괴도: 보스 전리품 2개
+      for (const [id, n, pr] of SP.mats || []) if (Math.random() < pr) items.push([id, n]);
       for (const [id, n] of items) give(p, id, n); }
     stat(p.acc, isK ? 'mobKills' : 'mobAssists'); if (isK || full) { p.acc.mobs = p.acc.mobs || {}; p.acc.mobs[M.k] = (p.acc.mobs[M.k] || 0) + 1; if (SP.tier >= 4) stat(p.acc, 'bossKills'); if (SP.tier === 3) stat(p.acc, 'rareKills'); }
     if (isK && o.ranged) stat(p.acc, 'rangedKills'); if (isK && o.back) stat(p.acc, 'backKills');
@@ -1999,6 +2049,28 @@ function mobTargets(s, W2, D, cx, cy, k, lv) {
     if (W2.boom) { const ex = cx + dx0 * bd, ey = cy + dy0 * bd, r = W2.boom * (lv ? 2 : 1); for (const M of list) if (Math.hypot(M.x - ex, M.y - 12 - ey) < r + rad(M) && !out.includes(M)) out.push(M); }
     else if (best && !out.includes(best)) out.push(best); }
   return out;
+}
+
+// 마법 → 몬스터 (12/10 밤 12): MAGIC_COMBAT 모양대로 맞는 몬스터를 찾고 피해 · 몬스터 영역 안만 · 여러 번 맞는 마법(머무름·연타)은 합쳐서
+function spellMobs(s, key, lv, D) {
+  if (s.scene !== 'ground' || s.x == null || zoneOf(s) < 3) return; const C = MPRules.MAGIC_COMBAT[key]; if (!C || !(C.dmg || C.end)) return;
+  const cx = s.x, cy = s.y - 16, list = []; for (const M of MOBS.values()) if (M.hp > 0 && Math.abs(M.x - cx) < 480 && Math.abs(M.y - cy) < 480) list.push(M); if (!list.length) return;
+  const rad = (M) => 14 * ((MPRules.MOBS[M.k].look || {}).sz || 1), my = (M) => M.y - 12, circ = (x0, y0, r) => list.filter((M) => Math.hypot(M.x - x0, my(M) - y0) < r + rad(M));
+  const strip = (len, half) => list.filter((M) => { const dx = M.x - cx, dy = my(M) - cy, al = dx * D[0] + dy * D[1], sd = Math.abs(dx * D[1] - dy * D[0]); return al > -8 && al < len + rad(M) && sd < half + rad(M); }).sort((a, b) => ((a.x - cx) * D[0] + (my(a) - cy) * D[1]) - ((b.x - cx) * D[0] + (my(b) - cy) * D[1]));
+  let hit = [];
+  if (C.shape === 'self' || C.shape === 'nova') hit = circ(cx, cy, C.r || 40);
+  else if (C.shape === 'zone') hit = circ(cx + D[0] * (C.at || 0), cy + D[1] * (C.at || 0), C.r || 30);
+  else if (C.shape === 'beam') hit = strip(C.len || 120, (C.w || 20) / 2);
+  else if (C.shape === 'line') hit = strip(C.len || 120, (C.step || 18));
+  else if (C.shape === 'wave') hit = strip(C.range || 200, (C.w || 120) / 2);
+  else if (C.shape === 'orb') { const L = strip(C.range || 200, C.r || 8); if (C.pierce) hit = L; else if (C.boom) { const f = L[0], ex = f ? f.x : cx + D[0] * (C.range || 200), ey = f ? my(f) : cy + D[1] * (C.range || 200); hit = circ(ex, ey, C.boom); } else hit = L.slice(0, 1); }
+  else if (C.shape === 'chain') { let cur = null, bd = C.range || 160; for (const M of list) { const d = Math.hypot(M.x - cx, my(M) - cy); if (d < bd) { bd = d; cur = M; } } while (cur && hit.length <= (C.jumps || 1)) { hit.push(cur); let nx = null, nd = 110; for (const M of list) if (!hit.includes(M)) { const d = Math.hypot(M.x - cur.x, M.y - cur.y); if (d < nd) { nd = d; nx = M; } } cur = nx; } }
+  if (!hit.length) return;
+  const n = C.linger && C.tick ? C.linger / C.tick : C.strikes ? C.strikes * 0.5 : C.dur && C.tick ? C.dur / C.tick : C.tick ? 3 : 1; // 여러 번 맞는 마법
+  const J = jobOf(s), JS = jobSt(s), base = ((C.dmg || 0) * n * (1 + 0.2 * Math.max(0, lv - 1)) * (J === 'mage' ? MPRules.JOBS.mage.spellMob[JS - 1] : 1) + (C.end || 0)) * atkMul(s);
+  const go = () => { const mh = []; for (const M of hit) { if (!MOBS.has(M.id) || M.hp <= 0) continue; const SP = MPRules.MOBS[M.k], c = Math.random() < NUM.pvp.crit; const r = mobHurt(s, M, Math.max(1, Math.round(base * (c ? 1.8 : 1) * MPRules.mobDmgMul(J, JS, SP.tier, { magic: true }))), c, {}); if (r) mh.push(r); }
+    if (mh.length) areaSend(s, { t: 'mh', a: s.id, x: Math.round(s.x), y: Math.round(s.y), mh }); };
+  const dl = (C.delay || 0) + (C.shape === 'orb' ? Math.min(1, (C.range || 200) / (C.speed || 200)) * 0.5 : 0); if (dl > 0.05) setTimeout(go, dl * 1000); else go();
 }
 
 // ------------------------------------------------------------ 나라·전투 방송
@@ -2560,6 +2632,11 @@ async function adminOp(m) {
       for (const o of online.values()) if (o.scene === 'inside' && o.room === 'pal' + n.id) placeAt(o, palDoor(n.id));
       delete world.s.pal[n.id]; dirty = true; palBroadcast(); return { ok: true }; }
     case 'palList': return { ok: true, list: palList() };
+    case 'accPatch': { // 시험 모드 전용: 통계·전리품·도감·마법 고치기/보기 (직업 조건 시험)
+      if (!testMode()) return { ok: false, err: '시험 모드에서만' }; const ent = Object.entries(state.accounts).find(([, a]) => a.name === String(m.name || '')); if (!ent) return { ok: false, err: '그 학생이 없어요' };
+      const a = ent[1], S = m.set || {}; for (const k of ['stats', 'tro', 'dex', 'skills']) if (S[k] && typeof S[k] === 'object') a[k] = Object.assign({}, a[k], S[k]); if (Array.isArray(S.slots)) a.slots = S.slots.slice(0, 2); if (S.hp != null) a.hp = +S.hp; dirty = true;
+      const o = [...online.values()].find((x) => x.token === ent[0]); if (o && S.skills) send(o.ws, { t: 'skills', skills: a.skills, slots: a.slots || [null, null] });
+      return { ok: true, stats: a.stats || {}, tro: a.tro || {}, dex: a.dex || {}, job: a.job, jobStage: a.jobStage, hp: a.hp, buffMul: a.buffMul || {} }; }
     case 'setJob': { // 전직 (관리자)
       const ent = Object.entries(state.accounts).find(([, a]) => a.name === String(m.name || '')); if (!ent) return { ok: false, err: '그 학생이 없어요' };
       const [jk, sk] = String(m.job || '').split(':'), job = MPRules.isJob(jk) ? jk : null, st = job ? Math.max(1, Math.min(3, (sk | 0) || 1)) : 0;
