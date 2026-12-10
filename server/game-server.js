@@ -502,6 +502,7 @@ async function saveState() {
   finally { saving = false; }
 }
 setInterval(saveState, 10000);
+process.on('unhandledRejection', (e) => console.error('[처리 안 된 오류 · 서버는 계속]', e && e.stack || e));
 for (const sig of ['SIGINT', 'SIGTERM']) process.on(sig, async () => { dirty = true; saving = false; await saveState(); if (store) await store.close(); process.exit(0); });
 
 const clean = (s, n) => String(s || '').replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, n);
@@ -613,7 +614,7 @@ wss.on('connection', (ws) => {
   let msgBudget = 40; // 초당 메시지 제한
   const refill = setInterval(() => { msgBudget = 40; }, 1000);
 
-  ws.on('message', (raw) => {
+  const onMessage = (raw) => {
     if (--msgBudget < 0) return;
     let m;
     try { m = JSON.parse(raw); } catch (e) { return; }
@@ -1372,7 +1373,7 @@ wss.on('connection', (ws) => {
       }
       case 'jobInfo': { const j = MPRules.jobKey(s.acc.job); send(ws, { t: 'jobInfo', job: j, c2: j ? MPRules.jobCond(s.acc, j, 2) : null, c3: j ? MPRules.jobCond(s.acc, j, 3) : null, first: Object.fromEntries(Object.entries(state.jobFirst || {}).map(([k, v]) => [k, v.name])) }); break; }
       case 'jobPick': { // Lv10부터 견습 고르기 · 견습 동안은 바꾸기 OK
-        const j = String(m.job || ''), J = MPRules.JOBS[j]; if (!J) return;
+        const j = String(m.job || ''), J = MPRules.isJob(j) ? MPRules.JOBS[j] : null; if (!J) return;
         const lv = MPRules.levelOf(s.acc.xp | 0), cur = MPRules.jobKey(s.acc.job), st = MPRules.jobStage(s.acc);
         if (lv < MPRules.JOB_LV[0]) return send(ws, { t: 'err', text: `Lv${MPRules.JOB_LV[0]}부터 직업을 고를 수 있어요` });
         if (cur === j) return send(ws, { t: 'err', text: '이미 그 직업이에요' });
@@ -1604,7 +1605,8 @@ wss.on('connection', (ws) => {
         break;
       }
     }
-  });
+  };
+  ws.on('message', (raw) => { try { onMessage(raw); } catch (e) { console.error('[메시지 오류 · 서버는 계속]', String(raw).slice(0, 120), e && e.stack || e); } }); // 한 사람의 이상한 메시지로 서버 전체가 꺼지지 않게
 
   ws.on('close', () => {
     clearInterval(refill);
@@ -2098,7 +2100,7 @@ async function adminOp(m) {
     }
     case 'setJob': { // 전직 (관리자)
       const ent = Object.entries(state.accounts).find(([, a]) => a.name === String(m.name || '')); if (!ent) return { ok: false, err: '그 학생이 없어요' };
-      const [jk, sk] = String(m.job || '').split(':'), job = MPRules.JOBS[jk] ? jk : null, st = job ? Math.max(1, Math.min(3, (sk | 0) || 1)) : 0;
+      const [jk, sk] = String(m.job || '').split(':'), job = MPRules.isJob(jk) ? jk : null, st = job ? Math.max(1, Math.min(3, (sk | 0) || 1)) : 0;
       jobSet(ent[0], ent[1], job, st, job ? `🎓 선생님이 정해 줌: ${MPRules.jobLabel(job, st)} (${MPRules.JOBS[job].stage[st - 1]})` : '직업이 없어졌어요', { first: false });
       return { ok: true, job, stage: st };
     }
