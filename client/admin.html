@@ -166,9 +166,9 @@ main > .wide, main > .danger-zone { column-span: all; }
   </div>
 
   <section class="card wide" data-tab="people">
-    <h2>👥 학생 목록 · 직업 · 구조 <span class="hint">직업을 고르면 그 학생 화면에 바로 알림 · 🛟 집으로 = 길이 막혀 못 움직이는 학생을 수도(나라 없으면 광장)로 보내고 감옥에서도 꺼내 줘요</span></h2>
+    <h2>👥 학생 목록 · 직업 · 구조 <span class="hint">직업을 고르면 그 학생 화면에 바로 알림 · 🛟 집으로 = 막힌 곳·감옥에 갇힌 학생을 수도(나라 없으면 광장)로 · ✏ 이름 = 나쁜 닉네임 고치기 (학생 바꾸기 횟수와 상관없음)</span></h2>
     <div class="row"><button id="jobLoad" type="button">학생 목록 불러오기</button><input id="jobFind" placeholder="닉네임 찾기" style="width:140px"><span class="muted" id="jobInfo"></span></div>
-    <div class="tablewrap" style="max-height:360px"><table><thead><tr><th>닉네임</th><th>나라</th><th>접속</th><th>내 돈</th><th>직업</th><th>구조</th></tr></thead><tbody id="jobList"></tbody></table></div>
+    <div class="tablewrap" style="max-height:360px"><table><thead><tr><th>닉네임</th><th>나라</th><th>접속</th><th>내 돈</th><th>직업</th><th>구조 · 이름</th></tr></thead><tbody id="jobList"></tbody></table></div>
   </section>
 
   <section class="card">
@@ -408,7 +408,7 @@ main > .wide, main > .danger-zone { column-span: all; }
   function say(text) { const el = $('msg'); el.textContent = text; el.hidden = false; clearTimeout(msgTimer); msgTimer = setTimeout(() => { el.hidden = true; }, 3500); }
   const JOBS = Object.assign({ '': '— 없음 —' }, Object.fromEntries(Object.entries(MPRules.JOBS).map(([k, j]) => [k, `${j.icon} ${j.name} · ${j.perk}`]))); // 직업 설명은 rules.js 하나에서
   let jobPlayers = [];
-  const drawJobs = () => { const q = ($('jobFind').value || '').trim(); $('jobList').innerHTML = jobPlayers.filter((p) => !q || p.name.includes(q) || (p.real || '').includes(q) || (p.email || '').includes(q)).map((p) => `<tr><td>${p.name}${p.real || p.email ? `<br><small class="muted">${p.real || ''} ${p.email ? '· ' + p.email.split('@')[0] : ''}</small>` : ''}</td><td>${p.nation || '<span class="muted">유랑민</span>'}</td><td>${p.online ? '🟢' : ''}</td><td>${fmt(p.pcoin || 0)}</td><td><select data-job="${p.name}">${Object.entries(JOBS).map(([k, v]) => `<option value="${k}" ${k === p.job ? 'selected' : ''}>${v}</option>`).join('')}</select></td><td><button type="button" data-rescue="${esc(p.name)}">🛟 집으로</button></td></tr>`).join(''); $('jobInfo').textContent = `${jobPlayers.length}명 · 직업 있음 ${jobPlayers.filter((p) => p.job).length}명`; };
+  const drawJobs = () => { const q = ($('jobFind').value || '').trim(); $('jobList').innerHTML = jobPlayers.filter((p) => !q || p.name.includes(q) || (p.real || '').includes(q) || (p.email || '').includes(q)).map((p) => `<tr><td>${p.name}${p.real || p.email ? `<br><small class="muted">${p.real || ''} ${p.email ? '· ' + p.email.split('@')[0] : ''}</small>` : ''}</td><td>${p.nation || '<span class="muted">유랑민</span>'}</td><td>${p.online ? '🟢' : ''}</td><td>${fmt(p.pcoin || 0)}</td><td><select data-job="${p.name}">${Object.entries(JOBS).map(([k, v]) => `<option value="${k}" ${k === p.job ? 'selected' : ''}>${v}</option>`).join('')}</select></td><td><button type="button" data-rescue="${esc(p.name)}">🛟 집으로</button> <button type="button" data-pren="${esc(p.name)}" title="닉네임 바꾸기">✏ 이름</button></td></tr>`).join(''); $('jobInfo').textContent = `${jobPlayers.length}명 · 직업 있음 ${jobPlayers.filter((p) => p.job).length}명`; };
   let rsRows = [];
   const fmtAgo = (t) => { if (!t) return '-'; const m = Math.round((Date.now() - t) / 60e3); return m < 1 ? '방금' : m < 60 ? m + '분 전' : m < 1440 ? Math.round(m / 60) + '시간 전' : Math.round(m / 1440) + '일 전'; };
   const drawRoster = () => { const q = ($('rsFind').value || '').trim(); const L = rsRows.filter((r) => !q || r.sid.includes(q) || r.name.includes(q) || (r.nick || '').includes(q));
@@ -433,6 +433,7 @@ main > .wide, main > .danger-zone { column-span: all; }
   document.addEventListener('click', async (e) => { if (e.target.id === 'bdLoad') loadBoard(); const d = e.target.dataset && e.target.dataset.bdel; if (d && confirm('이 글을 지울까요?')) { await api('boardDel', { id: +d }); loadBoard(); } });
   document.addEventListener('click', async (e) => { if (e.target.id !== 'jobLoad') return; try { jobPlayers = (await api('players')).players; drawJobs(); } catch (er) {} });
   document.addEventListener('input', (e) => { if (e.target.id === 'jobFind') drawJobs(); });
+  document.addEventListener('click', async (e) => { const d = e.target.dataset || {}; if (d.pren) { const to = prompt(`${d.pren} 학생의 새 닉네임 (2~10글자)`, d.pren); if (!to || to === d.pren) return; const r = await api('renamePlayer', { name: d.pren, to }); say(r && r.ok ? `이름을 ${r.name}(으)로 바꿨어요${r.online ? ' · 학생 화면에도 바로' : ''}` : (r && r.err) || '실패'); if (r && r.ok) { const p = jobPlayers.find((x) => x.name === d.pren); if (p) p.name = r.name; drawJobs(); } } if (d.nren) { const to = prompt(`${d.nname} 나라의 새 이름 (2~10글자)`, d.nname); if (!to || to === d.nname) return; const r = await api('renameNation', { nid: d.nren, to }); say(r && r.ok ? `나라 이름을 ${r.name}(으)로 바꿨어요 · 그 나라 학생들에게 알림` : (r && r.err) || '실패'); if (r && r.ok) load(); } });
   document.addEventListener('click', async (e) => { const n = e.target.dataset && e.target.dataset.rescue; if (!n || !confirm(`${n} 학생을 수도(나라 없으면 광장)로 보낼까요?`)) return; const r = await api('rescue', { name: n }); say(r && r.ok ? `${n}: ${r.where}${r.online ? '' : ' (다음 접속 때)'}` : (r && r.err) || '실패'); });
   document.addEventListener('change', async (e) => { const n = e.target.dataset && e.target.dataset.job; if (!n) return; try { await api('setJob', { name: n, job: e.target.value }); const p = jobPlayers.find((x) => x.name === n); if (p) p.job = e.target.value; drawJobs(); say(`${n} → ${JOBS[e.target.value]}`); } catch (er) {} });
   document.addEventListener('click', async (e) => { if (e.target.id !== 'adOn' && e.target.id !== 'adOff') return; try { const r = await api('setAdmin', { name: $('adName').value, on: e.target.id === 'adOn' }); $('adRes').textContent = `${r.name} → ${r.admin ? '관리자 켜짐' : '관리자 꺼짐'}`; say(r.admin ? '관리자 계정을 켰어요' : '관리자 계정을 껐어요'); } catch (er) {} });
@@ -541,7 +542,7 @@ main > .wide, main > .danger-zone { column-span: all; }
 
     $('nations').innerHTML = S.nations.length ? S.nations.map((n) => `
       <tr class="${n.dead ? 'dead' : ''}">
-        <td><span class="dot" style="background:${esc(n.color)}"></span>${esc(n.name)}${n.dead ? ' (흡수됨)' : ''}</td>
+        <td><span class="dot" style="background:${esc(n.color)}"></span>${esc(n.name)}${n.dead ? ' (흡수됨)' : ` <button type="button" class="small" title="나라 이름 바꾸기" data-nren="${esc(n.id)}" data-nname="${esc(n.name)}">✏</button>`}</td>
         <td>${esc(n.king)}</td>
         <td title="${esc(n.members.join(', '))}">${n.members.length}명 (${n.online})</td>
         <td class="num">${fmt(n.territories)}</td><td class="num">${fmt(n.wood)}</td><td class="num">${fmt(n.stone)}</td><td class="num">${fmt(n.ore)}</td>
