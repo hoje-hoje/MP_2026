@@ -1942,7 +1942,7 @@ async function adminOp(m) {
     case 'boardList': return { ok: true, posts: (state.board || []).map(({ tok, ...r }) => ({ ...r, real: (state.accounts[tok] || {}).realName || '' })) };
     case 'boardDel': { state.board = (state.board || []).filter((q) => q.id !== (m.id | 0)); dirty = true; broadcastBoard(); return { ok: true }; }
     case 'players': { // 학생 목록 (직업 정하기용)
-      const list = Object.entries(state.accounts).filter(([, a]) => a.nameSet && a.name).map(([k, a]) => { const n = world.nationOfPlayer(k); return { name: a.name, real: a.realName || '', email: a.email || '', nation: n ? n.name : '', job: a.job || '', online: [...online.values()].some((o) => o.token === k), pcoin: a.pcoin || 0 }; }).sort((x, y) => (x.nation || '힣').localeCompare(y.nation || '힣') || x.name.localeCompare(y.name));
+      const list = Object.entries(state.accounts).filter(([, a]) => a.nameSet && a.name).map(([k, a]) => { const n = world.nationOfPlayer(k); return { name: a.name, real: a.realName || '', email: a.email || '', nation: n ? n.name : '', king: !!n && n.king === k, job: a.job || '', online: [...online.values()].some((o) => o.token === k), pcoin: a.pcoin || 0 }; }).sort((x, y) => (x.nation || '힣').localeCompare(y.nation || '힣') || x.name.localeCompare(y.name));
       return { ok: true, players: list };
     }
     case 'renamePlayer': { // 12/10 선생님이 학생 닉네임 바꾸기 (나쁜 이름 고치기 · 바꾸기 횟수와 상관없음)
@@ -1978,6 +1978,20 @@ async function adminOp(m) {
     case 'bannedSet': { // 12/10 금지어 더하기 (쉼표·줄바꿈으로 나눔, 기본 금지어는 그대로)
       state.banned = [...new Set(String(m.words || '').split(/[,\n]/).map((w) => w.trim()).filter((w) => w.length >= 1 && w.length <= 20))].slice(0, 200); dirty = true;
       return { ok: true, banned: state.banned };
+    }
+    case 'nationMember': { // 12/10 선생님: 나라에서 빼기(act 'out', 가입 금지 없음) · 왕으로(act 'king')
+      const ent = Object.entries(state.accounts).find(([, a]) => a.name === String(m.name || '')); if (!ent) return { ok: false, err: '그 학생이 없어요' };
+      const [tok, acc] = ent, n = world.nationOfPlayer(tok); if (!n) return { ok: false, err: '나라에 속해 있지 않아요' };
+      const o = [...online.values()].find((x) => x.token === tok);
+      if (m.act === 'king') { if (n.king === tok) return { ok: false, err: '이미 왕이에요' }; n.king = tok; n.kingName = acc.name; dirty = true; broadcastOwners(); sendViews([n.id]); notifyNation(n.id, `👑 선생님이 정한 새 왕: ${acc.name}`); return { ok: true, text: `${acc.name} → ${n.name}의 왕` }; }
+      if (m.act !== 'out') return { ok: false, err: '할 일을 골라 주세요' };
+      if (n.king === tok && n.members.length > 1) { const nk = n.members.find((k) => k !== tok); n.king = nk; n.kingName = (n.memberNames || {})[nk] || (state.accounts[nk] || {}).name || n.kingName; }
+      const r = world.leaveNation(tok); if (!r.ok) return { ok: false, err: r.err };
+      acc.joinBanUntil = 0; dirty = true; broadcastOwners();
+      if (!r.disbanded) { sendViews([n.id]); notifyNation(n.id, `선생님이 ${acc.name}님을 나라에서 뺐어요${n.king !== tok ? ` · 왕: ${n.kingName}` : ''}`); }
+      if (o) { send(o.ws, { t: 'left', text: `선생님이 ${n.name}에서 뺐어요 · 이제 유랑민이에요 (바로 다른 나라에 들어갈 수 있어요)` }); sendMeta(o); }
+      console.log(`[관리자] ${acc.name} 나라에서 뺌 (${n.name}${r.disbanded ? ', 해체' : ''})`);
+      return { ok: true, text: `${acc.name} → 유랑민${r.disbanded ? ` (${n.name} 해체: 남은 국민 없음)` : ''}` };
     }
     case 'rescue': { // 12/10 구조: 막힌 곳·감옥에 갇힌 학생을 수도(나라 없으면 광장) 앞으로
       const ent = Object.entries(state.accounts).find(([, a]) => a.name === String(m.name || '')); if (!ent) return { ok: false, err: '그 학생이 없어요' };
