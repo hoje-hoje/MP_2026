@@ -1398,7 +1398,7 @@
   function cloudBench(g, x, y) { // 쉼터 의자: 숲 통나무 그림
     g.fillStyle = 'rgba(40,40,90,0.14)'; ell(g, x, y + 1, 36, 5); drawArt(g, ART.i_cairn_a || ART.x_log, x - 16, y + 2, 2); drawArt(g, ART.i_rock_b || ART.x_log, x + 18, y + 2, 2);
   }
-  function pavilion(g, x, y, c1, label, keeper) { // 상점 정자: 줄무늬 차양 + 금 지붕 + 대리석 계산대 + 천사 상인
+  function pavilion(g, x, y, c1, label, keeper, nid) { // 상점 정자: 줄무늬 차양 + 금 지붕 + 대리석 계산대 + 천사 상인
     g.fillStyle = 'rgba(40,40,90,0.16)'; ell(g, x, y + 2, 72, 10);
     blit(g, ART_COL, x - 56, y - 8, 2); blit(g, ART_COL, x + 56, y - 8, 2);
     if (keeper) drawAngel(g, keeper, x, y - 44);
@@ -1416,6 +1416,7 @@
     g.fillStyle = '#efe6d4'; for (let i = -2; i <= 2; i++) { g.fillRect(x + i * 22 - 4, y - 24, 8, 8); } g.fillStyle = '#e8c260'; for (let i = -2; i <= 2; i++) g.fillRect(x + i * 22 - 2, y - 22, 4, 4);
     g.fillStyle = '#e6dccb'; g.fillRect(x - 56, y - 10, 112, 2);
     plaque(g, x, y - 108, label);
+    if (nid) npcName(g, x, y - 80, nid, false); // 상인 이름 (차양 아래 · 머리 위)
   }
   // ------------------------------------------------------------ NPC 말 걸기 (대화창) · 천상 상점 · 영역전 규칙서
   const NPCS = { // 말은 짧게: [조건] ➔ [결과] · 한 줄에 하나
@@ -1429,7 +1430,22 @@
     clerk: { name: '등록 천사 노엘', ch: 'Villager', color: '#277a58', desk: true, lines: ['나라가 없나요? ➔ 귀화 · 용병 · 건국 등록', '나라가 있나요? ➔ 인재 모집 올리기'] },
     rest: { name: '쉼터지기 하루', ch: 'Monk2', color: '#4bb3c4', lines: ['조용히 쉬어 가요.', '지금은 쉼터예요.'] },
   };
-  const npcProp = (id, x, y) => ({ x, y, w: 1, h: 1, npc: id, draw: (g, X, Y) => { drawAngel(g, NPCS[id].ch, X, Y); nameTag(g, X, Y - 64, NPCS[id].name.split(' ').pop(), NPCS[id].color); } });
+  const npcNameCache = new Map(); if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => npcNameCache.clear());
+  function npcNameCv(id, role) { // NPC 이름: 상자 없이 금색 글자 + 위에 작은 하는 일 (12/10 사용자: 좀비고처럼 머리 위 금색 이름)
+    const key = id + (role ? '|r' : ''); let c = npcNameCache.get(key); if (c) return c;
+    const parts = NPCS[id].name.split(' '), nm = parts.pop(), rl = role ? parts.join(' ') : '', S = 2, F1 = `800 ${14 * S}px ${PFONT}`, F2 = `600 ${10 * S}px ${PFONT}`, cv = document.createElement('canvas'), g = cv.getContext('2d');
+    g.font = F1; const w1 = g.measureText(nm).width; g.font = F2; const w2 = rl ? g.measureText(rl).width : 0;
+    cv.width = Math.ceil(Math.max(w1, w2) + 10 * S); cv.height = (rl ? 32 : 20) * S; const W = cv.width, g2 = cv.getContext('2d'); g2.textAlign = 'center'; g2.textBaseline = 'middle'; g2.lineJoin = 'round';
+    if (rl) { g2.font = F2; g2.lineWidth = 3 * S; g2.strokeStyle = 'rgba(20,12,28,0.92)'; g2.strokeText(rl, W / 2, 7 * S); g2.fillStyle = '#efe3c2'; g2.fillText(rl, W / 2, 7 * S); }
+    const y1 = (rl ? 22 : 10) * S; g2.font = F1; g2.lineWidth = 4 * S; g2.strokeStyle = '#1a1020'; g2.strokeText(nm, W / 2, y1);
+    const gr = g2.createLinearGradient(0, y1 - 7 * S, 0, y1 + 7 * S); gr.addColorStop(0, '#fff3b0'); gr.addColorStop(0.5, '#ffd34d'); gr.addColorStop(1, '#e0962a'); g2.fillStyle = gr; g2.fillText(nm, W / 2, y1);
+    c = { cv, w: W / S, h: cv.height / S }; npcNameCache.set(key, c); return c;
+  }
+  function npcName(g, x, y, id, role = true) { // x = 가운데, y = 글자 아래 (화면 좌표로 그려서 또렷하게)
+    const P = npcNameCv(id, role), m = g.getTransform(), sx = m.a * x + m.e, sy = m.d * y + m.f, w = P.w * m.a, h = P.h * m.d;
+    g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.imageSmoothingEnabled = true; g.drawImage(P.cv, Math.round(sx - w / 2), Math.round(sy - h), Math.round(w), Math.round(h)); g.restore();
+  }
+  const npcProp = (id, x, y, w = 1, lift = 0) => ({ x, y, w, h: 1, npc: id, draw: (g, X, Y) => { drawAngel(g, NPCS[id].ch, X, Y - lift); npcName(g, X, Y - lift - 44, id); } }); // w 2 = 두 칸 가운데에 섬 · lift = 제단 뒤로 조금 더 (얼굴이 보이게)
   const TALK = { npc: null, i: 0 };
   const faceCache = {};
   function cleanFace(k) { // 얼굴 그림의 검은 배경을 지우고 테두리 한 줄 (가장자리에서 같은 색만 지움)
@@ -2550,8 +2566,8 @@
         P1(2, 3, urn), P1(27, 3, urn), P1(2, 15, urn), P1(27, 15, urn),
         P1(12, 12, lantern), P1(18, 12, lantern),
         { x: 11, y: 1, w: 8, h: 1, bigBoard: true, draw: bigBoard },
-        { x: 5, y: 11, w: 3, h: 1, board: true, draw: (g, x, y) => { holyAltar(g, x, y, 40, 'book'); plaque(g, x, y - 92, '신탁 제단'); } },
-        npcProp('priest', 9, 12),
+        { x: 5, y: 11, w: 3, h: 1, board: true, draw: (g, x, y) => { holyAltar(g, x, y, 40, 'book'); plaque(g, x, y - 136, '신탁 제단'); } }, // 팻말은 사제 이름 위
+        npcProp('priest', 6, 10, 1, 12), // 신탁 제단 뒤
         P1(11, 15, (g, x, y) => { g.fillStyle = '#d9d0c0'; g.fillRect(x - 18, y - 14, 36, 14); g.fillStyle = '#fffdf8'; g.fillRect(x - 16, y - 18, 32, 6); drawAngel(g, 'Princess', x, y - 16, true); }),
         P1(19, 15, (g, x, y) => { g.fillStyle = '#d9d0c0'; g.fillRect(x - 18, y - 14, 36, 14); g.fillStyle = '#fffdf8'; g.fillRect(x - 16, y - 18, 32, 6); drawAngel(g, 'Knight', x, y - 16, true); }),
       ],
@@ -2563,12 +2579,12 @@
       doors: [{ side: 'E', at: 9, to: 'temple' }],
       props: [
         banner(3, 'blue'), banner(11, 'white'), banner(18, 'white'), banner(26, 'blue'),
-        { x: 3, y: 4, w: 4, h: 2, npc: 'build', draw: (g, x, y) => pavilion(g, x, y, '#7fb2ff', '건축 상점', NPCS.build.ch) },
-        { x: 13, y: 4, w: 4, h: 2, npc: 'vaccine', draw: (g, x, y) => pavilion(g, x, y, '#ff9fc4', '치유의 샘', NPCS.vaccine.ch) },
-        { x: 23, y: 4, w: 4, h: 2, npc: 'seed', draw: (g, x, y) => pavilion(g, x, y, '#8fe0a8', '정원 상점 · 씨앗', NPCS.seed.ch) },
+        { x: 3, y: 4, w: 4, h: 2, npc: 'build', draw: (g, x, y) => pavilion(g, x, y, '#7fb2ff', '건축 상점', NPCS.build.ch, 'build') },
+        { x: 13, y: 4, w: 4, h: 2, npc: 'vaccine', draw: (g, x, y) => pavilion(g, x, y, '#ff9fc4', '치유의 샘', NPCS.vaccine.ch, 'vaccine') },
+        { x: 23, y: 4, w: 4, h: 2, npc: 'seed', draw: (g, x, y) => pavilion(g, x, y, '#8fe0a8', '정원 상점 · 씨앗', NPCS.seed.ch, 'seed') },
         { x: 13, y: 13, w: 4, h: 2, draw: lightFountain },
-        { x: 23, y: 12, w: 4, h: 2, npc: 'smith', draw: (g, x, y) => { if (!MPRules.NUM.pvp.on) { pavilion(g, x, y, '#e0a65a', '🔨 작업대 · 만들기', NPCS.smith.ch); return; } const wOpen = DAY >= MPRules.NUM.weaponDay; pavilion(g, x, y, wOpen ? '#ff8a5a' : '#b8b0c0', wOpen ? '⚔ 무기 상점' : '무기 상점 · 3일차부터', NPCS.smith.ch); if (!wOpen) sign(g, x, y - 40, '준비 중'); } },
-        { x: 3, y: 12, w: 4, h: 2, npc: 'stylist', draw: (g, x, y) => pavilion(g, x, y, '#c9a7ff', '꾸미기 상점 · 모자', NPCS.stylist.ch) },
+        { x: 23, y: 12, w: 4, h: 2, npc: 'smith', draw: (g, x, y) => { if (!MPRules.NUM.pvp.on) { pavilion(g, x, y, '#e0a65a', '🔨 작업대 · 만들기', NPCS.smith.ch, 'smith'); return; } const wOpen = DAY >= MPRules.NUM.weaponDay; pavilion(g, x, y, wOpen ? '#ff8a5a' : '#b8b0c0', wOpen ? '⚔ 무기 상점' : '무기 상점 · 3일차부터', NPCS.smith.ch, 'smith'); if (!wOpen) sign(g, x, y - 40, '준비 중'); } },
+        { x: 3, y: 12, w: 4, h: 2, npc: 'stylist', draw: (g, x, y) => pavilion(g, x, y, '#c9a7ff', '꾸미기 상점 · 모자', NPCS.stylist.ch, 'stylist') },
         P1(8, 13, cloudBench, { w: 2 }), P1(21, 13, cloudBench, { w: 2 }),
         P1(27, 12, urn), P1(2, 16, urn), P1(27, 16, urn),
         P1(9, 8, lantern), P1(20, 8, lantern), P1(9, 15, lantern), P1(20, 15, lantern),
@@ -2581,10 +2597,10 @@
       doors: [{ side: 'W', at: 8, to: 'temple' }, { side: 'E', at: 4, to: 'secret1' }, { side: 'E', at: 12, to: 'secret2' }, { side: 'S', at: 13, to: 'jail' }],
       props: [
         banner(5, 'red'), banner(13, 'white'), banner(20, 'red'),
-        { x: 11, y: 6, w: 4, h: 2, draw: (g, x, y) => { holyAltar(g, x - 22, y, 34, 'book'); holyAltar(g, x + 40, y, 22, 'cup'); plaque(g, x, y - 96, '조약 제단'); } },
-        npcProp('war', 17, 7),
-        { x: 5, y: 3, w: 4, h: 1, board: true, desk: 'wander', draw: (g, x, y) => { holyAltar(g, x, y, 36, 'book'); plaque(g, x, y - 92, '유랑민 등록 창구'); } },
-        npcProp('clerk', 3, 3),
+        { x: 11, y: 6, w: 4, h: 2, draw: (g, x, y) => { holyAltar(g, x - 22, y, 34, 'book'); holyAltar(g, x + 40, y, 22, 'cup'); plaque(g, x, y - 136, '조약 제단'); } },
+        npcProp('war', 12, 6, 2, 12), // 조약 제단 뒤
+        { x: 5, y: 3, w: 4, h: 1, board: true, desk: 'wander', draw: (g, x, y) => { holyAltar(g, x, y, 36, 'book'); plaque(g, x, y - 136, '유랑민 등록 창구'); } },
+        npcProp('clerk', 6, 2, 2, 12), // 등록 창구 뒤
         P1(9, 5, lantern), P1(16, 5, lantern), P1(9, 11, lantern), P1(16, 11, lantern),
         P1(3, 12, column), P1(22, 12, column), P1(22, 3, urn),
       ],
@@ -2639,8 +2655,8 @@
       emotes: ['용병 구합니다', '귀화시켜 주세요', '우리 4명 모이면 건국함', '몸값 얼마?', '어느 나라가 좋음?', '여기 따뜻하다'],
       doors: [{ side: 'S', at: 16, to: 'plaza' }],
       props: [
-        { x: 13, y: 2, w: 6, h: 2, board: true, desk: 'wander', draw: (g, x, y) => { holyAltar(g, x, y, 40, 'book'); plaque(g, x, y - 92, '등록 창구'); } },
-        npcProp('clerk', 11, 4),
+        { x: 13, y: 4, w: 6, h: 2, board: true, desk: 'wander', draw: (g, x, y) => { holyAltar(g, x, y, 40, 'book'); plaque(g, x, y - 136, '등록 창구'); } },
+        npcProp('clerk', 15, 4, 2, 12), // 등록 창구 뒤 (섬 위쪽 끝에서 2칸 내림: 이름·팻말이 안 잘리게)
         { x: 21, y: 3, w: 4, h: 1, draw: posterBoard },
         { x: 25, y: 11, w: 2, h: 1, draw: bonfire },
         ...[[23, 10], [28, 10], [23, 13], [28, 13]].map(([x, y]) => ({ x, y, w: 1, h: 1, draw: (g, X, Y) => pix(g, 'log', X, Y + 2, 2) })),
@@ -3316,7 +3332,7 @@
     const im = () => ART.x_b_shop_in;
     return { id: 'shop' + k, k, inside: true, name: '꾸미기 가게', w: SHOP_IN.w, h: SHOP_IN.h, grid: shopGrid(), doors: [],
       sprites: [
-        { x: 7 * TILE, y: 4.05 * TILE, prop: { npc: 'stylist' }, draw: (g, x, y) => drawAngel(g, NPCS.stylist.ch, x, y - 2) },
+        { x: 7 * TILE, y: 4.05 * TILE, prop: { npc: 'stylist' }, draw: (g, x, y) => { drawAngel(g, NPCS.stylist.ch, x, y - 2); npcName(g, x, y - 46, 'stylist', false); } }, // 실내는 이름만 (뒤 벽 액자와 안 겹치게)
         // 계산대를 루나 앞에 다시 그림 → 루나가 계산대 뒤에 선 것처럼
         { x: 7 * TILE, y: 5 * TILE - 1, draw: (g) => { const a = im(); if (!a) return; const p = g.imageSmoothingEnabled; g.imageSmoothingEnabled = false; g.drawImage(a, 88, 66, 48, 14, 176, 132, 96, 28); g.imageSmoothingEnabled = p; } },
         { x: 4 * TILE, y: 4.75 * TILE, draw: (g, x, y) => drawMannequin(g, x, y, 'beanie', ['#548789', '#2d697b', '#ffcba9']) },
