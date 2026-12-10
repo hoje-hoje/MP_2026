@@ -713,7 +713,7 @@ body.padEdit #skillPad { outline: 3px dashed #ffd34d; outline-offset: 8px; curso
 #inv { left: max(12px, env(safe-area-inset-left, 0px)) !important; right: auto !important; top: calc(66px + env(safe-area-inset-top, 0px)) !important; }
 #mini { top: calc(12px + env(safe-area-inset-top, 0px)) !important; bottom: auto !important; }
 #mini canvas { width: 150px !important; height: 150px !important; cursor: zoom-in !important; }
-#tools { right: calc(max(12px, env(safe-area-inset-right, 0px)) + 176px) !important; max-width: calc(60vw - 180px) !important; }
+#tools { right: calc(max(12px, env(safe-area-inset-right, 0px)) + 196px) !important; max-width: calc(60vw - 200px) !important; } /* 196 = 지도 칸(150 + 테두리 36) + 틈 10 */
 #zoomBox { display: none !important; }
 #chat { left: 50% !important; transform: translateX(-50%); bottom: calc(10px + env(safe-area-inset-bottom, 0px)) !important; width: min(560px, calc(100vw - 340px)) !important; background: rgba(22, 20, 32, 0.58) !important; border: none !important; box-shadow: none !important; color: #fff; padding: 6px 8px !important; border-radius: 8px; }
 @media (max-width: 760px) { #chat { width: calc(100vw - 24px) !important; bottom: calc(118px + env(safe-area-inset-bottom, 0px)) !important; } }
@@ -928,6 +928,15 @@ body #vitals .vbar.xp b { font-size: 9px; }
 #lvUp b { font: 400 26px var(--font-display); color: #ffe066; letter-spacing: 1px; text-shadow: 0 2px 0 #7a4a10, 0 0 12px rgba(255, 210, 80, 0.9), 2px 0 0 #7a4a10, -2px 0 0 #7a4a10; }
 #lvUp span { font: 400 16px var(--font-display); color: #fff; text-shadow: 0 1px 0 #2a1810, 0 0 6px rgba(0,0,0,.6); }
 @keyframes lvUpRise { 0% { opacity: 0; margin-top: 20px; transform: translate(-50%, -100%) scale(.6); } 12% { opacity: 1; margin-top: 0; transform: translate(-50%, -100%) scale(1.15); } 22% { transform: translate(-50%, -100%) scale(1); } 80% { opacity: 1; } 100% { opacity: 0; margin-top: -26px; } }
+/* 세로로 든 폰 (폭 560 이하): 위쪽 칸이 겹치지 않게 — 막대 짧게 · 작은 지도 · 버튼은 지도 아래로 */
+@media (max-width: 560px) and (orientation: portrait) {
+  body #vitals .vbar { width: 150px; } body #vitals .vbar.xp { width: 130px; }
+  #mini canvas { width: 112px !important; height: 112px !important; }
+  #tools { top: calc(168px + env(safe-area-inset-top, 0px)) !important; right: max(12px, env(safe-area-inset-right, 0px)) !important; max-width: calc(100vw - 110px) !important; }
+  #tools button { font-size: 13px; padding: 0 8px; }
+  #skyTimer { left: max(12px, env(safe-area-inset-left, 0px)); transform: none; top: calc(154px + env(safe-area-inset-top, 0px)); } /* 감옥 남은 시간: 코인 칸 아래 */
+}
+@media (max-width: 360px) and (orientation: portrait) { body #vitals .vbar { width: 118px; } body #vitals .vbar.xp { width: 98px; } #mini canvas { width: 96px !important; height: 96px !important; } #tools { top: calc(152px + env(safe-area-inset-top, 0px)) !important; } }
 </style>
 
 <canvas id="game" aria-label="MP 2026 세계 지도"></canvas>
