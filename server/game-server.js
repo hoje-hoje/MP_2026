@@ -860,7 +860,7 @@ wss.on('connection', (ws) => {
         world.refreshActions(r.nation, actionDayKey());
         dirty = true; broadcastOwners(); sendViews([r.nation.id]);
         send(ws, { t: 'joined', founded: m.t === 'found', chat: (state.chats['nation:' + r.nation.id] || []).slice(-30) });
-        sendMeta(s); sendNationFog(r.nation.id); // 새 국민 ↔ 나라가 밝힌 지도 합치기
+        sendMeta(s); sendNationFog(r.nation.id); natBSend(r.nation.id); // 새 국민 ↔ 나라가 밝힌 지도 합치기 · 나라 효과 다시
         if (m.t === 'join') notifyNation(r.nation.id, `${s.acc.name}님이 우리 나라에 들어왔어요`);
         break;
       }
@@ -920,7 +920,8 @@ wss.on('connection', (ws) => {
       case 'leave': { // 나라 나가기
         const r = world.leaveNation(s.token); if (!r.ok) return send(ws, { t: 'err', text: r.err });
         s.acc.joinBanUntil = Date.now() + NUM.joinBanH * 3600e3; dirty = true;
-        broadcastOwners(); if (!r.disbanded) { sendViews([r.nation.id]); notifyNation(r.nation.id, `${s.acc.name}님이 나라를 떠났어요`); }
+        broadcastOwners(); if (!r.disbanded) { sendViews([r.nation.id]); notifyNation(r.nation.id, `${s.acc.name}님이 나라를 떠났어요`); natBSend(r.nation.id); }
+        send(ws, { t: 'natB', b: {} });
         send(ws, { t: 'left', text: r.disbanded ? `나라를 해체했어요 · 이제 유랑민이에요 (${NUM.joinBanH}시간 동안 가입 불가)` : `나라를 떠났어요 · 이제 유랑민이에요 (${NUM.joinBanH}시간 동안 가입 불가)` });
         sendMeta(s);
         break;
@@ -931,7 +932,8 @@ wss.on('connection', (ws) => {
         const acc = state.accounts[r.key]; if (acc) acc.joinBanUntil = Date.now() + NUM.joinBanH * 3600e3;
         dirty = true; broadcastOwners(); sendViews([n.id]);
         const o = [...online.values()].find((x) => x.token === r.key);
-        if (o) { send(o.ws, { t: 'left', text: `${n.name}에서 내보내졌어요 · 이제 유랑민이에요 (${NUM.joinBanH}시간 동안 가입 불가)` }); sendMeta(o); }
+        if (o) { send(o.ws, { t: 'left', text: `${n.name}에서 내보내졌어요 · 이제 유랑민이에요 (${NUM.joinBanH}시간 동안 가입 불가)` }); sendMeta(o); send(o.ws, { t: 'natB', b: {} }); }
+        natBSend(n.id);
         notifyNation(n.id, `${acc ? acc.name : '팀원'}님을 내보냈어요`);
         break;
       }
@@ -2604,7 +2606,8 @@ async function adminOp(m) {
       const r = world.leaveNation(tok); if (!r.ok) return { ok: false, err: r.err };
       acc.joinBanUntil = 0; dirty = true; broadcastOwners();
       if (!r.disbanded) { sendViews([n.id]); notifyNation(n.id, `선생님이 ${acc.name}님을 나라에서 뺐어요${n.king !== tok ? ` · 왕: ${n.kingName}` : ''}`); }
-      if (o) { send(o.ws, { t: 'left', text: `선생님이 ${n.name}에서 뺐어요 · 이제 유랑민이에요 (바로 다른 나라에 들어갈 수 있어요)` }); sendMeta(o); }
+      if (o) { send(o.ws, { t: 'left', text: `선생님이 ${n.name}에서 뺐어요 · 이제 유랑민이에요 (바로 다른 나라에 들어갈 수 있어요)` }); sendMeta(o); send(o.ws, { t: 'natB', b: {} }); }
+      if (!r.disbanded) natBSend(n.id);
       console.log(`[관리자] ${acc.name} 나라에서 뺌 (${n.name}${r.disbanded ? ', 해체' : ''})`);
       return { ok: true, text: `${acc.name} → 유랑민${r.disbanded ? ` (${n.name} 해체: 남은 국민 없음)` : ''}` };
     }
