@@ -702,7 +702,7 @@ wss.on('connection', (ws) => {
       }
       case 'found': case 'join': {
         if (m.t === 'found' && !foundingOpen()) return send(ws, { t: 'err', text: '건국 기간(12/14~12/15)이 끝났어요. 유랑민으로 시작해 주세요' });
-        if (m.t === 'join' && (s.acc.joinBanUntil || 0) > Date.now()) return send(ws, { t: 'err', text: `나라를 떠난 지 24시간이 안 됐어요 (${Math.ceil((s.acc.joinBanUntil - Date.now()) / 3600e3)}시간 뒤 가입 가능)` });
+        if (m.t === 'join' && (s.acc.joinBanUntil || 0) > Date.now()) return send(ws, { t: 'err', text: `나라를 떠난 지 ${NUM.joinBanH}시간이 안 됐어요 (${Math.ceil((s.acc.joinBanUntil - Date.now()) / 3600e3)}시간 뒤 가입 가능)` });
         const r = m.t === 'found' ? world.foundNation(s.token, s.acc.name, m.name, m.capital | 0, String(m.color || '')) : world.joinNation(s.token, s.acc.name, m.code, memberCap());
         if (!r.ok) return send(ws, { t: 'err', text: r.err });
         world.refreshActions(r.nation, actionDayKey());
@@ -770,7 +770,7 @@ wss.on('connection', (ws) => {
         const r = world.leaveNation(s.token); if (!r.ok) return send(ws, { t: 'err', text: r.err });
         s.acc.joinBanUntil = Date.now() + NUM.joinBanH * 3600e3; dirty = true;
         broadcastOwners(); if (!r.disbanded) { sendViews([r.nation.id]); notifyNation(r.nation.id, `${s.acc.name}님이 나라를 떠났어요`); }
-        send(ws, { t: 'left', text: r.disbanded ? '나라를 해체했어요 · 이제 유랑민이에요 (24시간 동안 가입 불가)' : '나라를 떠났어요 · 이제 유랑민이에요 (24시간 동안 가입 불가)' });
+        send(ws, { t: 'left', text: r.disbanded ? `나라를 해체했어요 · 이제 유랑민이에요 (${NUM.joinBanH}시간 동안 가입 불가)` : `나라를 떠났어요 · 이제 유랑민이에요 (${NUM.joinBanH}시간 동안 가입 불가)` });
         sendMeta(s);
         break;
       }
@@ -780,7 +780,7 @@ wss.on('connection', (ws) => {
         const acc = state.accounts[r.key]; if (acc) acc.joinBanUntil = Date.now() + NUM.joinBanH * 3600e3;
         dirty = true; broadcastOwners(); sendViews([n.id]);
         const o = [...online.values()].find((x) => x.token === r.key);
-        if (o) { send(o.ws, { t: 'left', text: `${n.name}에서 내보내졌어요 · 이제 유랑민이에요 (24시간 동안 가입 불가)` }); sendMeta(o); }
+        if (o) { send(o.ws, { t: 'left', text: `${n.name}에서 내보내졌어요 · 이제 유랑민이에요 (${NUM.joinBanH}시간 동안 가입 불가)` }); sendMeta(o); }
         notifyNation(n.id, `${acc ? acc.name : '팀원'}님을 내보냈어요`);
         break;
       }

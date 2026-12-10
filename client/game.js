@@ -1502,8 +1502,8 @@
       ['🔁 하루 흐름', G_FLOW(['바닥 재료 줍기 (빈손 <kbd>R</kbd>)', '가방 ➔ 🔨 만들기 = 도구', '도구 손에 들기 (<kbd>F</kbd>)', '나무 · 산 · 물 앞에서 <kbd>R</kbd>', '저장소에 넣기 ➔ ⭐ 기여도 · 팔기 ➔ 코인'])],
       ['🗺 세 영역', G_TBL(['영역', '🪓 채집', '🏗 설치', '🔄 거래', '특징'], [['중립 (광장·길)', '✅', '✋', '✅', '싸움 ✋ · 모자 가게'], ['나라', '✅', '우리 땅만', '✋', '제단 · 저장소'], ['몬스터', '✅', '🌱 구덩이·묘목', '✋', `산에서 철 ${MPRules.pctText(MPRules.MINE_ORE_MON)} (보통 ${MPRules.pctText(MPRules.MINE_ORE)})`]])],
       ['🛠 도구', G_TBL(['손에 들고', '어디서 <kbd>R</kbd>', '얻는 것'], [['🪓 도끼', '나무', '목재'], ['⛏ 곡괭이', '산 · 바위', '돌 2 (+철 가끔)'], ['🪏 삽', '풀밭', '구덩이 ➔ 묘목 심기'], ['괭이', '우리 땅 풀밭', '밭'], ['🎣 낚싯대', '물', '물고기'], ['🚿 물뿌리개', '밭 · 묘목', '빨리 자람'], ['🪄 지팡이', '어디서나', '마법']]) + `<p class="gNote">내구도 · 돌 20 · 철 40 · 지팡이 10 ➔ 0 되면 사라져요</p>`],
-      ['🎒 가방', G_IF([[`가방 ${T2.bag}칸 + 도구칸 ${T2.hot}칸`, `1칸 = ${T2.stack}개 (도구는 1개)`], ['바닥에 떨어진 물건', '60분 ➔ 사라짐'], ['⚔ 적 나라 땅에서 쓰러짐', '가방 18칸 ➔ 보자기로 떨어짐'], ['도구칸 · 코인', '🛡 그대로'], ['꾹 누르기 (칸)', '개수 고르기']])],
-      ['🏳 나라', G_IF([['1~2일차', `건국 ✅ · 최대 ${N.maxMembersEarly}명`], ['3일차~', '인원 제한 없음'], ['초대 코드', '우리 나라에 들어옴'], ['나라 나감', '24시간 가입 ✋'], ['늦게 옴', '유랑민 ➔ 하늘 쉼터에서 귀화']])],
+      ['🎒 가방', G_IF([[`가방 ${T2.bag}칸 + 도구칸 ${T2.hot}칸`, `1칸 = ${T2.stack}개 (도구는 1개)`], ['바닥에 떨어진 물건', `${N.dropMin}분 ➔ 사라짐`], ['⚔ 적 나라 땅에서 쓰러짐', '가방 18칸 ➔ 보자기로 떨어짐'], ['도구칸 · 코인', '🛡 그대로'], ['꾹 누르기 (칸)', '개수 고르기']])],
+      ['🏳 나라', G_IF([['1~2일차', `건국 ✅ · 최대 ${N.maxMembersEarly}명`], ['3일차~', '인원 제한 없음'], ['초대 코드', '우리 나라에 들어옴'], ['나라 나감', `${N.joinBanH}시간 가입 ✋`], ['늦게 옴', '유랑민 ➔ 하늘 쉼터에서 귀화']])],
       ['🧩 제단 퍼즐', G_TBL(['어느 제단', '퍼즐 맞히면'], [['붙어 있는 빈 땅', '➔ 우리 땅 (행동력 1)'], [`⚔ 다른 나라 (${C.day}일차~)`, `➔ 수정 −${C.dmg.sudoku} 스도쿠 · −${C.dmg.slide} 슬라이딩`], ['🛡 우리 땅', `➔ 우리 수정 +${C.repair} (꽉 차면 ✋)`], ['🤝 동맹 나라', '✋ 공격 못 함']]) + `<p class="gNote">행동력 = 나라 공용 · 하루 ${N.actionsPerDay} · 빈 땅은 2일차~ 하루 5곳, 5일차~ 무제한</p>`],
       ['💎 수정', G_IF([[`일반 ${C.hp} · 수도 ${C.capHp}`, `시간당 +${C.regenPerH} 저절로 참`], ['일반 수정 0', '붙어 있으면 공격 나라 땅 · 아니면 빈 땅'], ['수도 수정 0', '나라 멸망 ➔ 국민 모두 유랑민']])],
       ['💰 코인', G_TBL(['하는 일', '코인'], [['🐟 물고기 팔기 (하늘 정원 천사)', '➔ 100% 나'], ['🌾 작물 팔기 (저장소 작물)', '➔ 100% 판 사람'], ['🎟 쿠폰 코드', '➔ 선물'], ['🔄 거래', '➔ 서로 주고받기']]) + `<p class="gNote">코인으로 사는 것 · 모자 · 무기 · 보석금</p>`],
@@ -4729,7 +4729,7 @@
     if (warTab === 'nation') {
       h += `<div class="plan"><div class="row"><span>초대 코드</span><b class="code">${esc(me.code || '')}</b></div><p class="msg">이 코드 ➔ 팀원 [초대 코드로 들어가기] ➔ 우리 나라</p></div>`;
       h += `<h3>국민 (${me.members}${DAY < 3 ? ` / ${MPRules.NUM.maxMembersEarly}` : ''})</h3>` + (me.memberList || []).map((m) => `<div class="row"><span>${m.king ? '👑 ' : ''}${esc(m.name)}${m.me ? ' (나)' : ''}</span><span>${king && !m.king ? `<button data-king="${m.idx}">왕 넘기기</button> <button data-kick="${m.idx}">내보내기</button>` : ''}</span></div>`).join('');
-      h += `<div class="row"><span class="msg">나가면 ➔ 유랑민 · 24시간 가입 ✋${king && me.members > 1 ? ' · 왕은 먼저 왕을 넘겨야 해요' : ''}</span><button id="btnLeave">나라 나가기</button></div>`;
+      h += `<div class="row"><span class="msg">나가면 ➔ 유랑민 · ${MPRules.NUM.joinBanH}시간 가입 ✋${king && me.members > 1 ? ' · 왕은 먼저 왕을 넘겨야 해요' : ''}</span><button id="btnLeave">나라 나가기</button></div>`;
       /* 병영(종족)은 영역전과 함께 없앰 */
       h += `<h3>나라 정보</h3><div class="msg">수도 ${esc(terrLabel(me.capital))} · 영토 ${me.territories}곳 · 병력 ${me.army} · 목재 ${me.wood || 0} · 돌 ${me.stone || 0} · 철 ${me.ore || 0} · 행동력 ${me.actions}</div>`;
     }
@@ -4785,8 +4785,8 @@
     if (warTab === 'chat') { const lg = $('nchatLog'); if (lg) lg.scrollTop = lg.scrollHeight; const send2 = () => { const el = $('ncIn'), text = el.value.trim(); if (!text || !netOn) return; ws.send(JSON.stringify({ t: 'chat', text, ch: 'team' })); el.value = ''; }; $('ncSend').onclick = send2; $('ncIn').onkeydown = (e) => { e.stopPropagation(); if (e.key === 'Enter') send2(); }; }
     // 이벤트
     for (const b of box.querySelectorAll('[data-king]')) b.onclick = () => warAction('kingTo', { idx: +b.dataset.king });
-    for (const b of box.querySelectorAll('[data-kick]')) b.onclick = () => { if (confirm('이 팀원을 내보낼까요? (그 사람 ➔ 24시간 가입 ✋)')) warAction('kick', { idx: +b.dataset.kick }); };
-    if ($('btnLeave')) $('btnLeave').onclick = () => { if (confirm(me.members <= 1 ? '혼자 남은 나라예요. 나가면 ➔ 나라 해체 · 땅 = 빈 땅. 나갈까요?' : '나라를 나갈까요? 24시간 동안 다른 나라에 가입할 수 없어요.')) warAction('leave', {}); };
+    for (const b of box.querySelectorAll('[data-kick]')) b.onclick = () => { if (confirm(`이 팀원을 내보낼까요? (그 사람 ➔ ${MPRules.NUM.joinBanH}시간 가입 ✋)`)) warAction('kick', { idx: +b.dataset.kick }); };
+    if ($('btnLeave')) $('btnLeave').onclick = () => { if (confirm(me.members <= 1 ? '혼자 남은 나라예요. 나가면 ➔ 나라 해체 · 땅 = 빈 땅. 나갈까요?' : `나라를 나갈까요? ${MPRules.NUM.joinBanH}시간 동안 다른 나라에 가입할 수 없어요.`)) warAction('leave', {}); };
     for (const b of box.querySelectorAll('[data-tgt]')) b.onclick = () => { warTarget = +b.dataset.tgt; renderWar(); };
     for (const b of box.querySelectorAll('[data-intel]')) b.onclick = () => warAction('intel', { battle: +b.dataset.intel });
     for (const b of box.querySelectorAll('[data-race]')) b.onclick = () => warAction('setRace', { race: b.dataset.race });
