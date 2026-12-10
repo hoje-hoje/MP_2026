@@ -3417,7 +3417,8 @@
   //  부분: floor(벽·바닥·융단) + 가구마다 기준 줄(base)로 사람과 앞뒤 정렬 · 벽 선반·탁자·걸이 모자, 마네킹, 촛불은 게임에서 그림 · 0줄~2줄 = 벽 · 문 = 아래 가운데 2칸
   const SHOPIN_ART = {"w":22,"h":19,"door":[10,11],"enter":[10.5,16],"parts":[{"k":"floor","sy":0,"w":352,"h":304,"dx":0,"dy":0,"base":null},{"k":"counter","sy":305,"w":87,"h":26,"dx":133,"dy":61,"base":5},{"k":"wardrobe","sy":332,"w":45,"h":40,"dx":17,"dy":40,"base":5},{"k":"booth","sy":373,"w":46,"h":50,"dx":290,"dy":46,"base":6},{"k":"rackA","sy":424,"w":51,"h":31,"dx":15,"dy":97,"base":8},{"k":"rackB","sy":456,"w":51,"h":31,"dx":15,"dy":145,"base":11},{"k":"rackC","sy":488,"w":51,"h":31,"dx":15,"dy":193,"base":14},{"k":"mirror","sy":520,"w":17,"h":35,"dx":304,"dy":94,"base":8},{"k":"hattree","sy":556,"w":14,"h":40,"dx":306,"dy":137,"base":11},{"k":"rackD","sy":597,"w":51,"h":31,"dx":287,"dy":193,"base":14},{"k":"tableL","sy":629,"w":30,"h":31,"dx":81,"dy":166,"base":12},{"k":"tableR","sy":661,"w":30,"h":31,"dx":241,"dy":166,"base":12},{"k":"sidetable","sy":693,"w":16,"h":15,"dx":59,"dy":249,"base":17},{"k":"poufA","sy":709,"w":16,"h":15,"dx":32,"dy":264,"base":17},{"k":"poufB","sy":725,"w":16,"h":15,"dx":92,"dy":266,"base":18},{"k":"hatbox","sy":741,"w":22,"h":28,"dx":291,"dy":252,"base":18},{"k":"plantL","sy":770,"w":22,"h":32,"dx":13,"dy":258,"base":18},{"k":"plantR","sy":803,"w":22,"h":32,"dx":317,"dy":258,"base":18},{"k":"candL","sy":836,"w":16,"h":34,"dx":129,"dy":254,"base":18},{"k":"candR","sy":871,"w":16,"h":34,"dx":209,"dy":254,"base":18}],"shelves":[[103.5,20],[103.5,31],[247.5,20],[247.5,31]],"tableHats":[[95.5,168],[255.5,168]],"treeHats":[[306.0,145.0],[319.0,150.0],[306.0,155.0]],"mannequins":[[6.5,4.8],[15.5,4.8],[6.5,15.8],[15.5,15.8]],"silk":[11,4.05],"candles":[[67.5,10],[72.5,6],[77.5,10],[137.5,10],[142.5,6],[147.5,10],[205.5,10],[210.5,6],[215.5,10],[275.5,10],[280.5,6],[285.5,10]],"floorCandles":[[[136.5,254],[131.5,257],[142.5,257]],[[216.5,254],[211.5,257],[222.5,257]]],"grid":"1111111111111111111111111111111111111111111111111111111111111111111111001011111101001111111100101111110100111110000000000000000011111000000000000000000001111100000000000000011110000000000000000000011000000000000000000001111101100000000110011110000110000000011000011000000000000000000001111100000000000000111110000010000000010000011001101000000001000001111110100000000001111111100010100001000111111111111111DD1111111111"};
   const SHOP_IN = { w: SHOPIN_ART.w, h: SHOPIN_ART.h, enter: SHOPIN_ART.enter }, INZ = 1.5; // 실내는 1.5배 크게
-  const camZ = () => (player.scene === 'inside' ? zoom * INZ : player.scene === 'dungeon' ? zoom * 1.1 : zoom);
+  const shopFitZ = () => Math.min(zoom * INZ, vw / (SHOP_IN.w * TILE + 24), vh / (SHOP_IN.h * TILE + 70)); // 12/10 꾸미기 가게는 방 전체가 한 화면에 (위로 가도 화면이 안 밀림)
+  const camZ = () => (player.scene === 'inside' ? (player.room && player.room.kind !== 'pal' ? shopFitZ() : zoom * INZ) : player.scene === 'dungeon' ? zoom * 1.1 : zoom);
   let SHOP_GRID = null;
   function shopGrid() {
     if (SHOP_GRID) return SHOP_GRID; const { w, h } = SHOP_IN, g = new Uint8Array(w * h);
@@ -3468,9 +3469,8 @@
     if (player.room && player.room.kind === 'pal') { drawPalaceIn(t); return; }
     const R = player.room, RW = R.w * TILE, RH = R.h * TILE, A = SHOPIN_ART, DX = A.door[0] * TILE;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.fillStyle = '#100c14'; ctx.fillRect(0, 0, vw, vh);
-    const z = zoom * INZ, sw = vw / z, sh = vh / z;
-    const camX = Math.round(RW + 64 <= sw ? RW / 2 - sw / 2 : Math.max(-32, Math.min(RW + 32 - sw, player.x - sw / 2)));
-    const camY = Math.round(RH + 120 <= sh ? RH / 2 - sh / 2 : Math.max(-80, Math.min(RH + 40 - sh, player.y - 40 - sh / 2)));
+    const z = shopFitZ(), sw = vw / z, sh = vh / z; // 방 전체가 화면 안 → 카메라 고정 (가운데)
+    const camX = Math.round(RW / 2 - sw / 2), camY = Math.round(RH / 2 - sh / 2 + 16);
     ctx.setTransform(dpr * z, 0, 0, dpr * z, -camX * dpr * z, -camY * dpr * z); skyCam.x = camX; skyCam.y = camY;
     { const gr = ctx.createLinearGradient(0, RH, 0, RH + 70); gr.addColorStop(0, 'rgba(255,236,170,0.5)'); gr.addColorStop(1, 'rgba(255,236,170,0)'); ctx.fillStyle = gr; ctx.fillRect(DX, RH - 4, 2 * TILE, 74); } // 문 밖 빛
     if (ART.x_b_shop_in) palBlit(ctx, ART.x_b_shop_in, A.parts[0], 0, 0); else { ctx.fillStyle = '#8c5832'; ctx.fillRect(0, 0, RW, RH); }
