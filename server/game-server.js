@@ -425,6 +425,7 @@ function nextTo(s, x, y, r = 1.6) { return s.scene === 'ground' && s.x != null &
 // 설치 금지: 제단·포털·저장소 둘레 1칸
 function reservedTile(x, y) {
   const t = world.t[terrAtTile(x, y)]; if (!t) return true;
+  if (palAt(x, y)) return true; // 왕궁 안
   const near = (p) => p && Math.abs(p[0] - x) <= 1 && Math.abs(p[1] - y) <= 1;
   if (near(t.altar) || near(t.portal)) return true;
   for (const n of world.alive()) if (near(portalOf(n))) return true; // 옮긴 하늘 포털 둘레
@@ -547,7 +548,7 @@ function okJumpTarget(s, x, y) {
   if (c) { const p = portalOf(n); if (p && near(p[0] * 32 + 16, (p[1] + 1) * 32 + 16)) return true; if (near(c.x, c.y)) return true; }
   else if (SPAWNS.some((p) => near(p.x, p.y))) return true; // 나라(수도) 없는 사람: 가까운 중립 광장
   if (s.skyFrom && near(s.skyFrom.x, s.skyFrom.y)) return true; // 하늘에서 내려올 때: 올라간 포털 앞
-  if (s.scene === 'inside') { const d = shopDoor(s.room); if ((d && near(d.x, d.y)) || (s.inFrom && near(s.inFrom.x, s.inFrom.y))) return true; } // 가게에서 나올 때: 가게 문 앞
+  if (s.scene === 'inside') { const d = roomDoor(s.room); if ((d && near(d.x, d.y)) || (s.inFrom && near(s.inFrom.x, s.inFrom.y))) return true; } // 가게·왕궁에서 나올 때: 문 앞
   return false;
 }
 // 꾸미기 가게 실내: 방 'shop<광장 번호>' (12×9칸). 문 앞 = 광장 가운데에서 위로 2칸
@@ -555,6 +556,43 @@ const SHOP_W = 14 * 32, SHOP_H = 11 * 32;
 const shopK = (room) => { const m = /^shop(\d{1,3})$/.exec(room || ''); return m && +m[1] < SPAWNS.length ? +m[1] : -1; };
 function shopDoor(room) { const k = shopK(room); return k < 0 ? null : { x: SPAWNS[k].x, y: SPAWNS[k].y - 64, scene: 'ground', room: null }; }
 const nearShopDoor = (room, x, y) => { const d = shopDoor(room); return !!d && x != null && Math.hypot(x - d.x, y - d.y) <= 2.5 * 32; };
+// ---- 왕궁 (나라마다 1개 · 수도 땅 안 · 20×20칸). 성 안뜰은 걸어 다님, 본관 문 → 실내 방 'pal<나라 번호>' (우리 나라·동맹만)
+const PAL = MPRules.PALACE, PAL_W = PAL.inW * 32, PAL_H = PAL.inH * 32;
+const palOf = (nid) => (world.s.pal || {})[nid] || null;
+const palAlive = (nid) => world.alive().some((n) => n.id === nid);
+const palList = () => Object.entries(world.s.pal || {}).filter(([nid]) => palAlive(nid)).map(([nid, p]) => [nid, p.x, p.y, p.lv || 1]);
+const palK = (room) => { const m = /^pal([a-z]{0,2}\d{1,5})$/.exec(room || ''); return m && palOf(m[1]) && palAlive(m[1]) ? m[1] : null; }; // 방 'pal<나라 id>' → 나라 id
+function palDoor(nid) { const p = palOf(nid); return p ? { x: (p.x + PAL.door[0]) * 32 + 32, y: (p.y + PAL.door[1] + 1) * 32 + 16, scene: 'ground', room: null } : null; } // 본관 계단 위 (문 두 칸 사이)
+function palAt(x, y) { for (const [nid, p] of Object.entries(world.s.pal || {})) if (x >= p.x && y >= p.y && x < p.x + PAL.w && y < p.y + PAL.h && palAlive(nid)) return p; return null; } // 칸 좌표
+function palMayEnter(s, nid) { if (s.acc.admin || s.acc.teacher) return true; const n = world.nationOfPlayer(s.token); return !!n && (n.id === nid || world.allyOf(n.id).includes(nid)); }
+function palFits(n, x, y, force) { // 놓을 수 있으면 '' · 아니면 까닭
+  if (!n || !world.t[n.capital]) return '수도가 없어요';
+  if (x < 1 || y < 1 || x + PAL.w >= MAP.width - 1 || y + PAL.h >= MAP.height - 1) return '맵 밖이에요';
+  const t = world.t[n.capital], keep = [[t.altar, 2], [portalOf(n), 1], [storageOf(n), 2]];
+  const mn = mineOf(n.capital); if (mn) keep.push([Array.isArray(mn) ? mn : [mn.x, mn.y], 1]);
+  for (const [q, r] of keep) { if (!q) continue; // 비석·포털·저장소·광산은 왕궁 안뜰(걸어 다니는 칸)에 있어도 됨, 벽·망루 밑은 ✋
+    for (let yy = q[1] - r; yy <= q[1] + r; yy++) for (let xx = q[0] - r; xx <= q[0] + r; xx++) if (xx >= x && yy >= y && xx < x + PAL.w && yy < y + PAL.h && PAL.grid[(yy - y) * PAL.w + (xx - x)] !== '0') return '비석·포털·저장소·광산이 벽 밑에 깔려요'; }
+  for (const [q, r] of keep) if (q && q[0] + r >= x + 6 && q[0] - r <= x + 13 && q[1] + r >= y + 18 && q[1] - r <= y + PAL.h + 3) return '정문 앞을 막아요'; // 정문 통로·계단·문 앞 3칸은 비움
+  for (let yy = y + PAL.h; yy < y + PAL.h + 2; yy++) for (let xx = x + 8; xx < x + 12; xx++) if (!walkableTerrain(tileAt(xx, yy))) return '정문 앞이 물·산이에요';
+  for (const [nid2, p2] of Object.entries(world.s.pal || {})) if (nid2 !== n.id && palAlive(nid2) && x < p2.x + PAL.w + 2 && x + PAL.w + 2 > p2.x && y < p2.y + PAL.h + 2 && y + PAL.h + 2 > p2.y) return '다른 왕궁과 겹쳐요';
+  for (let yy = y; yy < y + PAL.h; yy++) for (let xx = x; xx < x + PAL.w; xx++) {
+    if (!force && world.ownerOf(terrAtTile(xx, yy)) !== n.id) return '우리 나라 땅 안에만 지어요'; // (12/10) 수도 땅만으로는 20×20이 안 들어가는 수도가 많아서 우리 땅 전체
+    if (!walkableTerrain(tileAt(xx, yy))) return '물·산이 있어요';
+    if (!force && world.s.tiles[tileIdx(xx, yy)]) return '설치물이 있어요';
+  }
+  return '';
+}
+function palAuto(n, force) { // 수도 비석 가까운 빈자리 (문 앞이 비석에 가까운 순)
+  const t = n && world.t[n.capital]; if (!t || !t.altar) return null; const [ax, ay] = t.altar, cand = [];
+  for (let y = ay - 34; y <= ay + 14; y++) for (let x = ax - 30; x <= ax + 10; x++) cand.push([x, y, Math.hypot(x + PAL.door[0] + 1 - ax, y + PAL.door[1] + 2 - ay)]);
+  cand.sort((a, b) => a[2] - b[2]);
+  const why = {}; for (const [x, y] of cand) { const w = palFits(n, x, y, force); if (!w) return [x, y]; why[w] = (why[w] || 0) + 1; }
+  palAuto.why = why; return null;
+}
+function palBroadcast() { const msg = JSON.stringify({ t: 'pal', list: palList() }); for (const o of online.values()) if (o.ws.readyState === 1) o.ws.send(msg); }
+const roomOk = (room, x, y) => (shopK(room) >= 0 ? x >= 0 && y >= 0 && x <= SHOP_W && y <= SHOP_H : palK(room) != null ? x >= 0 && y >= 0 && x <= PAL_W && y <= PAL_H : false);
+const roomDoor = (room) => (shopK(room) >= 0 ? shopDoor(room) : palK(room) != null ? palDoor(palK(room)) : null);
+const nearRoomDoor = (room, x, y) => { const d = roomDoor(room); return !!d && x != null && Math.hypot(x - d.x, y - d.y) <= 2.5 * 32; };
 function nearPortal(x, y) { // 하늘 포털(나라 수도 · 주인 없는 수도 후보) 3칸 안
   const near = (p) => p && Math.hypot(p[0] * 32 + 16 - x, p[1] * 32 + 16 - y) <= 3 * 32;
   for (const n of world.alive()) if (near(portalOf(n))) return true;
@@ -646,7 +684,7 @@ wss.on('connection', (ws) => {
       dirty = true;
       // 같은 계정으로 이미 접속 중이면 이전 접속을 끊는다
       for (const o of online.values()) if (o.token === token) o.ws.close(4000, 'replaced');
-      if (acc.scene === 'inside') { const d = acc.inFrom || shopDoor(acc.room) || spawnPos(token); Object.assign(acc, { x: d.x, y: d.y, scene: 'ground', room: null }); }
+      if (acc.scene === 'inside') { const d = acc.inFrom || roomDoor(acc.room) || spawnPos(token); Object.assign(acc, { x: d.x, y: d.y, scene: 'ground', room: null }); }
       if (acc.scene === 'dungeon') { const d = acc.dgFrom || capitalPos(acc, token) || spawnPos(token); Object.assign(acc, { x: d.x, y: d.y, scene: 'ground', room: null, dgFrom: null }); } // 던전에서 끊겼으면 비석 앞
       s = { id: nextId++, ws, token, acc, x: acc.x, y: acc.y, dir: 1, moving: 0, scene: acc.scene || 'ground', room: acc.room || null, lastMove: Date.now(), known: new Set() };
       online.set(s.id, s);
@@ -658,7 +696,7 @@ wss.on('connection', (ws) => {
         t: 'welcome', _d: markDay(acc), xp: acc.xp | 0, xpLife: acc.xpDay && acc.xpDay.day === gameDayKey() ? acc.xpDay.life : 0, admin: !!acc.admin, chp: Object.fromEntries(Object.entries(world.s.chp || {}).map(([k, v]) => [k, Math.round(v)])), tune: state.tune, recipes: state.recipes, texts: state.texts, bgm: bgmMsg(), id: s.id, token, name: acc.name, nameSet: !!acc.nameSet, renamesLeft: NAME_CHANGES - (acc.renames || 0), pos: jailed(acc) ? jailPos(acc, token) : acc.x == null ? null : { x: acc.x, y: acc.y, scene: s.scene, room: s.room }, carry: acc.carry || null, red: acc.arrestStack | 0, jailUntil: jailed(acc) ? acc.jailUntil : 0,
         chat: nat ? (state.chats['nation:' + nat.id] || []).slice(-30) : [], emotes: EMOTES, wander: state.wander.map(({ token, ...r }) => r), board: boardPub(),
         view: nat ? world.view(nat.id, token) : null, fog: nationFog(token), owners: world.s.owner, nations: pubNations(), testMode: testMode(), foundingOpen: foundingOpen(), notice: state.notice || null,
-        frags: fragList(), myFrags: myFrags(acc), side: acc.side || null, hp: acc.hp ?? NUM.pvp.hp, loot: [...LOOT.values()], picked: Object.entries(world.s.picked || {}).filter(([, t]) => MPRules.stillPicked(t, now())).map(([i]) => +i), bits: [...BIT_AT].filter(([, t]) => MPRules.bitGone(t, now())).map(([i, t]) => [i, now() - t]), rest: [...ROCK_AT].filter(([, t]) => now() - t < MPRules.MINE_REST).map(([i, t]) => [i, now() - t]), job: acc.job || null, jobStage: MPRules.jobStage(acc), title: acc.title || null, titles: MPRules.jobTitles(acc), tools: toolKinds(acc.inv), inv: acc.inv, can: acc.can ?? MPRules.GARDEN.canMax, skills: acc.skills || {}, slots: acc.slots || [null, null], mana: Math.min(MPRules.MANA.max, (acc.mana ?? MPRules.MANA.max) + (Date.now() - (acc.manaAt || 0)) / 1000 * MPRules.MANA.rate), pcoin: acc.pcoin || 0, hats: acc.hats || {}, bag: MPRules.invCounts(acc.inv), roomEdits: state.roomEdits, groundEdits: state.groundEdits, clock: clockMsg(), battles: world.publicBattles(), mines: world.s.mines, tiles: world.s.tiles, chopped: Object.keys(world.s.chopped).map(Number), dug: Object.keys(world.s.dug || {}).map(Number), weapons: acc.weapons || {}, weapon: acc.weapon || null, startDay: gameClock().day, traps: nat ? trapsOf(nat.id) : [], stun: Math.max(0, (acc.stunUntil || 0) - Date.now()),
+        frags: fragList(), myFrags: myFrags(acc), side: acc.side || null, hp: acc.hp ?? NUM.pvp.hp, loot: [...LOOT.values()], picked: Object.entries(world.s.picked || {}).filter(([, t]) => MPRules.stillPicked(t, now())).map(([i]) => +i), bits: [...BIT_AT].filter(([, t]) => MPRules.bitGone(t, now())).map(([i, t]) => [i, now() - t]), rest: [...ROCK_AT].filter(([, t]) => now() - t < MPRules.MINE_REST).map(([i, t]) => [i, now() - t]), job: acc.job || null, jobStage: MPRules.jobStage(acc), title: acc.title || null, titles: MPRules.jobTitles(acc), tools: toolKinds(acc.inv), inv: acc.inv, can: acc.can ?? MPRules.GARDEN.canMax, skills: acc.skills || {}, slots: acc.slots || [null, null], mana: Math.min(MPRules.MANA.max, (acc.mana ?? MPRules.MANA.max) + (Date.now() - (acc.manaAt || 0)) / 1000 * MPRules.MANA.rate), pcoin: acc.pcoin || 0, hats: acc.hats || {}, bag: MPRules.invCounts(acc.inv), roomEdits: state.roomEdits, groundEdits: state.groundEdits, clock: clockMsg(), battles: world.publicBattles(), mines: world.s.mines, pal: palList(), tiles: world.s.tiles, chopped: Object.keys(world.s.chopped).map(Number), dug: Object.keys(world.s.dug || {}).map(Number), weapons: acc.weapons || {}, weapon: acc.weapon || null, startDay: gameClock().day, traps: nat ? trapsOf(nat.id) : [], stun: Math.max(0, (acc.stunUntil || 0) - Date.now()),
       });
       if (nat && nat.king === token && nat.kingName !== acc.name) { nat.kingName = acc.name; broadcastOwners(); } // 접속할 때마다 모두에게 나라 정보를 다시 보내지 않음 (전송량 절약)
       return;
@@ -675,7 +713,7 @@ wss.on('connection', (ws) => {
         if (scene === 'dungeon' || s.scene === 'dungeon') { // 던전: 서버가 넣고(dgEnter) 빼 줌(dgLeave) · 벽 칸 ✋
           const D = DGI.get(dgTid(s.room)), bad = scene !== 'dungeon' || s.scene !== 'dungeon' || room !== s.room || !D || x < 0 || y < 0 || x >= DG.N * 32 || y >= DG.N * 32 || MPRules.dgCell(D.M, Math.floor(x / 32), Math.floor(y / 32)) === 1;
           if (bad && s.x != null) { send(ws, { t: 'warp', pos: { x: s.x, y: s.y, scene: s.scene, room: s.room } }); return; } }
-        if (scene === 'inside' && (shopK(room) < 0 || x < 0 || y < 0 || x > SHOP_W || y > SHOP_H)) { if (s.x == null) placeAt(s, capitalPos(s.acc, s.token) || spawnPos(s.token)); else send(ws, { t: 'warp', pos: { x: s.x, y: s.y, scene: s.scene, room: s.room } }); return; } // 가게 방 이름·크기 확인
+        if (scene === 'inside' && !roomOk(room, x, y)) { if (s.x == null) placeAt(s, capitalPos(s.acc, s.token) || spawnPos(s.token)); else send(ws, { t: 'warp', pos: { x: s.x, y: s.y, scene: s.scene, room: s.room } }); return; } // 가게 방 이름·크기 확인
         const sameArea = scene === s.scene && room === s.room, roomMoved = scene === 'sky' && s.scene === 'sky' && room !== s.room; // 하늘섬: 걸어서 다른 방으로
         // 훔친 걸 들고 있으면 포털·워프·순간이동 불가 (걸어서 가져가야 함)
         if (s.acc.carry && s.x != null && !roomMoved && (scene !== s.scene || room !== s.room || Math.hypot(x - s.x, y - s.y) > 160)) { send(ws, { t: 'pos', x: s.x, y: s.y, text: '훔친 걸 든 동안 ➔ 포털 · 순간이동 ✋ · 걸어서 우리 저장소로' }); return; }
@@ -684,11 +722,12 @@ wss.on('connection', (ws) => {
         const free = testMode() || s.acc.admin;
         const jump = sameArea && s.x != null && Math.hypot(x - s.x, y - s.y) > MAX_SPEED * dt + 64;
         if (jump && !free && !(scene === 'ground' && okJumpTarget(s, x, y))) { send(ws, { t: 'pos', x: s.x, y: s.y }); return; }
+        if (scene === 'inside' && s.scene !== 'inside' && palK(room) != null && !palMayEnter(s, palK(room))) { send(ws, { t: 'err', text: '🏰 다른 나라 왕궁은 못 들어가요' }); send(ws, { t: 'warp', pos: { x: s.x, y: s.y, scene: s.scene, room: s.room } }); return; } // 왕궁: 우리 나라·동맹만
         if (!free && s.x == null && scene === 'inside') { placeAt(s, capitalPos(s.acc, s.token) || spawnPos(s.token)); return; } // 가게 안에서 시작 ✋
         if (!free && scene === 'inside' && s.scene === 'inside' && room !== s.room) { send(ws, { t: 'warp', pos: { x: s.x, y: s.y, scene: s.scene, room: s.room } }); return; } // 가게 → 다른 가게 바로 ✋
         if (!free && s.x == null && scene === 'ground' && !okJumpTarget(s, x, y)) { placeAt(s, capitalPos(s.acc, s.token) || spawnPos(s.token)); return; } // 처음 자리: 집·광장에서만 시작
         if (!free && s.x != null && scene !== s.scene) { // 땅 ↔ 하늘
-          if (scene === 'inside' && (s.scene !== 'ground' || !nearShopDoor(room, s.x, s.y))) { send(ws, { t: 'warp', pos: { x: s.x, y: s.y, scene: s.scene, room: s.room } }); return; } // 가게 문 앞에서만 들어감
+          if (scene === 'inside' && (s.scene !== 'ground' || !nearRoomDoor(room, s.x, s.y))) { send(ws, { t: 'warp', pos: { x: s.x, y: s.y, scene: s.scene, room: s.room } }); return; } // 가게 문 앞에서만 들어감
           if (scene === 'sky' && (s.scene !== 'ground' || room !== 'temple' || !nearPortal(s.x, s.y))) { send(ws, { t: 'warp', pos: { x: s.x, y: s.y, scene: s.scene, room: s.room } }); return; } // 포털 앞에서만 하늘 신전으로
           if (scene === 'ground' && !okJumpTarget(s, x, y)) { placeAt(s, capitalPos(s.acc, s.token) || spawnPos(s.token)); return; } // 내려올 땐 올라간 자리·집으로
         }
@@ -958,6 +997,7 @@ wss.on('connection', (ws) => {
         if (m.t === 'fillCan') { if (!needTool(s, 'can')) return; const wet = tileAt(x, y) === TT.WATER || (e && (e.k === 'water' || e.canal)); if (!wet) return send(ws, { t: 'err', text: '물가에서 채워요' }); s.acc.can = G.canMax; dirty = true; return send(ws, { t: 'can', n: s.acc.can, text: `💧 물뿌리개를 가득 채웠어요 (${G.canMax}번)` }); }
         const n = world.nationOfPlayer(s.token);
         if (m.t === 'hole') { // 삽: 빈 풀밭을 파서 구덩이 (묘목은 구덩이에만) · 구덩이에 다시 R = 메우기
+          if (palAt(x, y)) return send(ws, { t: 'err', text: '🏰 왕궁 안에서는 못 파요' });
           if (!needTool(s, 'shovel')) return send(ws, { t: 'err', text: '삽을 손에 들어요' });
           if (zoneOf(s) === 1 || zoneAt(x, y) === 1) return send(ws, { t: 'err', text: NO_BUILD });
           if (now() - (s.lastTill || 0) < 450) return;
@@ -976,6 +1016,7 @@ wss.on('connection', (ws) => {
         }
         if (!n && !(m.t === 'water' && e && e.k === 'sapling')) return send(ws, { t: 'err', text: '나라가 있어야 밭을 가꿀 수 있어요' });
         if (m.t === 'till') {
+          if (palAt(x, y)) return send(ws, { t: 'err', text: '🏰 왕궁 안에서는 못 일궈요' });
           if (!needTool(s, 'hoe')) return send(ws, { t: 'err', text: '괭이가 있어야 해요 · 작업대에서 만들어요' });
           if (now() - (s.lastTill || 0) < G.tillSec * 800) return;
           if (world.ownerOf(terrAtTile(x, y)) !== n.id) return send(ws, { t: 'err', text: '우리 나라 땅에서만 일굴 수 있어요' });
@@ -1893,7 +1934,7 @@ setInterval(() => { landSnap(); for (const o of online.values()) if (o.acc && o.
 }, 60e3).unref(); // 플레이 시간 (분)
 function broadcastOwners() {
   logOwners();
-  const msg = JSON.stringify({ t: 'owners', owners: world.s.owner, nations: pubNations(), battles: world.publicBattles(), mines: world.s.mines, gone: Object.keys(world.s.gone).map(Number) });
+  const msg = JSON.stringify({ t: 'owners', owners: world.s.owner, nations: pubNations(), battles: world.publicBattles(), mines: world.s.mines, pal: palList(), gone: Object.keys(world.s.gone).map(Number) });
   for (const o of online.values()) if (o.ws.readyState === 1) o.ws.send(msg);
 }
 function sendViews(nids) {
@@ -1945,7 +1986,7 @@ const myFrags = (acc) => Object.keys(acc.frags || {}).map(Number);
 const boardPub = () => (state.board || []).map(({ tok, nat, ...r }) => r);
 function broadcastBoard() { const msg = JSON.stringify({ t: 'board', posts: boardPub() }); for (const o of online.values()) if (o.ws.readyState === 1) o.ws.send(msg); }
 function skyNow() { const k = state.sky; if (!k) return null; return { h: ((k.h + (Date.now() - k.at) / 3600e3 * (k.speed || 0)) % 24 + 24) % 24, speed: k.speed || 0 }; } // 관리자가 정한 하늘 시간 (보기용 · 배속)
-function clockMsg() { const c = gameClock(); return { t: 'clock', sky: skyNow(), manual: !!c.manual, frags: fragList(), day: c.day, slot: c.slot, weather: curWeather(), doomDay: doomDay(), lastDay: LAST_DAY, gone: Object.keys(world.s.gone).map(Number) }; }
+function clockMsg() { const c = gameClock(); return { t: 'clock', mood: state.mood == null ? 2 : state.mood, sky: skyNow(), manual: !!c.manual, frags: fragList(), day: c.day, slot: c.slot, weather: curWeather(), doomDay: doomDay(), lastDay: LAST_DAY, gone: Object.keys(world.s.gone).map(Number) }; }
 function onEnter(c) {
   // (예전 영역전 13시·22시 전투 처리는 없앰 → 수정 공격으로 바뀜)
   // 멸망 선포: 선포일 점심에 공지만 (마지막 날 몬스터 레이드 예고)
@@ -2145,6 +2186,7 @@ async function adminOp(m) {
       for (const [k, o] of Object.entries(t.magic || {})) if (MPRules.MAGIC[k] && o) { const e = {}; if (o.cd !== '' && o.cd != null && isFinite(o.cd)) e.cd = Math.max(0, Math.min(3600, +o.cd)); if (o.mp !== '' && o.mp != null && isFinite(o.mp)) e.mp = Math.max(0, Math.min(100, +o.mp)); if (Object.keys(e).length) out.magic[k] = e; }
       state.tune = out; MPRules.applyTune(out); dirty = true; const msg = JSON.stringify({ t: 'tune', tune: out }); for (const o of online.values()) if (o.ws.readyState === 1) o.ws.send(msg); return { ok: true }; }
     case 'skyGet': return { ok: true, sky: skyNow() };
+    case 'mood': { if (m.lv != null) { state.mood = Math.max(0, Math.min(3, m.lv | 0)); dirty = true; const msg = JSON.stringify(clockMsg()); for (const o of online.values()) if (o.ws.readyState === 1) o.ws.send(msg); } return { ok: true, mood: state.mood == null ? 2 : state.mood }; } // 화면 분위기 0~3
     case 'dgSet': { // 던전 수정 체력 정하기 (선생님 · 시험용) · 비석 목록
       if (m.terr != null) { const tid = m.terr | 0; if (!world.ownerOf(tid)) return { ok: false, err: '주인 없는 땅' }; world.s.dgh = world.s.dgh || {}; const hp = Math.max(1, Math.min(dgMax(tid), +m.hp || 1)); if (hp >= dgMax(tid)) delete world.s.dgh[tid]; else world.s.dgh[tid] = hp; dirty = true; dgSend(tid, { t: 'dgHp', hp: Math.round(dgHp(tid)), max: dgMax(tid) }); }
       return { ok: true, steles: world.alive().map((n) => ({ nation: n.name, steles: stelesOf(n.id).map((t) => ({ terr: t, name: world.t[t].name, hp: Math.round(dgHp(t)), max: dgMax(t), cap: n.capital === t })) })) }; }
@@ -2275,6 +2317,19 @@ async function adminOp(m) {
       const a = ent[1]; if (m.lv != null) a.xp = MPRules.xpTotal(Math.max(1, Math.min(MPRules.LEVEL.max, m.lv | 0))); else a.xp = Math.max(0, (a.xp | 0) + (m.n | 0));
       dirty = true; return { ok: true, xp: a.xp, lv: MPRules.levelOf(a.xp) };
     }
+    case 'palSet': { // 12/10 왕궁 놓기 (관리자 · 시험용): nation(번호·이름), x·y 없으면 수도 비석 가까이 자동
+      const n = world.alive().find((q) => q.id === String(m.nation) || q.name === String(m.nation || '')); if (!n) return { ok: false, err: '그 나라가 없어요' };
+      let x = m.x, y = m.y;
+      if (x == null || y == null) { const q = palAuto(n, !!m.force); if (!q) return { ok: false, err: '우리 땅에 20×20 빈자리가 없어요', why: palAuto.why }; [x, y] = q; }
+      else { x |= 0; y |= 0; const why = palFits(n, x, y, !!m.force); if (why) return { ok: false, err: why }; }
+      world.s.pal = world.s.pal || {}; world.s.pal[n.id] = { x, y, lv: 1, at: now() };
+      for (let yy = y; yy < y + PAL.h; yy++) for (let xx = x; xx < x + PAL.w; xx++) { const i = tileIdx(xx, yy); if (world.s.tiles[i]) { delete world.s.tiles[i]; sendTile(i); } if (world.s.traps[i]) delete world.s.traps[i]; }
+      dirty = true; palBroadcast(); return { ok: true, nation: n.name, x, y, door: palDoor(n.id) };
+    }
+    case 'palDel': { const n = world.alive().find((q) => q.id === String(m.nation) || q.name === String(m.nation || '')); if (!n || !palOf(n.id)) return { ok: false, err: '왕궁이 없어요' };
+      for (const o of online.values()) if (o.scene === 'inside' && o.room === 'pal' + n.id) placeAt(o, palDoor(n.id));
+      delete world.s.pal[n.id]; dirty = true; palBroadcast(); return { ok: true }; }
+    case 'palList': return { ok: true, list: palList() };
     case 'setJob': { // 전직 (관리자)
       const ent = Object.entries(state.accounts).find(([, a]) => a.name === String(m.name || '')); if (!ent) return { ok: false, err: '그 학생이 없어요' };
       const [jk, sk] = String(m.job || '').split(':'), job = MPRules.isJob(jk) ? jk : null, st = job ? Math.max(1, Math.min(3, (sk | 0) || 1)) : 0;

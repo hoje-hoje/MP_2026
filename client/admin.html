@@ -146,6 +146,17 @@ main > .wide, main > .danger-zone { column-span: all; }
       <span class="muted" id="skyNow"></span>
     </div>
     <p class="muted">하늘·밤 어둠·빛만 바뀌어요 (일차·날씨는 그대로). 확인용이에요. 끝나면 꼭 '실제 시간으로'.</p>
+    <div class="row" id="palRow"><b>🏰 왕궁 (시험)</b>
+      <label>나라 이름 <input id="palNat" type="text" style="width:140px" placeholder="예: 고구려"></label>
+      <button id="palAuto" type="button" class="primary">우리 땅에 놓기</button>
+      <button id="palForce" type="button" title="땅 주인 상관없이 수도 비석 가까이">억지로 놓기</button>
+      <button id="palDel" type="button">지우기</button>
+      <span class="muted" id="palMsg"></span>
+    </div>
+    <div class="row" id="moodRow"><b>🎨 화면 분위기</b>
+      <label><select id="moodLv"><option value="0">0 · 밝게 (원래 색)</option><option value="1">1 · 조금 차분</option><option value="2">2 · 좀비고처럼 (추천)</option><option value="3">3 · 더 어둡게</option></select></label>
+      <span class="muted" id="moodNow"></span>
+    </div>
     <div class="row"><label>레이드 예고일 <select id="ckDoom"></select></label><span class="muted" id="ckWaves"></span></div>
     <p class="muted">앞으로 이동하면 그 사이의 일이 차례대로 일어나요 (예고일 점심 → 마지막 날 레이드 예고 공지). 뒤로 이동하면 다시 일어나지 않아요. <b>🌍 맵 초기화</b> = 베인 나무·뜯은 풀꽃·설치물·덫을 처음으로.</p>
   </section>
@@ -944,6 +955,12 @@ main > .wide, main > .danger-zone { column-span: all; }
   fetch('/admin/api', { method: 'POST', body: JSON.stringify({ key: key(), op: 'skyGet' }) }).then((r) => r.json()).then((j) => { cur = j.sky || null; got = Date.now(); paint(); }).catch(() => {});
 })();
 </script>
+<script>(function () { const key = () => { try { return sessionStorage.getItem('mpAdminKey') || ''; } catch (e) { return ''; } }, $ = (i) => document.getElementById(i);
+  const call = (op, o) => fetch('/admin/api', { method: 'POST', body: JSON.stringify(Object.assign({ key: key(), op, nation: $('palNat').value.trim() }, o)) }).then((r) => r.json()).then((j) => { $('palMsg').textContent = j.ok ? (op === 'palDel' ? '지웠어요' : `놓았어요 · ${j.nation} (${j.x}, ${j.y})`) : '✋ ' + (j.err || '안 돼요') + (j.why ? ' · ' + Object.entries(j.why).map(([k, v]) => k + ' ' + v).join(', ') : ''); }).catch(() => { $('palMsg').textContent = '✋ 연결 안 됨'; });
+  $('palAuto').onclick = () => call('palSet', {}); $('palForce').onclick = () => call('palSet', { force: true }); $('palDel').onclick = () => call('palDel', {}); })();</script>
+<script>(function () { const key = () => { try { return sessionStorage.getItem('mpAdminKey') || ''; } catch (e) { return ''; } }, sel = document.getElementById('moodLv'), now = document.getElementById('moodNow');
+  const call = (o) => fetch('/admin/api', { method: 'POST', body: JSON.stringify(Object.assign({ key: key(), op: 'mood' }, o)) }).then((r) => r.json()).then((j) => { if (j && j.mood != null) { sel.value = String(j.mood); now.textContent = '지금 ' + j.mood + '단계 · 모든 사람 화면에 바로'; } }).catch(() => {});
+  sel.onchange = () => call({ lv: +sel.value }); call({}); addEventListener('adminlogin', () => call({})); })();</script>
 <script>document.getElementById('ckWeather').addEventListener('change', async (e) => { let key = ''; try { key = sessionStorage.getItem('mpAdminKey') || ''; } catch (er) {} await fetch('/admin/api', { method: 'POST', body: JSON.stringify({ key, op: 'weather', w: e.target.value }) }); });</script>
 <script src="/rules.js"></script>
 <script src="/magicfx.js"></script>

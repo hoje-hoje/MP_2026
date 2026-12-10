@@ -176,6 +176,7 @@
       if (ms) { clearTrees(ms[0], ms[1], 1); nodes.push({ id: t.id, t, tx: ms[0], ty: ms[1], dx: ms[0], dy: ms[1], get x() { return this.tx * TILE + 16; }, get y() { return this.ty * TILE + 24; } }); }
     }
     placeBuildings();
+    if (PAL_PENDING) { const l = PAL_PENDING; PAL_PENDING = null; applyPalaces(l); }
   }
   // 건물 그림 (닌자 어드벤처 CC0, assets/na/bld): 중립 광장 = 꾸미기 가게 + 집 두 채, 몬스터 지역 = 이끼 낀 폐가
   // 안 부서지는 장식. 아래 두 줄만 막고(지붕 뒤로는 지나감), 서버는 벽 충돌을 따로 안 봄
@@ -446,7 +447,7 @@
     g.fillStyle = 'rgba(80,60,40,0.55)'; ell(g, x, y - 6, 12, 5);
     g.fillStyle = '#c9c2b6'; for (let k = -2; k <= 2; k++) { g.beginPath(); g.moveTo(x + k * 5 - 2, y - 4); g.lineTo(x + k * 5, y - 12); g.lineTo(x + k * 5 + 2, y - 4); g.fill(); }
   }
-  const BLD = ['barn', 'shop', 'shop_out', 'shop_in', 'house', 'ruin_a', 'ruin_b', 'ruin_c', 'barrel', 'crate']; // 건물 그림 (assets/na/bld · 닌자 어드벤처 CC0)
+  const BLD = ['palace', 'palace_in', 'barn', 'shop', 'shop_out', 'shop_in', 'house', 'ruin_a', 'ruin_b', 'ruin_c', 'barrel', 'crate']; // 건물 그림 (assets/na/bld · 닌자 어드벤처 CC0)
   const BENCH_DX = -100; // 제작대: 저장소 왼쪽 (픽셀)
   let BENCH_CV = null;
   function benchArt() { if (BENCH_CV) return BENCH_CV; const c = document.createElement('canvas'); c.width = 22; c.height = 20; const g = c.getContext('2d'), R = (col, x, y, w, h) => { g.fillStyle = col; g.fillRect(x, y, w, h); };
@@ -3016,6 +3017,94 @@
     if (v >= 10) { const d = R.doors[v - 10]; if (d.to === 'ground') descend(); else if (!skyLinked(R, d)) enterRoom(d.to, R.id); }
   }
 
+  // ------------------------------------------------------------ 왕궁 (나라마다 1개 · 20×20칸). 성 안뜰은 걸어 다님 · 본관 문 → 실내 'pal<나라>' (우리 나라·동맹)
+  // 그림 = assets/na/bld/palace.png (부분: 바닥 · 뒤 · 본관 · 옆벽 · 앞). 부분마다 '기준 줄'로 사람과 앞뒤를 정함 (16px 그림 → 2배)
+  const PAL_ART = {"w":20,"h":20,"parts":[{"k":"floor","sy":0,"w":256,"h":256,"dx":32,"dy":64,"base":null},{"k":"back","sy":257,"w":318,"h":78,"dx":1,"dy":2,"base":5},{"k":"keep","sy":336,"w":134,"h":144,"dx":93,"dy":-32,"base":7},{"k":"sides","sy":481,"w":320,"h":164,"dx":0,"dy":74,"base":5},{"k":"south","sy":646,"w":318,"h":75,"dx":1,"dy":229,"base":19}],"flags":[[32,23],[288,23],[120,243],[200,243],[32,245],[288,245],[160,-33]],"torch":[[138,274],[181,274]],"brazier":[[7,7],[12,7]],"glow":[[72,53],[248,53],[114,83],[206,83],[160,19]]};
+  const PALIN_ART = {"w":18,"h":13,"parts":[{"k":"floor","sy":0,"w":288,"h":240,"dx":0,"dy":-32,"base":null},{"k":"throne","sy":241,"w":44,"h":47,"dx":122,"dy":16,"base":4},{"k":"pil0","sy":289,"w":18,"h":58,"dx":79,"dy":52,"base":7},{"k":"pil1","sy":348,"w":18,"h":58,"dx":191,"dy":52,"base":7},{"k":"pil2","sy":407,"w":18,"h":58,"dx":79,"dy":100,"base":10},{"k":"pil3","sy":466,"w":18,"h":58,"dx":191,"dy":100,"base":10},{"k":"table","sy":525,"w":44,"h":28,"dx":18,"dy":98,"base":8},{"k":"shelfL","sy":554,"w":30,"h":35,"dx":17,"dy":29,"base":4},{"k":"knightR","sy":590,"w":18,"h":38,"dx":239,"dy":25,"base":4},{"k":"bin","sy":629,"w":16,"h":22,"dx":240,"dy":104,"base":8},{"k":"plantL","sy":652,"w":19,"h":27,"dx":15,"dy":164,"base":12},{"k":"plantR","sy":680,"w":19,"h":27,"dx":255,"dy":164,"base":12},{"k":"knightL2","sy":708,"w":18,"h":38,"dx":15,"dy":137,"base":11},{"k":"knightR2","sy":747,"w":18,"h":38,"dx":255,"dy":137,"base":11}],"banners":[[112,9],[176,9]],"brazier":[[5,3],[12,3]],"sconce":[[63,22],[223,22]],"enter":[8.5,11],"table":[1,6,3,7],"bin":[15,7],"throne":[8,3]};
+  { let y = 0; for (const A of [PAL_ART, PALIN_ART]) { y = 0; for (const q of A.parts) { q.sy = y; y += q.h + 1; } } } // 그림 안 세로 위치
+  const PALACES = new Map(); let PAL_PENDING = null; // nid → { nid, x, y, lv, save }
+  function applyPalaces(list) {
+    if (!Array.isArray(list)) return;
+    if (!W || !solid || solid.length !== W * H) { PAL_PENDING = list; return; }
+    const want = new Map(list.map(([nid, x, y, lv]) => [nid, { nid, x, y, lv }])); let ch = false;
+    for (const [nid, p] of PALACES) { const q = want.get(nid); if (q && q.x === p.x && q.y === p.y) { p.lv = q.lv; want.delete(nid); continue; } palUnset(p); PALACES.delete(nid); ch = true; }
+    for (const p of want.values()) { palSet(p); PALACES.set(p.nid, p); ch = true; }
+    if (ch) invalidateChunks();
+  }
+  function palSet(p) { const G = MPRules.PALACE; p.save = [];
+    for (let y = 0; y < G.h; y++) for (let x = 0; x < G.w; x++) { const tx = p.x + x, ty = p.y + y; if (tx < 0 || ty < 0 || tx >= W || ty >= H) continue; const i = ty * W + tx; p.save.push([i, solid[i], noTree[i]]); if (G.grid[y * G.w + x] !== '0') solid[i] = 1; noTree[i] = 1; } } // 안뜰 칸은 원래대로 (비석·저장소가 안뜰에 있을 수 있음)
+  function palUnset(p) { for (const [i, s0, n0] of p.save || []) { solid[i] = s0; noTree[i] = n0; } }
+  const palAtTile = (tx, ty) => { for (const p of PALACES.values()) if (tx >= p.x && ty >= p.y && tx < p.x + MPRules.PALACE.w && ty < p.y + MPRules.PALACE.h) return p; return null; };
+  const palDoorAt = (tx, ty) => { const p = palAtTile(tx, ty), G = MPRules.PALACE; return p && G.grid[(ty - p.y) * G.w + (tx - p.x)] === '2' ? p : null; };
+  const palMay = (nid) => MY_ADMIN || nid === MY_NID || !!(myView && (myView.allies || []).some((a) => a.id === nid));
+  function palDark(c, k = 0.62) { const n = parseInt(c.slice(1), 16); return `rgb(${((n >> 16) & 255) * k | 0},${((n >> 8) & 255) * k | 0},${(n & 255) * k | 0})`; }
+  function palBlit(g, im, q, ox, oy) { if (!im) return; const pv = g.imageSmoothingEnabled; g.imageSmoothingEnabled = false; g.drawImage(im, 0, q.sy, q.w, q.h, ox + q.dx * 2, oy + q.dy * 2, q.w * 2, q.h * 2); g.imageSmoothingEnabled = pv; }
+  function palFlag(g, x, y, col, t, seed) { // 성 깃발: 깃대 + 나라 색 천 (펄럭)
+    g.fillStyle = '#141b1b'; g.fillRect(x - 2, y - 34, 4, 36); g.fillStyle = '#a3754e'; g.fillRect(x - 1, y - 33, 2, 34); g.fillStyle = '#ffc85c'; g.fillRect(x - 2, y - 38, 4, 4);
+    const dk = palDark(col);
+    for (let c = 0; c < 5; c++) { const oy = Math.round(Math.sin(t * 5 + seed + c * 0.9) * c * 0.6) * 2, h = 16 - c * 2;
+      g.fillStyle = '#141b1b'; g.fillRect(x + 2 + c * 4, y - 34 + oy - 2, 4, h + 4); g.fillStyle = c % 2 ? dk : col; g.fillRect(x + 2 + c * 4, y - 34 + oy, 4, h); }
+  }
+  function palBrazier(g, X, Y, t, seed) { // 돌 화로 + 불 (밤에 빛)
+    g.fillStyle = 'rgba(20,16,30,0.3)'; ell(g, X, Y + 2, 14, 5);
+    g.fillStyle = '#141b1b'; g.fillRect(X - 13, Y - 22, 26, 8); g.fillRect(X - 7, Y - 15, 14, 16);
+    g.fillStyle = '#8d977f'; g.fillRect(X - 11, Y - 20, 22, 4); g.fillStyle = '#5f7160'; g.fillRect(X - 5, Y - 14, 10, 13); g.fillStyle = '#b5b1a9'; g.fillRect(X - 11, Y - 20, 22, 1);
+    pxFire(g, X, Y - 20, 2.4, 7, 2, t, seed); addLight(g, X, Y - 30, 'd_torch');
+  }
+  function palPart(p, q, t) { // 땅 위 왕궁 부분 하나 (깊이 정렬용 물체)
+    const ox = p.x * TILE, oy = p.y * TILE, col = natColor(p.nid);
+    return { x: ox + 10 * TILE, y: oy + q.base * TILE, draw: (g) => { palBlit(g, ART.x_b_palace, q, ox, oy);
+      const F = PAL_ART.flags, L = (i, r) => addLight(g, ox + PAL_ART.glow[i][0] * 2, oy + PAL_ART.glow[i][1] * 2, 'candles', { r, a: 0.75 });
+      if (q.k === 'back') { palFlag(g, ox + F[0][0] * 2, oy + F[0][1] * 2, col, t, 1); palFlag(g, ox + F[1][0] * 2, oy + F[1][1] * 2, col, t, 2); L(0, 80); L(1, 80); }
+      else if (q.k === 'keep') { palFlag(g, ox + F[6][0] * 2, oy + F[6][1] * 2 + 4, col, t, 3); L(2, 70); L(3, 70); L(4, 90); }
+      else if (q.k === 'south') { for (let i = 2; i < 6; i++) palFlag(g, ox + F[i][0] * 2, oy + F[i][1] * 2, col, t, i + 3);
+        for (const [i, [tx, ty]] of PAL_ART.torch.entries()) { pxFire(g, ox + tx * 2, oy + ty * 2 + 4, 1.4, 5, 2, t, 40 + i); addLight(g, ox + tx * 2, oy + ty * 2 - 4, 'd_torch'); } } } };
+  }
+  function palSeen(p, x0, x1, y0, y1) { return (p.x + 20) * TILE > x0 && p.x * TILE < x1 && (p.y + 20) * TILE > y0 && (p.y - 4) * TILE < y1; }
+  function drawPalaceFloors(x0, x1, y0, y1) { for (const p of PALACES.values()) if (palSeen(p, x0, x1, y0, y1)) palBlit(ctx, ART.x_b_palace, PAL_ART.parts[0], p.x * TILE, p.y * TILE); }
+  function pushPalaceParts(list, x0, x1, y0, y1, t) {
+    for (const p of PALACES.values()) { if (!palSeen(p, x0, x1, y0, y1)) continue;
+      for (const q of PAL_ART.parts) if (q.base != null) list.push(palPart(p, q, t));
+      for (const [i, [bx, by]] of PAL_ART.brazier.entries()) list.push({ x: (p.x + bx) * TILE + 16, y: (p.y + by) * TILE + 28, draw: (g, X, Y) => palBrazier(g, X, Y, t, i * 7) });
+      const nm = natName(p.nid); if (palSeen(p, x0 + 200, x1 - 200, y0, y1 - 100)) list.push({ x: (p.x + 10) * TILE, y: (p.y + 19) * TILE + 30, draw: (g) => sign(g, (p.x + 10) * TILE, (p.y + 20) * TILE + 30, p.nid === MY_NID ? '우리 왕궁' : `${nm} 왕궁`) }); }
+  }
+  let PALIN_GRID = null;
+  function palaceRoom(nid) {
+    const G = MPRules.PALACE;
+    if (!PALIN_GRID) { PALIN_GRID = new Uint8Array(G.inW * G.inH); for (let i = 0; i < PALIN_GRID.length; i++) { const c = G.inGrid[i]; PALIN_GRID[i] = c === 'D' ? 10 : +c; } }
+    const sprites = [], PROP = { table: 'table', bin: 'bin', throne: 'throne' };
+    for (const q of PALIN_ART.parts) if (q.base != null) sprites.push({ x: (q.dx + q.w / 2) * 2, y: q.base * TILE - 2, prop: PROP[q.k] ? { pal: PROP[q.k] } : null, draw: (g) => palBlit(g, ART.x_b_palace_in, q, 0, 0) });
+    for (const [i, [bx, by]] of PALIN_ART.brazier.entries()) sprites.push({ x: bx * TILE + 16, y: by * TILE + 28, draw: (g, X, Y) => palBrazier(g, X, Y, performance.now() / 1000, 20 + i) });
+    return { id: 'pal' + nid, nid, kind: 'pal', inside: true, name: '왕궁', w: G.inW, h: G.inH, grid: PALIN_GRID, doors: [], sprites };
+  }
+  function enterPalace(p) {
+    if (player.carry) { toast('훔친 걸 든 동안 ➔ 왕궁 ✋'); return; }
+    if (!palMay(p.nid)) { toast(`🏰 ${natName(p.nid)} 왕궁 ➔ 그 나라·동맹만 들어가요`); return; }
+    if (build.on) setBuild(false);
+    const G = MPRules.PALACE; player.scene = 'inside'; player.room = palaceRoom(p.nid); player.x = G.enter[0] * TILE + 16; player.y = G.enter[1] * TILE + 16; player.face = 1;
+    fadeT = 0.35; lastTerr = null; netTp = true; step.on = false; hold.on = false; SND.play('open');
+  }
+  function roomDoorFront(R) { if (!R) return null; if (R.kind === 'pal') { const p = PALACES.get(R.nid); return p ? { x: (p.x + 9) * TILE + 16, y: (p.y + 7) * TILE + 16 } : null; } return shopDoorFront(R.k); }
+  function drawPalaceIn(t) {
+    const R = player.room, RW = R.w * TILE, RH = R.h * TILE;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.fillStyle = '#100d18'; ctx.fillRect(0, 0, vw, vh);
+    const z = zoom * INZ, sw = vw / z, sh = vh / z;
+    const camX = Math.round(RW + 64 <= sw ? RW / 2 - sw / 2 : Math.max(-32, Math.min(RW + 32 - sw, player.x - sw / 2)));
+    const camY = Math.round(RH + 120 <= sh ? RH / 2 - sh / 2 - 20 : Math.max(-80, Math.min(RH + 40 - sh, player.y - 40 - sh / 2)));
+    ctx.setTransform(dpr * z, 0, 0, dpr * z, -camX * dpr * z, -camY * dpr * z); skyCam.x = camX; skyCam.y = camY;
+    { const gr = ctx.createLinearGradient(0, RH, 0, RH + 70); gr.addColorStop(0, 'rgba(255,226,160,0.45)'); gr.addColorStop(1, 'rgba(255,226,160,0)'); ctx.fillStyle = gr; ctx.fillRect(8 * TILE, RH - 4, 2 * TILE, 74); } // 문 밖 빛
+    palBlit(ctx, ART.x_b_palace_in, PALIN_ART.parts[0], 0, 0);
+    { const col = natColor(R.nid), dk = palDark(col); // 왕좌 양옆 큰 깃발 (나라 색)
+      for (const [bx, by] of PALIN_ART.banners) { const x = bx * 2, y = by * 2; ctx.fillStyle = '#141b1b'; ctx.fillRect(x - 14, y - 2, 28, 6); ctx.fillRect(x - 12, y + 2, 24, 64);
+        ctx.fillStyle = col; ctx.fillRect(x - 10, y + 2, 20, 56); ctx.fillStyle = dk; ctx.fillRect(x + 4, y + 2, 6, 56); ctx.fillStyle = 'rgba(255,255,255,0.18)'; ctx.fillRect(x - 10, y + 2, 4, 56);
+        ctx.fillStyle = '#141b1b'; ctx.beginPath(); ctx.moveTo(x - 12, y + 58); ctx.lineTo(x, y + 68); ctx.lineTo(x + 12, y + 58); ctx.fill(); ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(x - 10, y + 58); ctx.lineTo(x, y + 65); ctx.lineTo(x + 10, y + 58); ctx.fill();
+        ctx.fillStyle = '#ffc85c'; ctx.fillRect(x - 4, y + 20, 8, 8); ctx.fillRect(x - 1, y + 16, 2, 16); ctx.fillRect(x - 8, y + 23, 16, 2); ctx.fillStyle = '#d68a3a'; ctx.fillRect(x - 14, y - 2, 28, 2); } }
+    for (const [i, [sx, sy]] of PALIN_ART.sconce.entries()) { pxFire(ctx, sx * 2 + 2, sy * 2 + 2, 1.3, 5, 2, t, 60 + i); addLight(ctx, sx * 2 + 2, sy * 2 - 6, 'd_torch'); } // 벽 횃불
+    if (Math.sin(t * 1.9) > 0.75) { ctx.fillStyle = 'rgba(255,255,255,0.8)'; ctx.fillRect(2.5 * TILE - 6, 30, 2, 2); ctx.fillRect(15.5 * TILE - 6, 30, 2, 2); }
+    const list = R.sprites.slice(); for (const b of others('inside', R)) list.push(b); list.push(player); drawActors(list, t);
+    moodGrade();
+    if (player.y > 10 * TILE) { ctx.font = `700 12px ${PFONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = 'rgba(43,35,64,0.75)'; ctx.fillRect(9 * TILE - 40, RH + 14, 80, 18); ctx.fillStyle = '#fff8e0'; ctx.fillText('▼ 나가기', 9 * TILE, RH + 23); }
+  }
   // ------------------------------------------------------------ 꾸미기 가게 실내 (장면 'inside', 방 'shop<광장 번호>')
   // 그림: assets/na/bld/shop_in.png (닌자 어드벤처 CC0 타일 + 벽면은 직접 그림, 16px → 2배). 14×11칸
   // 0줄 = 벽 위, 1~2줄 = 벽면(창문·모자 선반·거울), 3줄부터 바닥 · 문 = 아래 가운데 2칸(6·7)
@@ -3065,11 +3154,12 @@
     SND.play('open');
   }
   function leaveShop() {
-    const f = shopDoorFront(player.room && player.room.k) || (ZINFO && ZINFO.spawns && ZINFO.spawns[0] ? { x: ZINFO.spawns[0][0] * TILE + 16, y: ZINFO.spawns[0][1] * TILE + 16 } : { x: player.x, y: player.y });
+    const f = roomDoorFront(player.room) || (ZINFO && ZINFO.spawns && ZINFO.spawns[0] ? { x: ZINFO.spawns[0][0] * TILE + 16, y: ZINFO.spawns[0][1] * TILE + 16 } : { x: player.x, y: player.y });
     player.scene = 'ground'; player.room = null; player.x = f.x; player.y = f.y; player.face = 0;
     fadeT = 0.35; lastTerr = null; netTp = true; step.on = false; hold.on = false;
   }
   function drawInside(t) {
+    if (player.room && player.room.kind === 'pal') { drawPalaceIn(t); return; }
     const R = player.room, RW = R.w * TILE, RH = R.h * TILE;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.fillStyle = '#17131f'; ctx.fillRect(0, 0, vw, vh);
     const z = zoom * INZ, sw = vw / z, sh = vh / z;
@@ -3087,6 +3177,7 @@
     if (Math.sin(t * 2.2) > 0.7) { ctx.fillStyle = 'rgba(255,255,255,0.85)'; ctx.fillRect(6 * TILE + 26, 48, 2, 2); ctx.fillRect(10 * TILE + 18, 5.6 * TILE, 2, 2); }
     if (Math.sin(t * 1.7 + 1) > 0.8) { ctx.fillStyle = 'rgba(255,255,255,0.8)'; ctx.fillRect(1 * TILE + 14, 42, 2, 2); ctx.fillRect(11 * TILE + 46, 42, 2, 2); }
     const list = R.sprites.slice(); for (const b of others('inside', R)) list.push(b); list.push(player); drawActors(list, t);
+    moodGrade();
     // 문 앞 안내
     if (player.y > 8 * TILE) { ctx.font = `700 12px ${PFONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = 'rgba(43,35,64,0.75)'; ctx.fillRect(7 * TILE - 40, RH + 14, 80, 18); ctx.fillStyle = '#fff8e0'; ctx.fillText('▼ 나가기', 7 * TILE, RH + 23); }
   }
@@ -3400,6 +3491,7 @@
   let lastTerr = null, whereDirty = false;
   const chip = (text, color, line) => { const s = document.createElement('span'); s.className = 'chip' + (line ? ' line' : ''); s.textContent = text; if (color) s.style.background = color; $('whereChips').appendChild(s); };
   function updateWhere() {
+    if (player.scene === 'inside' && player.room && player.room.kind === 'pal') { if (lastTerr === 'pal') return; lastTerr = 'pal'; $('whereChips').textContent = ''; const nid = player.room.nid; $('whereName').textContent = nid === MY_NID ? '🏰 우리 왕궁' : `🏰 ${natName(nid)} 왕궁`; $('whereSub').textContent = '🗺 전략 테이블 · 🗑 쓰레기통 · 아래 문 ➔ 밖으로'; chip('전투 불가', '#2b2340'); return; }
     if (player.scene === 'inside') { if (lastTerr === 'in') return; lastTerr = 'in'; $('whereChips').textContent = ''; $('whereName').textContent = '🎩 꾸미기 가게'; $('whereSub').textContent = '루나에게 M ➔ 모자 사기 · 아래 문 ➔ 밖으로'; chip('중립 · 전투 불가', '#2b2340'); return; }
     if (player.scene === 'sky') {
       const R = player.room;
@@ -3635,11 +3727,12 @@
   let near = null, lastPKey = '';   // { kind: 'portal'|'altar'|'board', t, text }
   function updatePrompt() {
     let best = null;
-    if (player.scene === 'inside' && player.y >= 9 * TILE) best = { kind: 'shopOut', text: '🚪 밖으로 나가기' };
+    if (player.scene === 'inside' && player.y >= (player.room.kind === 'pal' ? 11 : 9) * TILE) best = { kind: 'shopOut', text: '🚪 밖으로 나가기' };
     if (player.scene !== 'ground') {
       for (const sp of player.room.sprites) {
         if (sp.board && Math.hypot(sp.x - player.x, sp.y + 16 - player.y) < 90) best = sp.prop && sp.prop.desk === 'wander' ? { kind: 'desk', text: '등록 창구 이용하기' } : { kind: 'board', text: '게시판 읽기' };
         if (sp.prop && sp.prop.bail && ONLINE && MY_NID && Math.hypot(sp.x - player.x, sp.y + 20 - player.y) < 100) best = { kind: 'bail', text: '면회실 · 우리 팀원 보석금 내기' };
+        if (sp.prop && sp.prop.pal && Math.hypot(sp.x - player.x, sp.y - 20 - player.y) < 80) best = { kind: 'palProp', p: sp.prop.pal, text: sp.prop.pal === 'table' ? '🗺 전략 테이블' : sp.prop.pal === 'bin' ? '🗑 쓰레기통' : '👑 왕좌' };
         if (sp.prop && sp.prop.npc && Math.hypot(sp.x - player.x, sp.y + 24 - player.y) < 96) best = { kind: 'npc', npc: sp.prop.npc, text: `${NPCS[sp.prop.npc].name}에게 말 걸기` };
         if (sp.prop && sp.prop.shop && Math.hypot(sp.x - player.x, sp.y + 20 - player.y) < 100) best = ONLINE ? { kind: 'shop', text: sp.prop.shop === 'build' ? '바닥·방벽·덫 사기' : '물건 보기' } : sp.prop.shop === 'vaccine' ? { kind: 'vaccine', text: `백신 사기 · 코인 ${vaccinePrice().toLocaleString()}` } : null;
       }
@@ -3700,7 +3793,9 @@
   function groundAction() {
     const ptx = player.x / TILE, pty = player.y / TILE;
     for (const v of VILLAGE) if (Math.hypot(v.door[0] + 0.5 - ptx, v.door[1] + 1.5 - pty) < 1.2) return { kind: 'shopIn', v, text: '🚪 꾸미기 가게 들어가기' };
+    for (const p of PALACES.values()) if (Math.hypot(p.x + 10 - ptx, p.y + 7.5 - pty) < 1.4) return { kind: 'palIn', p, text: palMay(p.nid) ? (p.nid === MY_NID ? '🏰 우리 왕궁 들어가기' : `🏰 ${natName(p.nid)} 왕궁 들어가기`) : `🏰 ${natName(p.nid)} 왕궁 · 그 나라·동맹만` };
     const [fx, fy] = facingTile(), i = fy * W + fx, e = TILES[i];
+    if (palAtTile(fx, fy) && !build.on) return null; // 왕궁 안: 땅 일 ✋
     if (build.on && myView && build.moving) { // 옮기는 중: 앞 칸에 놓기
       return { kind: 'dropB', x: fx, y: fy, text: `여기에 ${build.moving.kind === 'store' ? '저장소' : build.moving.kind === 'portal' ? '하늘 포털' : '금광'} 놓기 (E) · 취소는 G` };
     }
@@ -3920,6 +4015,8 @@
     if (near.kind === 'store') { openStore(); return; }
     if (near.kind === 'hatShop') { openShop('hat', 'stylist'); return; }
     if (near.kind === 'shopIn') { enterShop(near.v); return; }
+    if (near.kind === 'palIn') { enterPalace(near.p); return; }
+    if (near.kind === 'palProp') { const nk = nationsPub[player.room.nid]; toast(near.p === 'table' ? '🗺 전략 테이블 ➔ 다른 건물 설계도 (곧 열려요)' : near.p === 'bin' ? '🗑 쓰레기통 ➔ 가방 정리 (곧 열려요)' : `👑 왕좌 · ${nk && nk.kingName ? '왕 ' + nk.kingName : '왕'}`); return; }
     if (near.kind === 'shopOut') { leaveShop(); return; }
     if (near.kind === 'bench') { CRAFT.tab = 'build'; openCraft(); return; }
     if (near.kind === 'shop') { openShop(); return; }
@@ -4111,7 +4208,7 @@
     if (player.scene === 'sky') { drawSkyMini(); return; }
     const s = mini.width;
     const span = 180; // 미니맵이 보여주는 타일 범위
-    const inF = player.scene === 'inside' ? shopDoorFront(player.room.k) : null, tx = (inF ? inF.x : player.x) / TILE, ty = (inF ? inF.y : player.y) / TILE;
+    const inF = player.scene === 'inside' ? roomDoorFront(player.room) : null, tx = (inF ? inF.x : player.x) / TILE, ty = (inF ? inF.y : player.y) / TILE;
     mg.fillStyle = '#1f62c0'; mg.fillRect(0, 0, s, s); // 지도 밖도 바다
     mg.imageSmoothingEnabled = false;
     mg.drawImage(mapImg, tx - span / 2, ty - span / 2, span, span, 0, 0, s, s);
@@ -4307,7 +4404,7 @@
         setTimeout(() => { if ((MY_BAG.ms_root_0 | 0) > 0 && !(MY_SKILLS.root > 0)) toast('✨ 마법석 있음 ➔ K ➔ 가운데 칸에 끼우기'); }, 4000); // 첫 마법 안내
         if (m.roomEdits) for (const [id, e] of Object.entries(m.roomEdits)) applyRoomEdit(id, e);
         if (m.groundEdits) { GFLOOR.clear(); GWALL.clear(); GCLEAR.clear(); GPROPS.clear(); applyGroundEdit({ set: m.groundEdits.floor, walls: m.groundEdits.walls, clear: m.groundEdits.clear, props: m.groundEdits.props }); invalidateChunks(); mapSig = ''; }
-        if (m.clock) setClock(m.clock); BATTLES = m.battles || []; applyMines(m.mines || {}); TILES = m.tiles || {}; MY_TRAPS = new Set(m.traps || []); for (const i of m.chopped || []) noTree[i] = 1; for (const i of m.dug || []) GCLEAR.add(i); MY_WEAPONS = m.weapons || {}; MY_WEAPON = m.weapon || null; if ((m.dug || []).length) invalidateChunks(); if (m.stun) stunUntil = performance.now() + m.stun;
+        if (m.clock) setClock(m.clock); BATTLES = m.battles || []; applyMines(m.mines || {}); if (m.pal) applyPalaces(m.pal); TILES = m.tiles || {}; MY_TRAPS = new Set(m.traps || []); for (const i of m.chopped || []) noTree[i] = 1; for (const i of m.dug || []) GCLEAR.add(i); MY_WEAPONS = m.weapons || {}; MY_WEAPON = m.weapon || null; if ((m.dug || []).length) invalidateChunks(); if (m.stun) stunUntil = performance.now() + m.stun;
         testMode = !!m.testMode; foundingOpen = m.foundingOpen !== false; applyWorld(m.owners, m.nations, m.view || null); showNotice(m.notice); unseenBattles();
         needFound = !m.view; if (!m.view) { if (titleDone) openFound('who'); } else $('found').hidden = true;
         chatLog = m.chat || []; renderChat();
@@ -4351,7 +4448,8 @@
       case 'bgm': SND.setFiles(m.files); BGM_CUR = m.cur && m.cur.startsWith('f:') ? 'f:/bgm/' + m.cur.slice(2) : (m.cur || 'peace'); if (titleDone && !TITLE.on && !OP.on) SND.bgm(BGM_CUR); break;
       case 'emote': { const r = m.id === myId ? player : remotes.get(m.id); if (r) { r.emote = m.text; r.emoteT = 3; } break; }
       case 'wander': wanderList = m.list || []; renderWander(); break;
-      case 'owners': if (m.gone) setGone(m.gone); if (m.battles) BATTLES = m.battles; if (m.mines) applyMines(m.mines); applyWorld(m.owners, m.nations); if (!$('found').hidden && foundSel !== undefined && !document.querySelector('#found [data-step=found]').hidden) drawFoundMap(); break;
+      case 'pal': applyPalaces(m.list); break;
+      case 'owners': if (m.pal) applyPalaces(m.pal); if (m.gone) setGone(m.gone); if (m.battles) BATTLES = m.battles; if (m.mines) applyMines(m.mines); applyWorld(m.owners, m.nations); if (!$('found').hidden && foundSel !== undefined && !document.querySelector('#found [data-step=found]').hidden) drawFoundMap(); break;
       case 'joined': chatLog = m.chat || []; renderChat(); afterFounded(m.founded); break;
       case 'view': applyWorld(null, null, m.view); break;
       case 'night': applyWorld(null, null, m.view); showNight(m.reports || []); break;
@@ -4446,7 +4544,7 @@
       case 'boxClose': onBoxClose(m.id); break;
       case 'lootGone': LOOTS.delete(m.id); break;
       case 'act': { const r = remotes.get(m.id); if (r) { r.act = m.a; r.fx = m.fx; r.fy = m.fy; } break; }
-      case 'warp': { const p = m.pos; if (p.scene === 'sky' && ROOMS[p.room]) { player.scene = 'sky'; player.room = ROOMS[p.room]; if (build.on) setBuild(false); } else if (p.scene === 'inside' && /^shop\d+$/.test(p.room || '')) { player.scene = 'inside'; player.room = shopRoom(+p.room.slice(4)); if (build.on) setBuild(false); } else { player.scene = 'ground'; player.room = null; } player.x = p.x; player.y = p.y; step.on = false; hold.on = false; fadeT = 0.35; lastTerr = null; break; }
+      case 'warp': { const p = m.pos; if (p.scene === 'sky' && ROOMS[p.room]) { player.scene = 'sky'; player.room = ROOMS[p.room]; if (build.on) setBuild(false); } else if (p.scene === 'inside' && /^shop\d+$/.test(p.room || '')) { player.scene = 'inside'; player.room = shopRoom(+p.room.slice(4)); if (build.on) setBuild(false); } else if (p.scene === 'inside' && /^pal\w+$/.test(p.room || '')) { player.scene = 'inside'; player.room = palaceRoom(p.room.slice(3)); if (build.on) setBuild(false); } else { player.scene = 'ground'; player.room = null; } player.x = p.x; player.y = p.y; step.on = false; hold.on = false; fadeT = 0.35; lastTerr = null; break; }
       case 'carry': player.carry = m.carry; toast(m.text); SND.play(m.carry ? 'steal' : 'coin'); break;
       case 'arrested': player.carry = null; jailUntil = m.jailUntil || 0; toast(m.text); SND.play('arrest'); break;
       case 'released': jailUntil = 0; if (player.scene === 'sky' && player.room.id === 'jail') goHome(); toast(m.text); break;
@@ -4924,7 +5022,7 @@
       out[id] = { name: R.name, w: R.w, h: R.h, open, un, ex, doors: R.doors.map((d) => d.side + d.at + '>' + d.to) }; }
     return out;
   }
-  window.MP_DEBUG = { sky: () => (testMode ? skyAudit() : null), lairs: () => (testMode ? LAIRS : null), reach: (o) => testMode ? reachAudit(o || {}) : null, around: (cx, cy, r) => { if (!testMode) return null; const out = []; for (let y = cy - r; y <= cy + r; y++) { let row = ''; for (let x = cx - r; x <= cx + r; x++) { const t = tileAt(x, y), tr = treeAt(x, y); row += x === cx && y === cy ? '@' : tr ? 'T' : solid[y * W + x] ? 'B' : t === T.WATER ? '~' : t === T.VOID ? '≈' : t === T.MOUNTAIN ? '^' : t === T.HOLY ? 'H' : wallRow(x, y) ? '#' : blocked(x, y) ? 'X' : '.'; } out.push(row); } return out.join('\n'); }, shop: (t) => { if (testMode) openShop(t); }, ruins: () => (testMode ? RUINS.slice() : null), send: (o) => { if (testMode) ws.send(JSON.stringify(o)); }, near: () => (testMode && near ? { kind: near.kind, text: near.text, x: near.x, y: near.y } : null), tile: (dx, dy) => testMode ? TILES[(Math.floor(player.y / TILE) + dy) * W + Math.floor(player.x / TILE) + dx] || null : null, me: () => testMode ? { room: player.room ? player.room.id : null, x: Math.floor(player.x / TILE), y: Math.floor(player.y / TILE), face: player.face, can: MY_CAN, sap: MY_BAG.m_sapling | 0 } : null, putTile: (dx, dy, e) => { if (!testMode) return; const i = (Math.floor(player.y / TILE) + dy) * W + Math.floor(player.x / TILE) + dx; TILES[i] = e; dirtyTile(i); }, fallNear: () => { if (!testMode) return null; const px = Math.floor(player.x / TILE), py = Math.floor(player.y / TILE); for (let r = 1; r < 12; r++) for (let y = py - r; y <= py + r; y++) for (let x = px - r; x <= px + r; x++) if (treeAt(x, y)) { treeFall(y * W + x); noTree[y * W + x] = 1; dirtyTile(y * W + x); return [x, y]; } return null; }, benchPos: () => { for (const [i, nid] of STORE_AT) if (nid === MY_NID) return [(i % W) + 0.5 + BENCH_DX / TILE, Math.floor(i / W) + 0.5]; return null; }, playBattles: (reps) => { if (testMode || !ONLINE) playBattles(reps, () => {}); }, openStore: () => { if (testMode) openStore(); }, openShop: (k) => { if (testMode) openShop(k); }, pos: () => (testMode ? [player.x, player.y, player.scene] : null), story: () => (testMode ? { FRAGS, have: [...MY_FRAGS], side: MY_SIDE } : null), tp: (x, y) => testMode && teleportTo(x, y), scene: (k) => testMode && startOpening(k), sfx: (n, v) => testMode && SND.play(n, v), room: (id) => testMode && enterRoom(id, 'ground'), face: (f) => { if (testMode) player.face = f; }, near: () => (testMode ? JSON.stringify(near && { kind: near.kind, text: near.text }) + ' ft=' + facingTile() + ' ga=' + JSON.stringify(groundAction()) + ' tA=' + treeAt(...facingTile()) + ' on=' + ONLINE : null), shadeAt: (x, y) => { if (!testMode || !SHADE.cv.width) return -1; const d = SHADE.cv.getContext('2d').getImageData(Math.round(x - SHADE.x0), Math.round(y - SHADE.y0), 1, 1).data; return d[3]; }, noShade: (v) => { if (testMode) SHADE.disabled = !!v; }, cliffSpots: () => { if (!testMode) return null; const out = { l1: 0, l2: 0, walls: 0, stairs: 0, sample: null }; for (let y = PILOT.y0; y < PILOT.y1; y++) for (let x = PILOT.x0; x < PILOT.x1; x++) { const h0 = hgt(x, y); if (h0 === 1) out.l1++; if (h0 === 2) out.l2++; if (wallRow(x, y)) { out.walls++; if (isStair(x, y)) out.stairs++; else if (!out.sample && wallRow(x, y) === 1 && wallRow(x - 1, y) && wallRow(x + 1, y) && !isStair(x - 1, y) && !isStair(x + 1, y)) out.sample = [x, y]; } if (isStair(x, y) && wallRow(x, y) === 1 && !out.stair) out.stair = [x, y]; } out.list = out.list || []; return out; }, quiz: () => testMode && showQuiz('🎣 입질! 정답을 골라 낚아 올려요', 6000, (g) => console.log('grade', g)) }; // 테스트 모드에서만 (전선 많은 장면 확인용)
+  window.MP_DEBUG = { mood: (v) => { if (testMode) MOOD = v; }, sky: () => (testMode ? skyAudit() : null), lairs: () => (testMode ? LAIRS : null), reach: (o) => testMode ? reachAudit(o || {}) : null, around: (cx, cy, r) => { if (!testMode) return null; const out = []; for (let y = cy - r; y <= cy + r; y++) { let row = ''; for (let x = cx - r; x <= cx + r; x++) { const t = tileAt(x, y), tr = treeAt(x, y); row += x === cx && y === cy ? '@' : tr ? 'T' : solid[y * W + x] ? 'B' : t === T.WATER ? '~' : t === T.VOID ? '≈' : t === T.MOUNTAIN ? '^' : t === T.HOLY ? 'H' : wallRow(x, y) ? '#' : blocked(x, y) ? 'X' : '.'; } out.push(row); } return out.join('\n'); }, shop: (t) => { if (testMode) openShop(t); }, ruins: () => (testMode ? RUINS.slice() : null), send: (o) => { if (testMode) ws.send(JSON.stringify(o)); }, near: () => (testMode && near ? { kind: near.kind, text: near.text, x: near.x, y: near.y } : null), tile: (dx, dy) => testMode ? TILES[(Math.floor(player.y / TILE) + dy) * W + Math.floor(player.x / TILE) + dx] || null : null, me: () => testMode ? { room: player.room ? player.room.id : null, x: Math.floor(player.x / TILE), y: Math.floor(player.y / TILE), face: player.face, can: MY_CAN, sap: MY_BAG.m_sapling | 0 } : null, putTile: (dx, dy, e) => { if (!testMode) return; const i = (Math.floor(player.y / TILE) + dy) * W + Math.floor(player.x / TILE) + dx; TILES[i] = e; dirtyTile(i); }, fallNear: () => { if (!testMode) return null; const px = Math.floor(player.x / TILE), py = Math.floor(player.y / TILE); for (let r = 1; r < 12; r++) for (let y = py - r; y <= py + r; y++) for (let x = px - r; x <= px + r; x++) if (treeAt(x, y)) { treeFall(y * W + x); noTree[y * W + x] = 1; dirtyTile(y * W + x); return [x, y]; } return null; }, benchPos: () => { for (const [i, nid] of STORE_AT) if (nid === MY_NID) return [(i % W) + 0.5 + BENCH_DX / TILE, Math.floor(i / W) + 0.5]; return null; }, playBattles: (reps) => { if (testMode || !ONLINE) playBattles(reps, () => {}); }, openStore: () => { if (testMode) openStore(); }, openShop: (k) => { if (testMode) openShop(k); }, pos: () => (testMode ? [player.x, player.y, player.scene] : null), story: () => (testMode ? { FRAGS, have: [...MY_FRAGS], side: MY_SIDE } : null), tp: (x, y) => testMode && teleportTo(x, y), scene: (k) => testMode && startOpening(k), sfx: (n, v) => testMode && SND.play(n, v), room: (id) => testMode && enterRoom(id, 'ground'), face: (f) => { if (testMode) player.face = f; }, near: () => (testMode ? JSON.stringify(near && { kind: near.kind, text: near.text }) + ' ft=' + facingTile() + ' ga=' + JSON.stringify(groundAction()) + ' tA=' + treeAt(...facingTile()) + ' on=' + ONLINE : null), shadeAt: (x, y) => { if (!testMode || !SHADE.cv.width) return -1; const d = SHADE.cv.getContext('2d').getImageData(Math.round(x - SHADE.x0), Math.round(y - SHADE.y0), 1, 1).data; return d[3]; }, noShade: (v) => { if (testMode) SHADE.disabled = !!v; }, cliffSpots: () => { if (!testMode) return null; const out = { l1: 0, l2: 0, walls: 0, stairs: 0, sample: null }; for (let y = PILOT.y0; y < PILOT.y1; y++) for (let x = PILOT.x0; x < PILOT.x1; x++) { const h0 = hgt(x, y); if (h0 === 1) out.l1++; if (h0 === 2) out.l2++; if (wallRow(x, y)) { out.walls++; if (isStair(x, y)) out.stairs++; else if (!out.sample && wallRow(x, y) === 1 && wallRow(x - 1, y) && wallRow(x + 1, y) && !isStair(x - 1, y) && !isStair(x + 1, y)) out.sample = [x, y]; } if (isStair(x, y) && wallRow(x, y) === 1 && !out.stair) out.stair = [x, y]; } out.list = out.list || []; return out; }, quiz: () => testMode && showQuiz('🎣 입질! 정답을 골라 낚아 올려요', 6000, (g) => console.log('grade', g)) }; // 테스트 모드에서만 (전선 많은 장면 확인용)
   $('castClose').addEventListener('click', () => { $('warCast').hidden = true; });
 
   // ---- 전쟁 창
@@ -5377,7 +5475,7 @@
     const cx = Math.floor(player.x / TILE), cy = Math.floor(player.y / TILE);
     const nx = cx + d[0], ny = cy + d[1];
     const room = player.scene !== 'ground' ? player.room : null;
-    if (!room && d[1] === -1 && ONLINE) { const v = VILLAGE.find((q) => q.door[0] === nx && q.door[1] === ny); if (v) { enterShop(v); return; } } // 가게 문으로 걸어 들어가기
+    if (!room && d[1] === -1 && ONLINE) { const v = VILLAGE.find((q) => q.door[0] === nx && q.door[1] === ny); if (v) { enterShop(v); return; } const pd = palDoorAt(nx, ny); if (pd) { enterPalace(pd); return; } } // 가게·왕궁 문으로 걸어 들어가기
     if (room ? (EDIT.on || room.inside ? roomBlocked(room, nx, ny) : skyBlocked(room, nx, ny)) : ((blocked(nx, ny) && !swimmable(nx, ny)) || heightBlocked(cx, cy, nx, ny))) { player.x = cx * TILE + 16; player.y = cy * TILE + 16; player.moving = false; return; }
     step.on = true; step.t = 0;
     step.fx = player.x; step.fy = player.y; step.tx = nx * TILE + 16; step.ty = ny * TILE + 16;
@@ -5459,7 +5557,7 @@
       const camY = RH + 260 <= sh ? RH / 2 - sh / 2 - 40 : Math.max(-200, Math.min(RH + 80 - sh, player.y - 40 - sh / 2));
       ctx.setTransform(dpr * zoom, 0, 0, dpr * zoom, -camX * dpr * zoom, -camY * dpr * zoom); skyCam.x = camX; skyCam.y = camY;
       ctx.drawImage(R.canvas, -SKY_M, -SKY_M); editOverlay(R); propGhost(); if (EDIT.lastScene !== R.id) { EDIT.lastScene = R.id; editUI(); }
-      const list = R.sprites.slice(); for (const b of others('sky', R)) list.push(b); list.push(player); drawActors(list, t); nightTint(0.5); return;
+      const list = R.sprites.slice(); for (const b of others('sky', R)) list.push(b); list.push(player); drawActors(list, t); moodGrade(); nightTint(0.5); return;
     }
     const [pox, poy] = SKY.off[R.id], camX = player.x + pox * TILE - sw / 2, camY = player.y + poy * TILE - 40 - sh / 2; // 하늘섬 전체 좌표 카메라
     ctx.setTransform(dpr * zoom, 0, 0, dpr * zoom, -camX * dpr * zoom, -camY * dpr * zoom);
@@ -5473,7 +5571,7 @@
     for (const Q of vis) { const [ox, oy] = SKY.off[Q.id]; ctx.save(); ctx.translate(ox * TILE, oy * TILE);
       const list = Q.sprites.slice(); for (const b of rem) if ((ONLINE ? (b.room || R.id) : b.room && b.room.id) === Q.id || (!ONLINE && b.room === Q)) list.push(b); if (Q === R) list.push(player);
       drawActors(list, t); ctx.restore(); }
-    nightTint(0.5);
+    moodGrade(); nightTint(0.5);
   }
   // ---------------------------------------------------------- 빛 시스템: 밤엔 많이 어둡고, 불·등불·마법 둘레만 밝음
   const LIGHTS = [], MLIGHT = []; // 이번 프레임 빛(화면 좌표) · 움직이는/잠깐 빛(월드 좌표)
@@ -5488,6 +5586,18 @@
   function darkAmt() { // 0 낮 ~ 1 한밤 (하늘 시간 기준)
     const h = skyHour(); const ss = (v) => v * v * (3 - 2 * v);
     if (h >= 21 || h < 4.5) return 1; if (h >= 17) return ss((h - 17) / 4); if (h < 7) return ss(1 - (h - 4.5) / 2.5); return 0; }
+  // 분위기 (좀비고처럼 차분하게): 화면 전체 채도 ↓ · 살짝 어둡고 보랏빛 · 가장자리 어둡게. MOOD 0 끔 ~ 3 진하게 (관리자가 정함)
+  let MOOD = 2; const MOOD_SET = [null, { sat: 0.2, mul: '#e6e2ec', vig: 0.28 }, { sat: 0.34, mul: '#d2cddd', vig: 0.42 }, { sat: 0.48, mul: '#bdb6cc', vig: 0.56 }];
+  function moodGrade() {
+    const M = MOOD_SET[MOOD]; if (!M) return;
+    ctx.save(); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.globalCompositeOperation = 'saturation'; ctx.globalAlpha = M.sat; ctx.fillStyle = '#808080'; ctx.fillRect(0, 0, vw, vh); // 채도 낮추기
+    ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'multiply'; ctx.fillStyle = M.mul; ctx.fillRect(0, 0, vw, vh); // 어둡게 + 보랏빛
+    ctx.globalCompositeOperation = 'source-over';
+    const gr = ctx.createRadialGradient(vw / 2, vh / 2, Math.min(vw, vh) * 0.32, vw / 2, vh / 2, Math.hypot(vw, vh) * 0.62);
+    gr.addColorStop(0, 'rgba(14,10,26,0)'); gr.addColorStop(1, `rgba(14,10,26,${M.vig})`); ctx.fillStyle = gr; ctx.fillRect(0, 0, vw, vh); // 가장자리 어둡게
+    ctx.restore();
+  }
   function nightTint(k = 1) {
     const now = performance.now();
     for (let i = MLIGHT.length - 1; i >= 0; i--) { const L = MLIGHT[i], age = (now - L.t0) / 1000; if (age > L.life) { MLIGHT.splice(i, 1); continue; }
@@ -5593,8 +5703,10 @@
           ctx.fillStyle = 'rgba(255,255,255,0.9)'; for (let b = 0; b < 2; b++) { const p2 = (t * 0.9 + b * 0.5 + hash(x, y, 96)) % 1; ctx.fillRect(Math.round(cx - 6 + b * 9 + Math.sin(t * 3 + b) * 2), Math.round(cy + 6 - p2 * 14), 2, 2); } } } }
     // 깊이 정렬: 큰 물체 + 캐릭터
     const x0 = camX - 300, x1 = camX + vw / zoom + 300, y0 = camY - 100, y1 = camY + vh / zoom + 350;
+    if (PALACES.size) drawPalaceFloors(camX, camX + vw / zoom, camY, camY + vh / zoom); // 왕궁 안뜰 바닥 (사람 밑)
     const list = [];
     for (const s of sprites) if (s.x > x0 && s.x < x1 && s.y > y0 && s.y < y1) list.push(s);
+    if (PALACES.size) pushPalaceParts(list, camX, camX + vw / zoom, camY, camY + vh / zoom + 200, t);
     const tx0 = Math.floor(x0 / TILE), tx1 = Math.ceil(x1 / TILE), ty0 = Math.floor(y0 / TILE), ty1 = Math.ceil(y1 / TILE);
     { const nowF = performance.now(); for (let q = FALLING.length - 1; q >= 0; q--) { const f = FALLING[q]; if (nowF - f.t0 > 1700) { FALLING.splice(q, 1); continue; } if (player.scene === 'ground' && f.x > x0 && f.x < x1 && f.y > y0 && f.y < y1) list.push({ x: f.x, y: f.y, draw: (g, X, Y) => drawFallingTree(g, f, X, Y, performance.now()) }); } } // 쓰러지는 나무
     for (let ty = ty0; ty <= ty1; ty++) for (let tx = tx0; tx <= tx1; tx++) {
@@ -5667,7 +5779,7 @@
     if (hold.on && hold.kind === 'mine' && hold.nx != null) for (let i = 0; i < 5; i++) { const u = ((performance.now() / 400) + i / 5) % 1; ctx.fillStyle = i % 2 ? '#8c8a96' : '#ffd84d'; ctx.fillRect(Math.round(hold.nx + Math.cos(i * 1.7) * u * 26), Math.round(hold.ny - 20 - Math.sin(u * Math.PI) * 22), 4, 4); } // 곡괭이 돌 부스러기
     if (EDIT.on) { groundEditOverlay(tx0, tx1, ty0, ty1); propGhost(); if (EDIT.lastScene !== 'ground') { EDIT.lastScene = 'ground'; editUI(); } }
     drawCloudShadows(camX, camY); // 흘러가는 구름 그림자
-    nightTint(); // 낮·밤
+    moodGrade(); nightTint(); // 분위기 · 낮·밤
     if (performance.now() < BUFF.light) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; const k = Math.min(1, (BUFF.light - performance.now()) / 2000), gr = ctx.createRadialGradient(player.x, player.y - 16, 10, player.x, player.y - 16, 150); gr.addColorStop(0, `rgba(255,190,90,${0.35 * k})`); gr.addColorStop(1, 'rgba(255,190,90,0)'); ctx.fillStyle = gr; ctx.fillRect(player.x - 150, player.y - 166, 300, 300); ctx.restore(); } // 불씨: 내 둘레 밝게
     if (WEATHER === 'rain' && ONLINE) drawRain(t); // 비
     { const k = 1 - (performance.now() - PV.flash) / 300; if (k > 0) { ctx.save(); ctx.setTransform(dpr, 0, 0, dpr, 0, 0); const gr = ctx.createRadialGradient(vw / 2, vh / 2, Math.min(vw, vh) * 0.3, vw / 2, vh / 2, Math.max(vw, vh) * 0.7); gr.addColorStop(0, 'rgba(232,40,60,0)'); gr.addColorStop(1, `rgba(232,40,60,${0.45 * k})`); ctx.fillStyle = gr; ctx.fillRect(0, 0, vw, vh); ctx.restore(); } } // 맞으면 화면 가장자리 빨갛게
@@ -5677,7 +5789,7 @@
   // ------------------------------------------------------------ 게임 시계 (서버) · 낮밤 · 멸망 D-day
   const SLOT_NAME = { morning: '아침 9시', lunch: '점심 1시', night: '밤 10시' };
   function setClock(c) {
-    if (!c) return; CLOCK_MANUAL = !!c.manual; if ('sky' in c) SKY_OVR = c.sky ? { h: c.sky.h, speed: c.sky.speed, at: Date.now() } : null;
+    if (!c) return; CLOCK_MANUAL = !!c.manual; if (c.mood != null) MOOD = c.mood | 0; if ('sky' in c) SKY_OVR = c.sky ? { h: c.sky.h, speed: c.sky.speed, at: Date.now() } : null;
     const dayChanged = c.day !== DAY;
     if (c.weather && c.weather !== WEATHER) { WEATHER = c.weather; whereDirty = true; if (WEATHER === 'rain' && !TITLE.on) toast('🌧 비 (30분) ➔ 🎣 입질 ↑ · 귀한 물고기 ↑'); }
     DAY = c.day; SLOT = EDIT.on && EDIT.slot ? EDIT.slot : c.slot; DOOM_DAY = c.doomDay || 5; LAST_DAY = c.lastDay || 15; PHASE = phaseOf(DAY);
