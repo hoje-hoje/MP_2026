@@ -11,6 +11,7 @@
 - bld/ 건물 바깥 (같은 팩 Backgrounds/Tilesets 에서 잘라냄, 12/9 건물 후보에서 고른 것)
   - barn.png = TilesetHouse (400,224)-(464,300) 나무 창고 → 나라 저장소
   - shop.png = TilesetHouse (256,0)-(304,48) 파란 간판 가게 → 중립 광장 꾸미기 가게
+  - shop_in.png = 꾸미기 가게 실내 (12×9칸, 16px 타일 조합): 벽 Interior/TilesetWallSimple (80,0) 주황 세트 · 바닥 Interior/TilesetInteriorFloor (192,16) · 초록 카펫 TilesetInteriorFloor (240,96)-(304,160) · 선반 TilesetElement (128,112)·(160,112) · 화분 (0,112) · 계산대 (176,16) · 바구니 (16,0) · 항아리 (48,0) · 옷걸이 (176,32)-(224,64) + 빨래 (224,36)-(256,64)
   - house.png = TilesetHouse (0,0)-(64,48) 주황 초가집 → 중립 광장 집
   - ruin_a/b/c.png = TilesetVillageAbandoned (0,0)-(64,48) · (192,96)-(256,174) · (256,80)-(320,168) 이끼 낀 폐가 → 몬스터 지역
   - barrel.png = TilesetElement (16,0) 통 · crate.png = TilesetElement (64,144) 상자 → 저장소 레벨 장식

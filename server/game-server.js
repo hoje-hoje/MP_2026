@@ -258,7 +258,7 @@ function canHurt(a, b) {
   if (!na) return false; if (nb && (nb.id === na.id || world.allyOf(na.id).includes(nb.id))) return false;
   return true;
 }
-function areaSend(s, msg) { const str = JSON.stringify(msg); for (const o of online.values()) if ((o === s || o.known.has(s.id) || (o.scene === s.scene && o.x != null && Math.hypot(o.x - s.x, o.y - s.y) < 900)) && o.ws.readyState === 1) o.ws.send(str); }
+function areaSend(s, msg) { const str = JSON.stringify(msg); for (const o of online.values()) if ((o === s || o.known.has(s.id) || (o.scene === s.scene && (s.scene !== 'inside' || o.room === s.room) && o.x != null && Math.hypot(o.x - s.x, o.y - s.y) < 900)) && o.ws.readyState === 1) o.ws.send(str); }
 function hurt(att, t, dmg, crit, howO) {
   t.acc.hp = Math.max(0, (t.acc.hp ?? NUM.pvp.hp) - dmg); t.lastHurt = now(); dirty = true;
   if (t.acc.hp > 0) return { id: t.id, dmg, hp: t.acc.hp, crit };
@@ -511,8 +511,14 @@ function okJumpTarget(s, x, y) {
   if (c) { const p = portalOf(n); if (p && near(p[0] * 32 + 16, (p[1] + 1) * 32 + 16)) return true; if (near(c.x, c.y)) return true; }
   else if (SPAWNS.some((p) => near(p.x, p.y))) return true; // 나라(수도) 없는 사람: 가까운 중립 광장
   if (s.skyFrom && near(s.skyFrom.x, s.skyFrom.y)) return true; // 하늘에서 내려올 때: 올라간 포털 앞
+  if (s.scene === 'inside') { const d = shopDoor(s.room); if ((d && near(d.x, d.y)) || (s.inFrom && near(s.inFrom.x, s.inFrom.y))) return true; } // 가게에서 나올 때: 가게 문 앞
   return false;
 }
+// 꾸미기 가게 실내: 방 'shop<광장 번호>' (12×9칸). 문 앞 = 광장 가운데에서 위로 2칸
+const SHOP_W = 12 * 32, SHOP_H = 9 * 32;
+const shopK = (room) => { const m = /^shop(\d{1,3})$/.exec(room || ''); return m && +m[1] < SPAWNS.length ? +m[1] : -1; };
+function shopDoor(room) { const k = shopK(room); return k < 0 ? null : { x: SPAWNS[k].x, y: SPAWNS[k].y - 64, scene: 'ground', room: null }; }
+const nearShopDoor = (room, x, y) => { const d = shopDoor(room); return !!d && x != null && Math.hypot(x - d.x, y - d.y) <= 2.5 * 32; };
 function nearPortal(x, y) { // 하늘 포털(나라 수도 · 주인 없는 수도 후보) 3칸 안
   const near = (p) => p && Math.hypot(p[0] * 32 + 16 - x, p[1] * 32 + 16 - y) <= 3 * 32;
   for (const n of world.alive()) if (near(portalOf(n))) return true;
@@ -597,6 +603,7 @@ wss.on('connection', (ws) => {
       dirty = true;
       // 같은 계정으로 이미 접속 중이면 이전 접속을 끊는다
       for (const o of online.values()) if (o.token === token) o.ws.close(4000, 'replaced');
+      if (acc.scene === 'inside') { const d = acc.inFrom || shopDoor(acc.room) || spawnPos(token); Object.assign(acc, { x: d.x, y: d.y, scene: 'ground', room: null }); }
       s = { id: nextId++, ws, token, acc, x: acc.x, y: acc.y, dir: 1, moving: 0, scene: acc.scene || 'ground', room: acc.room || null, lastMove: Date.now(), known: new Set() };
       online.set(s.id, s);
       const nat = world.nationOfPlayer(token); // 나라는 건국 화면에서 세우거나 초대 코드로 들어간다
@@ -619,8 +626,9 @@ wss.on('connection', (ws) => {
         if (!Number.isFinite(x) || !Number.isFinite(y)) return;
         if (jailed(s.acc) && (m.scene !== 'sky' || m.room !== 'jail' || !inCell(s.acc, s.token, x, y))) { send(ws, { t: 'warp', pos: jailPos(s.acc, s.token) }); return; }
         if ((s.deadUntil || 0) > Date.now()) return; // 쓰러진 동안은 못 움직임
-        const scene = m.scene === 'sky' ? 'sky' : 'ground';
-        const room = scene === 'sky' ? clean(m.room, 16) : null;
+        const scene = m.scene === 'sky' ? 'sky' : m.scene === 'inside' ? 'inside' : 'ground';
+        const room = scene === 'sky' ? clean(m.room, 16) : scene === 'inside' ? clean(m.room, 8) : null;
+        if (scene === 'inside' && (shopK(room) < 0 || x < 0 || y < 0 || x > SHOP_W || y > SHOP_H)) { if (s.x == null) placeAt(s, capitalPos(s.acc, s.token) || spawnPos(s.token)); else send(ws, { t: 'warp', pos: { x: s.x, y: s.y, scene: s.scene, room: s.room } }); return; } // 가게 방 이름·크기 확인
         const sameArea = scene === s.scene && room === s.room, roomMoved = scene === 'sky' && s.scene === 'sky' && room !== s.room; // 하늘섬: 걸어서 다른 방으로
         // 훔친 걸 들고 있으면 포털·워프·순간이동 불가 (걸어서 가져가야 함)
         if (s.acc.carry && s.x != null && !roomMoved && (scene !== s.scene || room !== s.room || Math.hypot(x - s.x, y - s.y) > 160)) { send(ws, { t: 'pos', x: s.x, y: s.y, text: '훔친 걸 든 동안 ➔ 포털 · 순간이동 ✋ · 걸어서 우리 저장소로' }); return; }
@@ -629,12 +637,17 @@ wss.on('connection', (ws) => {
         const free = testMode() || s.acc.admin;
         const jump = sameArea && s.x != null && Math.hypot(x - s.x, y - s.y) > MAX_SPEED * dt + 64;
         if (jump && !free && !(scene === 'ground' && okJumpTarget(s, x, y))) { send(ws, { t: 'pos', x: s.x, y: s.y }); return; }
+        if (!free && s.x == null && scene === 'inside') { placeAt(s, capitalPos(s.acc, s.token) || spawnPos(s.token)); return; } // 가게 안에서 시작 ✋
+        if (!free && scene === 'inside' && s.scene === 'inside' && room !== s.room) { send(ws, { t: 'warp', pos: { x: s.x, y: s.y, scene: s.scene, room: s.room } }); return; } // 가게 → 다른 가게 바로 ✋
         if (!free && s.x == null && scene === 'ground' && !okJumpTarget(s, x, y)) { placeAt(s, capitalPos(s.acc, s.token) || spawnPos(s.token)); return; } // 처음 자리: 집·광장에서만 시작
         if (!free && s.x != null && scene !== s.scene) { // 땅 ↔ 하늘
-          if (scene === 'sky' && (room !== 'temple' || !nearPortal(s.x, s.y))) { send(ws, { t: 'warp', pos: { x: s.x, y: s.y, scene: s.scene, room: s.room } }); return; } // 포털 앞에서만 하늘 신전으로
+          if (scene === 'inside' && (s.scene !== 'ground' || !nearShopDoor(room, s.x, s.y))) { send(ws, { t: 'warp', pos: { x: s.x, y: s.y, scene: s.scene, room: s.room } }); return; } // 가게 문 앞에서만 들어감
+          if (scene === 'sky' && (s.scene !== 'ground' || room !== 'temple' || !nearPortal(s.x, s.y))) { send(ws, { t: 'warp', pos: { x: s.x, y: s.y, scene: s.scene, room: s.room } }); return; } // 포털 앞에서만 하늘 신전으로
           if (scene === 'ground' && !okJumpTarget(s, x, y)) { placeAt(s, capitalPos(s.acc, s.token) || spawnPos(s.token)); return; } // 내려올 땐 올라간 자리·집으로
         }
         if (scene === 'sky' && s.scene === 'ground' && s.x != null) s.skyFrom = { x: s.x, y: s.y }; // 내려올 자리 기억
+        if (scene === 'inside' && s.scene === 'ground' && s.x != null) s.inFrom = s.acc.inFrom = { x: s.x, y: s.y }; // 가게 나올 자리 기억
+        if (scene === 'ground' && s.scene === 'inside') s.inFrom = s.acc.inFrom = null;
         if (!sameArea && !roomMoved) { for (const id of s.known) send(ws, { t: 'leave', id }); s.known.clear(); }
         if (sameArea && s.x != null && !jump) { const d = Math.hypot(x - s.x, y - s.y); if (d < 200) { s.walk = (s.walk || 0) + d / 32; if (s.walk >= 10) { stat(s.acc, 'walk', Math.floor(s.walk)); s.walk -= Math.floor(s.walk); } } } // 걸은 칸 수 (걸음왕)
         if (scene === 'ground') {
@@ -1548,6 +1561,7 @@ const now = () => Date.now();
 function near(a, b) {
   if (a.x == null || b.x == null || a.scene !== b.scene) return false;
   if (a.scene === 'sky') return true; // 하늘섬: 방이 구름다리로 이어져 있어서 하늘에 있는 사람은 다 보임
+  if (a.scene === 'inside') return a.room === b.room; // 가게 안: 같은 가게끼리만
   return Math.abs(a.x - b.x) < AOI_X && Math.abs(a.y - b.y) < AOI_Y;
 }
 
@@ -1749,7 +1763,7 @@ function adminStatus() {
   return {
     ok: true, now: Date.now(), bgm: state.settings.bgm || 'peace', bgmFiles: state.bgmFiles || [], kstDay: kstDay(), clock: gameClock(), clockMode: (state.clock || {}).mode || 'auto', doomDay: doomDay(), goneCount: Object.keys(world.s.gone).length, uptimeSec: Math.round((Date.now() - BOOT_AT) / 1000), storage: store ? store.kind : '없음',
     online: online.size, accounts: Object.keys(state.accounts).length, nations,
-    onlineList: [...online.values()].filter((o) => o.acc && o.acc.name).slice(0, 300).map((o) => { const n = world.nationOfPlayer(o.token); return { name: o.acc.name, nation: n ? n.name : '', sky: o.scene === 'sky' ? (o.room || '') : null, zone: o.scene === 'sky' || o.x == null ? 0 : zoneAtPx(o.x, o.y), jail: jailed(o.acc), admin: !!o.acc.admin }; }), // 12/10 현황: 지금 접속 중 + 어디
+    onlineList: [...online.values()].filter((o) => o.acc && o.acc.name).slice(0, 300).map((o) => { const n = world.nationOfPlayer(o.token); return { name: o.acc.name, nation: n ? n.name : '', sky: o.scene === 'sky' ? (o.room || '') : o.scene === 'inside' ? 'shop' : null, zone: o.scene !== 'ground' || o.x == null ? 0 : zoneAtPx(o.x, o.y), jail: jailed(o.acc), admin: !!o.acc.admin }; }), // 12/10 현황: 지금 접속 중 + 어디
     battles: world.s.battles.length, night: world.s.night,
     lastResolved: state.lastResolved || null, testMode: testMode(), envTestMode: ENV_TEST_MODE, rosterLogin: rosterOn(), mailOn: mailOn(), mailFrom: MAIL_FROM, rosterCount: Object.keys(state.roster || {}).length, settings: state.settings, foundingOpen: foundingOpen(),
     foundingLastDay: FOUNDING_LAST_DAY, puzzles: bank().length, puzzleFile: path.basename(PUZZLE_FILE), samplePuzzlesOnly: SAMPLE_FILE && !state.puzzles.length, notice: state.notice || null, coupons,
