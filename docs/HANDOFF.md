@@ -260,7 +260,7 @@ cd server && npm install && npm start   # http://localhost:8080
   - 화로(`palBrazier`)도 둥근 돌 화로로.
   - scratchpad `tests/palace.js`: (16,6)이 나무가 돼서 길 검사를 (15,6)으로.
 - **꾸미기 NPC 이름:** 그림이 신사라서 '꾸미기 천사 루나' → **'꾸미기 신사 실크'** (game.js NPCS.stylist · 말 · 안내 글 · GAME_DESIGN.md). 선생님이 직접 색칠한 그림을 주면 대화창 얼굴로 넣기.
-- **페인트 통 도구 (선생님 그림 칠하기용, 게임 밖):** 아티팩트 '페인트 통 칠하기' = https://claude.ai/artifact/NY9GwKXmn1Mob9W4p8yRDi (원본 scratchpad `paint/index.html`). 선 그림 열기 → 통(틈 막기)·붓·지우개·스포이드 → PNG 저장(배경 투명 · 빈 곳 자르기).
+- **페인트 통 도구 (선생님 그림 칠하기용, 게임 밖):** 아티팩트 '페인트 통 칠하기' = https://claude.ai/artifact/NY9GwKXmn1Mob9W4p8yRDi (원본 scratchpad `paint/index.html`). 선 그림 열기 → 통(틈 막기 · 선을 누르면 이어진 선 색 바꿈)·붓(선 위도 칠함, 끌 수 있음)·지우개(선 색은 원래대로)·스포이드 → PNG 저장(배경 투명 · 빈 곳 자르기).
 
 ### 12/10 밤 5: 왕궁 3단계 (사용자: "왕궁 레벨 오를수록 커지거든 · 깔끔하게 웅장한")
 - **그림 3장:** `client/assets/na/bld/palace1.png`(20×20) · `palace2.png`(24×24) · `palace3.png`(28×28). 만드는 코드 `tools/sprites/palace/compose_palace_lv.py <레벨> <폴더>` → 그림 + `palace<lv>_meta.json`(부분 위치·깃발·불빛·격자). 회색 돌 · 청록 높은 창 · 파란 원뿔 지붕 · 금 장식. 레벨이 오를수록 본관이 높아지고(Lv3 창 두 줄) 망루·화로·꽃밭이 늘고 Lv3엔 산울타리. 옛 `palace.png`는 지움.
