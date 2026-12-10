@@ -523,16 +523,21 @@
     let v; if (h >= 6 && h <= 19) { const a = (h - 6) / 13; v = [(0.5 - a) * 1.8, 0.22 + Math.abs(a - 0.5) * 0.9, 0.3]; } else v = SHADOW.night;
     if (SLOT === 'night' && ONLINE) v = SHADOW.night; sunCache = { t: now, v }; return v; }
   // 캐릭터가 나무 그림자에 들어가면 겹친 부분만 어둡게: 보이는 나무 그림자를 한 장(그림자 지도)에 모아 두고, 캐릭터를 그릴 때 그 지도와 겹치는 곳만 칠함
-  const SHADE = { on: false, cv: document.createElement('canvas'), x0: 0, y0: 0, tmp: document.createElement('canvas'), al: 0.3 };
+  const SHADE = { on: false, cv: document.createElement('canvas'), x0: 0, y0: 0, tmp: document.createElement('canvas'), al: 0.3, box: null, at: 0, any: false, cells: new Set() };
   function buildShadeMask(tx0, tx1, ty0, ty1) {
-    SHADE.on = false; if (!worldTrees()) return; const x0 = tx0 * TILE, y0 = ty0 * TILE - 80, w = (tx1 - tx0 + 1) * TILE, h = (ty1 - ty0 + 1) * TILE + 160;
+    SHADE.on = false; if (!worldTrees()) return; const B = SHADE.box, [sk0, len0] = sunShadow(), nw = performance.now();
+    if (B && tx0 >= B[0] && tx1 <= B[1] && ty0 >= B[2] && ty1 <= B[3] && nw - SHADE.at < 1000 && SHADE.sk === sk0 && SHADE.len === len0) { SHADE.on = SHADE.any; return; } // 그려 둔 그대로 씀
+    tx0 -= 4; tx1 += 4; ty0 -= 4; ty1 += 4; SHADE.box = [tx0, tx1, ty0, ty1]; SHADE.at = nw; SHADE.sk = sk0; SHADE.len = len0; SHADE.cells.clear();
+    const x0 = tx0 * TILE, y0 = ty0 * TILE - 80, w = (tx1 - tx0 + 1) * TILE, h = (ty1 - ty0 + 1) * TILE + 160;
     if (SHADE.cv.width !== w || SHADE.cv.height !== h) { SHADE.cv.width = w; SHADE.cv.height = h; }
     const g = SHADE.cv.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, w, h); const [sk, len, al] = sunShadow(); SHADE.al = al; SHADE.x0 = x0; SHADE.y0 = y0; let any = false;
     for (let ty = ty0; ty <= ty1; ty++) for (let tx = tx0; tx <= tx1; tx++) { const k = treeAt(tx, ty); if (!k) continue; const set = k === 'treeA' || k === 'treeB' ? WT.big : WT.mid, T2 = set[Math.floor(hash(tx, ty, 13) * set.length)], tw = T2.im.width * 2, th = T2.im.height * 2;
-      g.save(); g.translate(tx * TILE + 16 - x0, ty * TILE + 30 - y0); g.transform(1, 0, sk, len, 0, 0); g.scale(1, -1); g.drawImage(T2.sil, -tw / 2, -th, tw, th); g.restore(); any = true; }
-    SHADE.on = any;
+      g.save(); g.translate(tx * TILE + 16 - x0, ty * TILE + 30 - y0); g.transform(1, 0, sk, len, 0, 0); g.scale(1, -1); g.drawImage(T2.sil, -tw / 2, -th, tw, th); g.restore(); any = true;
+      { const X = tx * TILE + 16, Y = ty * TILE + 30, dx = sk * th * len, ax = X - tw / 2 + Math.min(0, dx), bx = X + tw / 2 + Math.max(0, dx); for (let cy = Math.floor(Y / 64); cy <= Math.floor((Y + th * len) / 64); cy++) for (let cx = Math.floor(ax / 64); cx <= Math.floor(bx / 64); cx++) SHADE.cells.add(cy * 100000 + cx); } } // 그림자가 있는 64px 칸 표시
+    SHADE.any = any; SHADE.on = any;
   }
-  function shadeBegin(o) { if (!SHADE.on || SHADE.disabled || player.scene !== 'ground') return null; const T3 = SHADE.tmp, L = Math.round(o.x - 64), Tp = Math.round(o.y - 112); if (T3.width !== 128) { T3.width = 128; T3.height = 128; } const g = T3.getContext('2d'); g.setTransform(1, 0, 0, 1, -L, -Tp); g.clearRect(L, Tp, 128, 128); g.imageSmoothingEnabled = false; return { g, L, Tp }; }
+  function shadeBegin(o) { if (!SHADE.on || SHADE.disabled || player.scene !== 'ground') return null; const T3 = SHADE.tmp, L = Math.round(o.x - 64), Tp = Math.round(o.y - 112);
+    { let hit = false; for (let cy = Math.floor((Tp + 16) / 64); cy <= Math.floor((Tp + 124) / 64) && !hit; cy++) for (let cx = Math.floor((L + 32) / 64); cx <= Math.floor((L + 96) / 64); cx++) if (SHADE.cells.has(cy * 100000 + cx)) { hit = true; break; } if (!hit) return null; } if (T3.width !== 128) { T3.width = 128; T3.height = 128; } const g = T3.getContext('2d'); g.setTransform(1, 0, 0, 1, -L, -Tp); g.clearRect(L, Tp, 128, 128); g.imageSmoothingEnabled = false; return { g, L, Tp }; }
   function shadeEnd(S2) { const g = S2.g; g.save(); g.globalCompositeOperation = 'source-atop'; g.globalAlpha = Math.min(0.6, SHADE.al * 1.25); g.drawImage(SHADE.cv, S2.L - SHADE.x0, S2.Tp - SHADE.y0, 128, 128, S2.L, S2.Tp, 128, 128); g.restore(); const pv = ctx.imageSmoothingEnabled; ctx.imageSmoothingEnabled = false; ctx.drawImage(SHADE.tmp, S2.L, S2.Tp); ctx.imageSmoothingEnabled = pv; }
   const treeU = (tr) => Math.max(0, (Date.now() - tr.at) / tr.d);
   function drawSapling(g, tr, tx, ty, X, Y, t) { // 묘목 → 어린 나무 → 다 자란 나무
@@ -545,6 +550,12 @@
     for (const [dx, dy, r] of [[-5, -18, 5], [5, -20, 5], [0, -25, 6]]) { g.fillStyle = '#2f6b34'; pxDisc(g, X + dx + sw, Y + dy, r); g.fillStyle = '#4c9a44'; pxDisc(g, X + dx + sw - 1, Y + dy - 1, r - 2); }
     g.fillStyle = '#9cf06a'; g.fillRect(X - 2 + sw, Y - 28, 2, 2);
   }
+  // 잎 흔들림 그림 캐시: 흔들림을 0.25 단계로 나눠 나무 그림마다 한 번만 만들어 둠 (예전엔 나무 하나에 2줄씩 수십 번 그려서 느렸음)
+  function swayFrame(T2, sw, base) { const q = Math.round(sw * 4) / 4, c0 = T2.sway || (T2.sway = {}); let c = c0[q]; if (c) return c; const im = T2.im;
+    c = document.createElement('canvas'); c.width = im.width + 8; c.height = im.height; const cg = c.getContext('2d'); cg.imageSmoothingEnabled = false;
+    for (let sy = 0; sy < im.height; sy += 2) { const k = sy >= base ? 0 : (base - sy) / base, o = Math.round(q * k * k); /* 2칸씩 잘게: 위로 갈수록 조금씩 더 휘어서 이음매 없음, 줄기는 고정 */
+      cg.drawImage(im, 0, sy, im.width, Math.min(2, im.height - sy), 4 + o, sy, im.width, Math.min(2, im.height - sy)); }
+    return (c0[q] = c); }
   function drawWorldTree(g, k, tx, ty, X, Y, t) {
     if (!worldTrees()) { spr(g, k, X, Y); return; }
     const set = k === 'treeA' || k === 'treeB' ? WT.big : WT.mid, T2 = set[Math.floor(hash(tx, ty, 13) * set.length)], im = T2.im, w = im.width * 2, h = im.height * 2;
@@ -553,8 +564,7 @@
     const ti = ty * W + tx, gt = GROW.get(ti); let gsc = 1; if (gt != null) { const gu = (performance.now() - gt) / 900; if (gu >= 1) GROW.delete(ti); else { gsc = 0.15 + 0.85 * (1 - Math.pow(1 - gu, 3)); g.save(); g.translate(Math.round(X), Math.round(Y)); g.scale(gsc, gsc); g.translate(-Math.round(X), -Math.round(Y));
       for (let n = 0; n < 10; n++) { g.fillStyle = n % 2 ? '#9cf06a' : '#fff8a0'; g.globalAlpha = 1 - gu; g.fillRect(Math.round(X + (hash(n, ti, 6) - 0.5) * w), Math.round(Y - hash(n, ti, 7) * h), 3, 3); } g.globalAlpha = 1; } } // 다시 자라는 나무: 작게 시작해 쑥 커짐
     const sw = Math.sin(t * 1.4 + tx * 0.7 + ty * 1.3) * 3, base = Math.round(im.height * 0.6), pv = g.imageSmoothingEnabled; g.imageSmoothingEnabled = false;
-    for (let sy = 0; sy < im.height; sy += 2) { const k = sy >= base ? 0 : (base - sy) / base, o = Math.round(sw * k * k) * 2; /* 2칸씩 잘게: 위로 갈수록 조금씩 더 휘어서 이음매 없음, 줄기는 고정 */
-      g.drawImage(im, 0, sy, im.width, Math.min(2, im.height - sy), Math.round(X - w / 2) + o, Math.round(Y - h) + sy * 2, w, Math.min(2, im.height - sy) * 2); }
+    g.drawImage(swayFrame(T2, sw, base), Math.round(X - w / 2) - 8, Math.round(Y - h), w + 16, h); // 흔들림 단계 그림 (한 번에)
     { const fu = FROST.get(ti); if (fu != null) { if (performance.now() > fu) FROST.delete(ti); else { if (!T2.frost) { const c = document.createElement('canvas'); c.width = im.width; c.height = im.height; const fg = c.getContext('2d'); fg.drawImage(im, 0, 0); fg.globalCompositeOperation = 'source-atop'; fg.fillStyle = 'rgba(225,245,255,0.62)'; fg.fillRect(0, 0, c.width, c.height); T2.frost = c; } // 서리: 하얗게 덮이고 끝날 무렵 서서히 녹음
       g.globalAlpha = Math.min(1, (fu - performance.now()) / 2500); g.drawImage(T2.frost, Math.round(X - w / 2), Math.round(Y - h), w, h); g.globalAlpha = 1; } } }
     g.imageSmoothingEnabled = pv; if (gsc !== 1) g.restore();
