@@ -552,7 +552,7 @@ function okJumpTarget(s, x, y) {
   return false;
 }
 // 꾸미기 가게 실내: 방 'shop<광장 번호>' (12×9칸). 문 앞 = 광장 가운데에서 위로 2칸
-const SHOP_W = 14 * 32, SHOP_H = 11 * 32;
+const SHOP_W = 22 * 32, SHOP_H = 19 * 32; // 꾸미기 가게 실내 22×19칸 (12/10 크게 다시)
 const shopK = (room) => { const m = /^shop(\d{1,3})$/.exec(room || ''); return m && +m[1] < SPAWNS.length ? +m[1] : -1; };
 function shopDoor(room) { const k = shopK(room); return k < 0 ? null : { x: SPAWNS[k].x, y: SPAWNS[k].y - 64, scene: 'ground', room: null }; }
 const nearShopDoor = (room, x, y) => { const d = shopDoor(room); return !!d && x != null && Math.hypot(x - d.x, y - d.y) <= 2.5 * 32; };
@@ -1371,7 +1371,7 @@ wss.on('connection', (ws) => {
         break;
       }
       case 'buyHat': { // 꾸미기 상점: 개인 지갑으로 머리 장식
-        if (s.scene !== 'sky' || s.room !== 'market') return;
+        if (!((s.scene === 'sky' && s.room === 'market') || (s.scene === 'inside' && shopK(s.room) >= 0))) return; // 하늘 장터 또는 땅의 꾸미기 가게 안 (12/10: 가게 안에서 못 사던 것 고침)
         const id = String(m.id || ''), price = MPRules.HAT_PRICE[id]; if (!price) return;
         s.acc.hats = s.acc.hats || {}; if (s.acc.hats[id]) return send(ws, { t: 'err', text: '이미 가지고 있어요' });
         if ((s.acc.pcoin || 0) < price) return send(ws, { t: 'err', text: `내 코인이 ${price - (s.acc.pcoin || 0)} 모자라요` });

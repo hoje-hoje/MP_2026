@@ -384,6 +384,39 @@ body.building #prompt { bottom: calc(170px + env(safe-area-inset-bottom, 0px)); 
 #shopBox .hv, #storeBox .hv { height: min(680px, calc(100vh - 40px)); display: flex; flex-direction: column; overflow: hidden; }
 #shopBox .hvTop, #shopBox .hvTabs, #shopBox .hvCoin, #storeBox .hvTop, #storeBox .stRes, #storeBox .hvTabs, #storeBox .stFoot { flex: none; }
 #shopBox .hvGrid { flex: 1; min-height: 0; overflow-y: auto; align-content: start; padding: 2px 4px 6px 2px; }
+/* 12/10 모자 가게 창 = 옷장 진열장: 짙은 나무 장 · 금 테 · 진홍 벨벳 칸(위가 둥근 아치) · 칸마다 조명 · 받침대 위 모자 · 매단 가격표 · 왼쪽에 실크 금 액자 크게 */
+#shopBox.wardrobe .hv { width: min(1000px, 100%); display: grid; grid-template-columns: 300px minmax(0, 1fr); grid-template-rows: auto auto minmax(0, 1fr); gap: 6px 18px; padding: 18px 20px 20px; color: #f3e2c0;
+  background: repeating-linear-gradient(90deg, rgba(0,0,0,0.12) 0 2px, transparent 2px 22px, rgba(255,220,170,0.05) 22px 24px, transparent 24px 46px), linear-gradient(180deg, #43271a, #2c180f 55%, #1d0f08);
+  border: 4px solid #140905; border-radius: 26px 26px 12px 12px; box-shadow: inset 0 0 0 3px #c99a3e, inset 0 0 0 6px #140905, inset 0 0 50px rgba(0,0,0,0.55), 0 8px 0 #000, 0 0 50px rgba(0,0,0,0.6); }
+#shopBox.wardrobe .hvTop { display: contents; }
+#shopBox.wardrobe .hvFace { grid-column: 1; grid-row: 1 / 4; align-self: center; width: 300px; height: 408px; border: 0; background: none; filter: drop-shadow(0 8px 12px rgba(0,0,0,0.6)); }
+#shopBox.wardrobe .hvFace canvas { image-rendering: auto; }
+#shopBox.wardrobe .hvSay { grid-column: 2; grid-row: 1; padding: 2px 46px 0 0; } #shopBox.wardrobe .hvSay b { color: #f7c95a; font-size: 26px; text-shadow: 0 2px 0 #000; } #shopBox.wardrobe .hvSay p { color: #f3e2c0; font-size: 15px; }
+#shopBox.wardrobe .hvX { right: 6px; top: 6px; }
+#shopBox.wardrobe .hvTabs { display: none; }
+#shopBox.wardrobe .hvCoin { grid-column: 2; grid-row: 2; color: #f3e2c0; margin: 0; } #shopBox.wardrobe .hvCoin small { color: #c9b08a; } #shopBox.wardrobe .money b { color: #ffd98a; }
+#shopBox.wardrobe .hvGrid { grid-column: 2; grid-row: 3; display: grid; grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); gap: 18px 12px; padding: 22px 16px 18px; border-radius: 120px 120px 16px 16px / 46px 46px 16px 16px;
+  background: radial-gradient(ellipse 70% 30% at 50% 0%, rgba(255,205,140,0.22), transparent 70%), repeating-linear-gradient(90deg, rgba(0,0,0,0.14) 0 1px, transparent 1px 7px), radial-gradient(ellipse at 50% 35%, #5e1526, #2a0610 95%);
+  border: 9px solid #4a2a17; box-shadow: 0 0 0 2px #140905, inset 0 0 0 2px #d9a948, inset 0 12px 26px rgba(0,0,0,0.7); scrollbar-color: #c99a3e #2a0610; }
+.wdNiche { position: relative; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 20px 8px 12px; border-radius: 70px 70px 12px 12px / 50px 50px 12px 12px;
+  background: radial-gradient(ellipse 62% 42% at 50% 16%, rgba(255,226,166,0.5), rgba(255,226,166,0) 75%), radial-gradient(ellipse at 50% 72%, #7c1d32, #380915 92%);
+  border: 3px solid #d9a948; box-shadow: 0 0 0 3px #140905, inset 0 0 0 2px rgba(0,0,0,0.3), inset 0 10px 16px rgba(0,0,0,0.45), 0 6px 10px rgba(0,0,0,0.5); }
+.wdNiche.on { border-color: #fff0a8; box-shadow: 0 0 0 3px #140905, 0 0 20px rgba(255,214,120,0.75), inset 0 10px 16px rgba(0,0,0,0.4); }
+.wdNiche canvas { width: 100px; height: 110px; image-rendering: pixelated; filter: drop-shadow(0 5px 3px rgba(0,0,0,0.55)); margin-bottom: -8px; }
+.wdShelf { align-self: stretch; height: 10px; margin: 0 -8px; background: linear-gradient(#a8703f, #5a3420 60%, #2a170e); border-top: 2px solid #f0c860; box-shadow: 0 4px 5px rgba(0,0,0,0.5); }
+.wdName { font: 400 18px var(--font-display); color: #ffe7a8; text-shadow: 0 2px 0 #000; text-align: center; line-height: 1.2; }
+.wdTag { position: absolute; top: 12px; right: -8px; transform: rotate(8deg); display: flex; align-items: center; gap: 3px; padding: 3px 9px 3px 15px; background: #f6e7c4; color: #4a2a12; font-size: 13px; font-weight: 700; border-radius: 3px 7px 7px 3px; clip-path: polygon(9px 0, 100% 0, 100% 100%, 9px 100%, 0 50%); filter: drop-shadow(2px 3px 0 rgba(0,0,0,0.45)); }
+.wdTag::before { content: ''; position: absolute; left: 7px; top: 50%; width: 5px; height: 5px; margin-top: -2.5px; border-radius: 50%; background: #2a1606; }
+.wdTag .money b { color: #8a5a14 !important; font-size: 16px; } .wdNiche.own .wdTag { background: #d8efc8; color: #24502a; } .wdNiche.on .wdTag { background: #ffe58a; color: #5a3a08; }
+#shopBox.wardrobe .wdBtn { min-height: 34px; min-width: 88px; padding: 0 16px; font: 400 17px var(--font-display); color: #2a1606; text-shadow: none; background: linear-gradient(#fff3bc, #eab94e 55%, #a66f1d); border: 2px solid #140905; border-image: none; border-radius: 999px; box-shadow: inset 0 1px 0 #fffbe6, 0 3px 0 #140905; cursor: pointer; }
+#shopBox.wardrobe .wdBtn:hover { background: linear-gradient(#fffbe0, #f6cc66 55%, #b97f26); } #shopBox.wardrobe .wdBtn:active { box-shadow: inset 0 1px 0 #fffbe6, 0 1px 0 #140905; transform: translateY(2px); }
+#shopBox.wardrobe .wdBtn:disabled { filter: grayscale(0.85) brightness(0.65); cursor: not-allowed; transform: none; }
+@media (max-width: 860px) { /* 패드 세로: 실크 액자는 위 왼쪽, 진열장은 아래 전체 */
+  #shopBox.wardrobe .hv { grid-template-columns: 200px minmax(0, 1fr); grid-template-rows: auto minmax(0, auto) minmax(0, 1fr); height: min(900px, calc(100vh - 40px)); }
+  #shopBox.wardrobe .hvFace { grid-row: 1 / 3; width: 200px; height: 272px; align-self: end; margin-bottom: -10px; }
+  #shopBox.wardrobe .hvSay { align-self: center; } #shopBox.wardrobe .hvCoin { align-self: start; }
+  #shopBox.wardrobe .hvGrid { grid-column: 1 / 3; grid-row: 3; grid-template-columns: repeat(auto-fill, minmax(124px, 1fr)); } }
+@media (max-width: 560px) { #shopBox.wardrobe .hv { grid-template-columns: 120px minmax(0, 1fr); padding: 14px 12px 14px; } #shopBox.wardrobe .hvFace { width: 120px; height: 163px; } #shopBox.wardrobe .hvSay b { font-size: 20px; } }
 /* 저장소 */
 .stRes { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 12px; }
 .stR { display: grid; grid-template-columns: 56px 1fr; grid-template-rows: auto auto; align-items: center; column-gap: 8px; background: #fff; border: 3px solid #e8c260; box-shadow: 3px 3px 0 #b8862b; padding: 6px 10px; }
@@ -980,8 +1013,9 @@ body.indg #mini { display: none !important; } /* 던전: 지도 없음 */
 #talkBtns button span { display: flex; align-items: center; justify-content: center; height: 100%; min-height: 38px; padding: 0 28px; box-sizing: border-box; clip-path: polygon(0 50%, 13px 0, 100% 0, calc(100% - 13px) 50%, 100% 100%, 13px 100%); background: linear-gradient(180deg, #6e1f2e, #431220 60%, #2e0b15); color: #f6ead0; font-family: var(--font-display); font-size: 16px; text-shadow: 0 1px 0 #1a0609; white-space: nowrap; }
 #talkBtns button.main span { background: linear-gradient(180deg, #a3303f, #6e1a2a 60%, #4a1020); color: #fff3c4; }
 #talkBtns button:hover, #talkBtns button:focus-visible { transform: translateX(-4px); outline: none; } #talkBtns button:hover span { color: #ffe08a; }
-@media (max-width: 760px) { #talk { padding-left: 150px; } #talk .tkFace { width: 120px; height: 132px; left: 14px; } #talkBtns button { min-width: 160px; } }
-@media (max-width: 560px) { #talk { padding: 14px 16px 26px 112px; } #talk .tkFace { width: 92px; height: 101px; left: 10px; } #talkName { font-size: 18px; } }
+#talk.ill { padding-left: 272px; } #talk.ill .tkFace { width: 250px; height: 340px; left: 12px; bottom: 2px; } #talk.ill .tkFace canvas { image-rendering: auto; } /* 직접 그린 NPC 그림 (실크): 더 크게 · 부드럽게 */
+@media (max-width: 760px) { #talk { padding-left: 150px; } #talk .tkFace { width: 120px; height: 132px; left: 14px; } #talk.ill { padding-left: 196px; } #talk.ill .tkFace { width: 180px; height: 245px; } #talkBtns button { min-width: 160px; } }
+@media (max-width: 560px) { #talk { padding: 14px 16px 26px 112px; } #talk .tkFace { width: 92px; height: 101px; left: 10px; } #talk.ill { padding-left: 132px; } #talk.ill .tkFace { width: 120px; height: 163px; } #talkName { font-size: 18px; } }
 </style>
 
 <canvas id="game" aria-label="MP 2026 세계 지도"></canvas>
