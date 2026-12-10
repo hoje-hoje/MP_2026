@@ -15,7 +15,7 @@ def bbox(i): ys, xs = np.where(lab == i); return xs.min(), ys.min()
 for i in holes:
     m = ndimage.binary_dilation(lab == i, iterations=2) & (a < 250)
     x0, y0 = bbox(i)
-    col = DARK if (x0 == 245 and y0 == 327) else WHITE  # 손 옆 세모 틈 = 실크 뒤 → 검정
+    col = DARK if (x0, y0) in ((245, 327), (312, 386)) else WHITE  # 손 옆 세모 틈 · 장갑 아래(손과 소매 사이) = 실크 뒤 → 검정
     al = im[..., 3:4] / 255
     mix = im[..., :3] * al + col * (1 - al)
     im[..., :3] = np.where(m[..., None], mix, im[..., :3]); im[..., 3] = np.where(m, 255, im[..., 3])

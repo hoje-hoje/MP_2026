@@ -259,7 +259,7 @@ cd server && npm install && npm start   # http://localhost:8080
   - 꿀색 판자 바닥 · 둥근 와인색 카펫(꽃잎 무늬) + 진홍 길 · 벽지·허리 판자 · 아치 창 2개+커튼 · 금 아치 거울 · 벽 촛대 4개(불꽃 12개) · 둥근 계산대 · 옷장 · 탈의실 · 옷걸이 4줄 · 스탠드 거울 · 모자 나무 · 모자 탁자 2개 · 둥근 의자 · 차 탁자 · 모자 상자 · 화분 · 바닥 촛대 2개. 좀비고 호텔 그림(어두운 방·벽 촛대·진홍 벨벳·나무) 느낌.
   - 코드 `client/game.js`: `SHOPIN_ART`(meta 그대로) → `SHOP_IN`·`shopGrid()`·`shopRoom()`. `floor` 부분 = 방 전체, 나머지 부분은 `base` 줄 기준으로 사람과 앞뒤 정렬(`palBlit`). 모자·마네킹·촛불 불꽃·빛은 게임이 그림(`shopFlames`, `shopPartExtra`). 어둡게 `nightTint(1, 0.3+0.3×darkAmt, 0.58)` + 촛불 빛.
   - 서버 `SHOP_W/SHOP_H` = 22×19칸. 들어오는 자리 (10.5, 16).
-- **실크 그림 (선생님이 그려 준 그림, 그대로 씀):** `client/assets/npc/silk.png`. 원본 `tools/sprites/npc/silk_orig.png` → `silk_recolor.py`로 ① 장갑 빈 곳 흰색 ② 손 옆 틈(실크 뒤) 검정 ③ 빨간 선 → 검은 선 (선생님: "선 색깔 검은색으로").
+- **실크 그림 (선생님이 그려 준 그림, 그대로 씀):** `client/assets/npc/silk.png`. 원본 `tools/sprites/npc/silk_orig.png` → `silk_recolor.py`로 ① 장갑 빈 곳 흰색 ② 손 옆 틈 · 장갑 아래(손과 소매 사이) 검정 ③ 빨간 선 → 검은 선 (선생님: "선 색깔 검은색으로").
   - NPC에 `art: 'silk'`가 있으면: 대화창 = `talkIllust` → `ovalFrame`(동그란 금 액자: 구슬·소용돌이·잎·진홍 보석, 코드로 그림). 모자·손·어깨는 액자 밖으로 튀어나오고 몸은 액자 안 (좀비고 시안 8.png처럼). `#talk.ill` CSS로 크게.
   - `drawAngel`: 'Noble'(실크) = 사람 → 날개·고리 없음.
 - **모자 가게 창 = 옷장 진열장 (선생님: "전시하는 느낌으로 옷장 느낌 · 이미지 크게"):** `#shopBox.wardrobe` (모자 가게 + 그림 있는 NPC일 때만). 짙은 나무 장 · 금 테 · 위가 둥근 진홍 벨벳 칸 · 칸마다 조명 · 픽셀 받침대 위 모자(`hatStandIco`) · 나무 선반 · 매단 가격표(내 것·쓰는 중 색 다름) · 금 단추. 왼쪽에 실크 금 액자 크게 (패드 세로 ≤860px는 위 왼쪽 작게 + 진열장 아래 전체).
