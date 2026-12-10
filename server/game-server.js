@@ -609,9 +609,15 @@ function palPlace(n, x, y, lv) { // 왕궁 놓기·키우기 공통: 자리 저�
   dirty = true; palBroadcast();
 }
 function palBroadcast() { const msg = JSON.stringify({ t: 'pal', list: palList() }); for (const o of online.values()) if (o.ws.readyState === 1) o.ws.send(msg); }
-const roomOk = (room, x, y) => (shopK(room) >= 0 ? x >= 0 && y >= 0 && x <= SHOP_W && y <= SHOP_H : palK(room) != null ? x >= 0 && y >= 0 && x <= PAL_W && y <= PAL_H : false);
-const roomDoor = (room) => (shopK(room) >= 0 ? shopDoor(room) : palK(room) != null ? palDoor(palK(room)) : null);
-const nearRoomDoor = (room, x, y) => { const d = roomDoor(room); return !!d && x != null && Math.hypot(x - d.x, y - d.y) <= 2.5 * 32; };
+// ---- 제작소 (= 나라 저장소) 실내 · 방 'sto<나라 id>' · 우리 나라만 · 15×12칸 (12/10 밤 9) · 안에 제작대(건축 자재) + 나라 상자
+const STO_W = 15 * 32, STO_H = 12 * 32;
+const stoK = (room) => { const m = /^sto([a-z]{0,2}\d{1,5})$/.exec(room || ''); return m && palAlive(m[1]) ? m[1] : null; };
+const stoFront = (p) => ({ x: p[0] * 32 + 16, y: (p[1] + 1) * 32 + 24, scene: 'ground', room: null }); // 저장소 문 앞 (입구 칸 바로 아래)
+function stoDoor(nid) { const n = world.alive().find((q) => q.id === nid), p = storageOf(n); return p ? stoFront(p) : null; }
+function stoMayEnter(s, nid) { if (s.acc.admin || s.acc.teacher) return true; const n = world.nationOfPlayer(s.token); return !!n && n.id === nid; }
+const roomOk = (room, x, y) => (shopK(room) >= 0 ? x >= 0 && y >= 0 && x <= SHOP_W && y <= SHOP_H : palK(room) != null ? x >= 0 && y >= 0 && x <= PAL_W && y <= PAL_H : stoK(room) != null ? x >= 0 && y >= 0 && x <= STO_W && y <= STO_H : false);
+const roomDoor = (room) => (shopK(room) >= 0 ? shopDoor(room) : palK(room) != null ? palDoor(palK(room)) : stoK(room) != null ? stoDoor(stoK(room)) : null);
+const nearRoomDoor = (room, x, y) => { if (x == null) return false; const nid = stoK(room); if (nid) { const n = world.alive().find((q) => q.id === nid); return storesOf(n).some((p) => { const d = stoFront(p); return Math.hypot(x - d.x, y - d.y) <= 3.2 * 32; }); } const d = roomDoor(room); return !!d && Math.hypot(x - d.x, y - d.y) <= 2.5 * 32; }; // 제작소: 저장소 입구 둘레 어디서나 (입구 E 범위 1.9칸)
 function nearPortal(x, y) { // 하늘 포털(나라 수도 · 주인 없는 수도 후보) 3칸 안
   const near = (p) => p && Math.hypot(p[0] * 32 + 16 - x, p[1] * 32 + 16 - y) <= 3 * 32;
   for (const n of world.alive()) if (near(portalOf(n))) return true;
@@ -741,6 +747,7 @@ wss.on('connection', (ws) => {
         const free = testMode() || s.acc.admin;
         const jump = sameArea && s.x != null && Math.hypot(x - s.x, y - s.y) > MAX_SPEED * dt + 64;
         if (jump && !free && !(scene === 'ground' && okJumpTarget(s, x, y))) { send(ws, { t: 'pos', x: s.x, y: s.y }); return; }
+        if (scene === 'inside' && s.scene !== 'inside' && stoK(room) != null && !stoMayEnter(s, stoK(room))) { send(ws, { t: 'err', text: '🔨 남의 나라 제작소는 못 들어가요 (입구에서 털기만)' }); send(ws, { t: 'warp', pos: { x: s.x, y: s.y, scene: s.scene, room: s.room } }); return; } // 제작소: 우리 나라만
         if (scene === 'inside' && s.scene !== 'inside' && palK(room) != null && !palMayEnter(s, palK(room))) { send(ws, { t: 'err', text: '🏰 다른 나라 왕궁은 못 들어가요' }); send(ws, { t: 'warp', pos: { x: s.x, y: s.y, scene: s.scene, room: s.room } }); return; } // 왕궁: 우리 나라·동맹만
         if (!free && s.x == null && scene === 'inside') { placeAt(s, capitalPos(s.acc, s.token) || spawnPos(s.token)); return; } // 가게 안에서 시작 ✋
         if (!free && scene === 'inside' && s.scene === 'inside' && room !== s.room) { send(ws, { t: 'warp', pos: { x: s.x, y: s.y, scene: s.scene, room: s.room } }); return; } // 가게 → 다른 가게 바로 ✋
@@ -1095,7 +1102,7 @@ wss.on('connection', (ws) => {
         let cost, label;
         if (item.startsWith('tool_')) return send(ws, { t: 'err', text: '도구는 작업대에서 재료로 만들어요' });
         const B = BUILD_BY[item], mc = MPRules.costOf(B);
-        if (B && MPRules.BUILD_RECIPE[item]) return send(ws, { t: 'err', text: '건축 자재 = 저장소 옆 제작대에서' });
+        if (B && MPRules.BUILD_RECIPE[item]) return send(ws, { t: 'err', text: '건축 자재 = 우리 제작소 안 제작대에서' });
         if (B && B.cat !== 'crop' && mc) { // 건축물: 나라 저장소의 목재·돌·철으로 만들기 (나라 코인 없음)
           const lack = Object.entries(mc).filter(([k, v]) => (n[k] || 0) < v * cnt).map(([k, v]) => `${MPRules.MAT_NAME[k]} ${v * cnt - (n[k] || 0)}`);
           if (lack.length) return send(ws, { t: 'err', text: `저장소 재료 부족: ${lack.join(', ')} ➔ 채집해서 넣기` });
@@ -1288,13 +1295,13 @@ wss.on('connection', (ws) => {
         const rows = []; for (const [tok, a] of Object.entries(state.accounts)) { if (!a) continue; const v = (a.contrib || {})[n.id] || 0, mem = n.members.includes(tok); if (v > 0 || mem) rows.push({ name: a.name, v, me: tok === s.token, mem }); }
         rows.sort((p, q) => q.v - p.v || (p.name < q.name ? -1 : 1)); send(ws, { t: 'contribList', nid: n.id, rows }); break;
       }
-      case 'craft': { // 작업대: 내 가방 재료로 도구·횃불·가구 만들기 (하늘 상점가 작업대, 또는 우리 저장소 옆)
+      case 'craft': { // 작업대: 내 가방 재료로 도구·횃불·가구 만들기 (하늘 상점가 작업대, 또는 우리 제작소 안)
         const R = MPRules.RECIPE_BY[String(m.id || '')], cnt = Math.max(1, Math.min(20, m.n | 0)); if (!R) return;
-        const n = world.nationOfPlayer(s.token), here = (s.scene === 'sky' && s.room === 'market') || (s.scene === 'ground' && n && nearStore(s, n, 4.6)); // 저장소 옆 제작대 (저장소에서 3칸 왼쪽)
+        const n = world.nationOfPlayer(s.token), inSto = !!n && s.scene === 'inside' && s.room === 'sto' + n.id, here = (s.scene === 'sky' && s.room === 'market') || inSto; // 제작대 = 하늘 상점가 · 우리 제작소 안 (12/10 밤 9: 저장소 밖 제작대 → 안으로)
         const ADMC = !!s.acc.admin;
-        if (!here && !ADMC && R.cat !== 'tool') return send(ws, { t: 'err', text: '빛 · 가구 = 작업대 앞에서 (하늘 상점가 · 저장소 옆) · 도구 = 어디서나' }); // 도구·나뭇가지·풀실은 어디서나 (가방 → 🔨 만들기)
+        if (!here && !ADMC && R.cat !== 'tool') return send(ws, { t: 'err', text: '빛 · 가구 = 작업대 앞에서 (하늘 상점가 · 우리 제작소 안) · 도구 = 어디서나' }); // 도구·나뭇가지·풀실은 어디서나 (가방 → 🔨 만들기)
         if (R.cat === 'build' && !n) return send(ws, { t: 'err', text: '건축 자재는 나라가 있어야 만들어요' });
-        if (R.cat === 'build' && !ADMC && !(n && s.scene === 'ground' && nearStore(s, n, 4.6))) return send(ws, { t: 'err', text: '건축 자재 = 저장소 옆 제작대 (나라 필요)' });
+        if (R.cat === 'build' && !ADMC && !inSto) return send(ws, { t: 'err', text: '건축 자재 = 우리 제작소 안 제작대 (저장소 문 → 들어가기)' });
         const k2 = R.tool || R.cat === 'magic' ? 1 : cnt; const inv = ensureInv(s.acc), have = (k) => MPRules.invCount(inv, k), outId = R.tool ? (MPRules.TOOL_ITEMS[R.id] ? R.id : MPRules.OLD_TOOL[R.tool] || 't_' + R.tool) : R.out || R.id;
         if (R.hidden && !MPRules.hiddenOpen(s.acc.skills || {}, R.el)) return send(ws, { t: 'err', text: '아직 알 수 없는 힘이에요' });
         if (R.quiz && m.quiz !== 'ok') return send(ws, { t: 'err', text: '문제를 맞혀야 만들어져요' });

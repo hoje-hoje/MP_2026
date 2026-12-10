@@ -457,8 +457,7 @@
     g.fillStyle = 'rgba(80,60,40,0.55)'; ell(g, x, y - 6, 12, 5);
     g.fillStyle = '#c9c2b6'; for (let k = -2; k <= 2; k++) { g.beginPath(); g.moveTo(x + k * 5 - 2, y - 4); g.lineTo(x + k * 5, y - 12); g.lineTo(x + k * 5 + 2, y - 4); g.fill(); }
   }
-  const BLD = ['palace1', 'palace2', 'palace3', 'palace_in', 'barn', 'shop', 'shop_out', 'shop_in', 'house', 'ruin_a', 'ruin_b', 'ruin_c', 'barrel', 'crate']; // 건물 그림 (assets/na/bld · 닌자 어드벤처 CC0)
-  const BENCH_DX = -100; // 제작대: 저장소 왼쪽 (픽셀)
+  const BLD = ['palace1', 'palace2', 'palace3', 'palace_in', 'barn', 'shop', 'shop_out', 'shop_in', 'store_in', 'house', 'ruin_a', 'ruin_b', 'ruin_c', 'barrel', 'crate']; // 건물 그림 (assets/na/bld · 닌자 어드벤처 CC0)
   let BENCH_CV = null;
   function benchArt() { if (BENCH_CV) return BENCH_CV; const c = document.createElement('canvas'); c.width = 22; c.height = 20; const g = c.getContext('2d'), R = (col, x, y, w, h) => { g.fillStyle = col; g.fillRect(x, y, w, h); };
     const O = '#2b1a10'; R(O, 1, 4, 20, 9); R('#b9824a', 2, 5, 18, 3); R('#d9a566', 2, 5, 18, 1); R('#8a5a2e', 2, 8, 18, 4); // 상판 + 앞판
@@ -479,7 +478,7 @@
     if (lv >= 1) pix(g, 'b_barrel', x + w / 2 + 52, y + 4, 2);
     if (lv >= 2) { pix(g, 'b_crate', x + w / 2 + 84, y + 4, 2); pix(g, 'b_crate', x + w / 2 + 84, y - 28, 2); }
     pix(g, 'coinA', x - 34, y - h + 30, 0, 18);
-    sign(g, x, y - h - 16, nid === MY_NID ? '우리 저장소' : `${natName(nid)} 저장소`);
+    sign(g, x, y - h - 16, nid === MY_NID ? '우리 제작소' : `${natName(nid)} 저장소`);
   }
 
   function drawFlag(g, x, y, mine) {
@@ -1614,7 +1613,7 @@
   }
   let SHOP_KIND = 'build', SHOP_TAB = 'all', SHOP_NPC = 'build'; // 상점마다 자기 물건만 (건축 상점 안의 탭은 종류: 전체·바닥·방벽·덫, 나중에 테마)
   function openShop(tab = 'build', npcId) {
-    if (tab === 'build') { toast('건축 자재 = 저장소 옆 제작대 ➔ 저장소로'); return; }
+    if (tab === 'build') { toast('건축 자재 = 우리 제작소 안 제작대 ➔ 저장소로'); return; }
     if (tab === 'craft' || (tab === 'weapon' && !MPRules.NUM.pvp.on)) { openCraft(); return; } // 작업대는 나라 없어도 됨
     const me = myView && myView.me;
     if (!me && tab !== 'hat' && tab !== 'weapon') { toast('나라 있어야 ✅ (나라 저장소에서 내요)'); return; } // 모자·무기는 내 코인이라 나라 없어도 됨
@@ -1647,7 +1646,7 @@
         + Object.entries(MPRules.WEAPONS).filter(([, W5]) => W5.price).map(([k, W5]) => { const own = MY_WEAPONS[k], on = MY_WEAPON === k && own; return `<div class="hvCard"><canvas data-wpn="${k}" width="64" height="64"></canvas><div class="hvInfo"><b>${W5.name}</b><small>피해 ${W5.dmg.join('~')} · ${wd(W5)} · ${(W5.cd / 1000).toFixed(1)}초마다${W5.boom ? ' · 폭발' : ''}</small>${on ? '<i>✔ 들고 있어요</i>' : own ? '<i>가지고 있어요</i>' : ''}</div><div class="hvBuy"><span class="price">${money(W5.price)}</span><div>${own ? `<button type="button" data-equip="${k}" ${on ? 'disabled' : ''}>${on ? '듦' : '들기'}</button>` : `<button type="button" data-buywpn="${k}" ${MY_PCOIN < W5.price ? 'disabled' : ''}>사기</button>`}</div></div></div>`; }).join(''); }
     else if (SHOP_KIND === 'hat') html = Object.entries(HATS).map(([k, H]) => { const owned = MY_HATS[k], wearing = player.look.hat === k, price = MPRules.HAT_PRICE[k]; // 진열장 한 칸: 조명 · 받침대 위 모자 · 나무 선반 · 금 이름표 · 매단 가격표
       return `<div class="wdNiche${wearing ? ' on' : owned ? ' own' : ''}"><span class="wdTag">${wearing ? '✔ 쓰는 중' : owned ? '✔ 내 것' : money(price)}</span><canvas data-hat-ico="${k}" width="20" height="22"></canvas><i class="wdShelf"></i><b class="wdName">${H.name}</b>${owned ? `<button type="button" class="wdBtn" data-wear="${wearing ? '' : k}">${wearing ? '벗기' : '쓰기'}</button>` : `<button type="button" class="wdBtn" data-buyhat="${k}" ${MY_PCOIN < price ? 'disabled' : ''}>사기</button>`}</div>`; }).join('');
-    else if (SHOP_TAB === 'buy') html = '<p class="stEmpty">밭·수로는 우리 저장소 옆 제작대에서 재료로 만들어요</p>' + [['fert', '심은 작물에 주면 남은 시간이 절반!', [1, 5]]].map(([id, d, c]) => card(id, BUILD_BY[id].name, d, BUILD_BY[id].price, c, me.items[id] || 0)).join('')
+    else if (SHOP_TAB === 'buy') html = '<p class="stEmpty">밭·수로는 우리 제작소 안 제작대에서 재료로 만들어요</p>' + [['fert', '심은 작물에 주면 남은 시간이 절반!', [1, 5]]].map(([id, d, c]) => card(id, BUILD_BY[id].name, d, BUILD_BY[id].price, c, me.items[id] || 0)).join('')
       + Object.entries(CROPS).map(([k, c]) => card('s_' + k, c.name + ' 씨앗', `${fmtLeft(c.min * 60e3)} ➔ ${c.yield}개 수확 · 1개 ${money(c.sell)}`, c.seed, [1, 5, 9], me.items['s_' + k] || 0)).join('');
     else { const owned = MPRules.BUILD.filter((b) => b.cat === 'crop' && (b.fish ? MY_BAG[b.id] > 0 : me.items[b.id] > 0)); html = owned.length ? owned.map((b) => { const n2 = b.fish ? MY_BAG[b.id] : me.items[b.id]; return `<div class="hvCard"><canvas data-ico="${b.id}" width="64" height="64"></canvas><div class="hvInfo"><b>${b.name}</b><small>1개 ${money(b.sell)} · ${b.fish ? '내 가방 ➔ 100% 나' : '나라 저장소 ➔ 100% 나'}</small><i>가진 것 ${n2}개</i></div><div class="hvBuy"><span class="price">${money(b.sell * n2)}<small> 전부</small></span><div><button type="button" data-sell="${b.id}" data-n="1">1개</button><button type="button" data-sell="${b.id}" data-n="${n2}">전부</button></div></div></div>`; }).join('') : '<div class="hvSoon"><p><b>팔 것이 없어요</b><br>🌾 밭에서 키우기 · 🎣 물가에서 낚시<br><small>팔면 ➔ 100% 내 코인</small></p></div>'; }
     $('shopBody').innerHTML = html;
@@ -2587,7 +2586,7 @@
     // 내 재료
     $('craftMats').innerHTML = Object.keys(MPRules.MATS).map((k) => `<button type="button" class="cfMat${cfFree(k) <= 0 ? ' zero' : ''}" data-mat="${k}" aria-pressed="${CRAFT.brush === k}" title="${mname(k)}"><canvas width="48" height="48"></canvas><i>${Math.max(0, cfFree(k))}</i></button>`).join('');
     for (const b of $('craftMats').querySelectorAll('[data-mat]')) { persIcon(b.querySelector('canvas'), b.dataset.mat); b.onclick = () => { CRAFT.brush = CRAFT.brush === b.dataset.mat ? null : b.dataset.mat; openCraft(); }; }
-    $('cfNote').textContent = CRAFT.tab === 'build' ? (MY_NID ? '제작대(저장소 옆) ➔ 건축 자재 ➔ 저장소 ➔ G로 놓기' : '건축 자재는 나라가 있어야 만들 수 있어요') : CRAFT.tab === 'tool' ? '도구 · 나뭇가지 · 풀실 = 어디서나 (가방 ➔ 🔨) · 내구도 돌 20 · 철 40' : '빛·가구는 작업대에서 만들어요 · 내 가방으로 들어가요';
+    $('cfNote').textContent = CRAFT.tab === 'build' ? (MY_NID ? '제작소 안 제작대 ➔ 건축 자재 ➔ 나라 상자 ➔ G로 놓기' : '건축 자재는 나라가 있어야 만들 수 있어요') : CRAFT.tab === 'tool' ? '도구 · 나뭇가지 · 풀실 = 어디서나 (가방 ➔ 🔨) · 내구도 돌 20 · 철 40' : '빛·가구는 작업대에서 만들어요 · 내 가방으로 들어가요';
     $('craftBox').hidden = false;
   }
   function cfMake(times) { const r = MPRules.matchGrid(CRAFT.cells); if (!r || !netOn) return; CRAFT.after = r; ws.send(JSON.stringify({ t: 'craft', id: r.id, n: times })); SND.play('coin'); }
@@ -3237,7 +3236,7 @@
     const G = MPRules.PALACE; player.scene = 'inside'; player.room = palaceRoom(p.nid); player.x = G.enter[0] * TILE + 16; player.y = G.enter[1] * TILE + 16; player.face = 1;
     fadeT = 0.35; lastTerr = null; netTp = true; step.on = false; hold.on = false; SND.play('open');
   }
-  function roomDoorFront(R) { if (!R) return null; if (R.kind === 'pal') { const p = PALACES.get(R.nid), G = p && palGeo(p); return p ? { x: (p.x + G.door[0]) * TILE + 16, y: (p.y + G.door[1] + 1) * TILE + 16 } : null; } return shopDoorFront(R.k); }
+  function roomDoorFront(R) { if (!R) return null; if (R.kind === 'sto') return storeDoorFront(R.nid); if (R.kind === 'pal') { const p = PALACES.get(R.nid), G = p && palGeo(p); return p ? { x: (p.x + G.door[0]) * TILE + 16, y: (p.y + G.door[1] + 1) * TILE + 16 } : null; } return shopDoorFront(R.k); }
   function drawPalaceIn(t) {
     const R = player.room, RW = R.w * TILE, RH = R.h * TILE;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.fillStyle = '#100d18'; ctx.fillRect(0, 0, vw, vh);
@@ -3257,6 +3256,50 @@
     const list = R.sprites.slice(); for (const b of others('inside', R)) list.push(b); list.push(player); drawActors(list, t);
     moodGrade();
     if (player.y > 10 * TILE) { ctx.font = `700 12px ${PFONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = 'rgba(43,35,64,0.75)'; ctx.fillRect(9 * TILE - 40, RH + 14, 80, 18); ctx.fillStyle = '#fff8e0'; ctx.fillText('▼ 나가기', 9 * TILE, RH + 23); }
+  }
+  // ------------------------------------------------------------ 제작소 (= 나라 저장소) 실내 · 방 'sto<나라 id>' (12/10 밤 9)
+  // 우리 나라만 · 저장소 문 → 들어가기 · 가운데 제작대(건축 자재 만들기) + 왼쪽 나라 상자(저장소 창) · 그림 = tools/sprites/store/compose_store_in.py
+  const STOREIN_ART = {"w":15,"h":12,"door":[6,8],"enter":[7,9],"parts":[{"k":"floor","sy":0,"w":240,"h":192,"dx":0,"dy":0,"base":null},{"k":"bench","sy":193,"w":70,"h":29,"dx":85,"dy":50,"base":5},{"k":"chest","sy":223,"w":44,"h":25,"dx":18,"dy":55,"base":5},{"k":"barrelA","sy":249,"w":16,"h":23,"dx":188,"dy":57,"base":5},{"k":"barrelB","sy":273,"w":16,"h":21,"dx":206,"dy":61,"base":5},{"k":"sacks","sy":295,"w":22,"h":18,"dx":17,"dy":99,"base":7},{"k":"logs","sy":314,"w":30,"h":26,"dx":186,"dy":131,"base":10},{"k":"grind","sy":341,"w":20,"h":22,"dx":31,"dy":136,"base":10},{"k":"plantL","sy":364,"w":18,"h":25,"dx":64,"dy":151,"base":11},{"k":"plantR","sy":390,"w":18,"h":25,"dx":157,"dy":151,"base":11}],"bench":[7.5,5.4],"chest":[2.5,5.4],"flag":[2.5,3.2],"lamps":[[72.5,17],[168.5,17]],"grid":"111111111111111111111111111111111111111111111111101111100111111101111100111100000000000001111000000000001100000000000001101100000001111101100000001111100010000010001111111DDD111111"};
+  let STOIN_GRID = null, STO_FROM = null; // STO_FROM = 들어온 저장소 입구 칸 (입구가 여러 개일 수 있음)
+  function storeRoom(nid) {
+    const A = STOREIN_ART;
+    if (!STOIN_GRID) { STOIN_GRID = new Uint8Array(A.w * A.h); for (let i = 0; i < STOIN_GRID.length; i++) { const c = A.grid[i]; STOIN_GRID[i] = c === 'D' ? 10 : +c; } }
+    const sprites = [];
+    for (const q of A.parts) if (q.base != null) sprites.push({ x: (q.dx + q.w / 2) * 2, y: q.base * TILE - 2, prop: q.k === 'bench' || q.k === 'chest' ? { sto: q.k } : null, draw: (g) => { palBlit(g, ART.x_b_store_in, q, 0, 0); if (q.k === 'chest') stoCloth(g, nid); } });
+    return { id: 'sto' + nid, nid, kind: 'sto', inside: true, name: '제작소', w: A.w, h: A.h, grid: STOIN_GRID, doors: [], sprites };
+  }
+  function stoCloth(g, nid) { // 나라 상자 위 나라 색 천 (둥근 끝 깃발)
+    const [fx, fy] = STOREIN_ART.flag, x = fx * TILE, y = fy * TILE + 6, col = natColor(nid), dk = palDark(col);
+    g.fillStyle = '#141b1b'; g.fillRect(x - 13, y - 1, 26, 4); g.beginPath(); g.roundRect(x - 11, y + 1, 22, 20, [0, 0, 11, 11]); g.fill();
+    g.fillStyle = col; g.beginPath(); g.roundRect(x - 9, y + 1, 18, 17, [0, 0, 9, 9]); g.fill(); g.fillStyle = dk; g.fillRect(x + 3, y + 1, 6, 12);
+    g.fillStyle = '#ffc85c'; g.beginPath(); g.arc(x, y + 9, 3, 0, Math.PI * 2); g.fill(); g.fillStyle = '#d68a3a'; g.fillRect(x - 13, y - 1, 26, 2);
+  }
+  const stoFitZ = () => crispZ(Math.min(zoom * INZ, vw / (STOREIN_ART.w * TILE + 24), vh / (STOREIN_ART.h * TILE + 70)));
+  function storeDoorFront(nid) { const list = []; for (const [i, n] of STORE_AT) if (n === nid) list.push(i); const i = list.includes(STO_FROM) ? STO_FROM : list[0]; return i == null ? null : { x: (i % W) * TILE + 16, y: (Math.floor(i / W) + 1) * TILE + 24 }; }
+  function enterStore(i, nid) {
+    if (player.carry) { toast('훔친 걸 든 동안 ➔ 들어가기 ✋ · 입구에서 E = 넣기'); return; }
+    if (nid !== MY_NID) { toast(`🔨 ${natName(nid)} 제작소 ➔ 그 나라만 들어가요`); return; }
+    if (build.on) setBuild(false);
+    const A = STOREIN_ART; STO_FROM = i; player.scene = 'inside'; player.room = storeRoom(nid); player.x = A.enter[0] * TILE + 16; player.y = A.enter[1] * TILE + 16; player.face = 3;
+    fadeT = 0.35; lastTerr = null; netTp = true; step.on = false; hold.on = false; SND.play('open');
+  }
+  function drawStoreIn(t) {
+    const R = player.room, A = STOREIN_ART, RW = R.w * TILE, RH = R.h * TILE, DX = A.door[0] * TILE, DW = (A.door[1] - A.door[0] + 1) * TILE;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.fillStyle = '#100c14'; ctx.fillRect(0, 0, vw, vh);
+    const z = stoFitZ(), sw = vw / z, sh = vh / z;
+    const camX = Math.round(RW + 32 <= sw ? RW / 2 - sw / 2 : Math.max(-16, Math.min(RW + 16 - sw, player.x - sw / 2)));
+    const camY = Math.round(RH + 80 <= sh ? RH / 2 - sh / 2 + 16 : Math.max(-40, Math.min(RH + 50 - sh, player.y - 30 - sh / 2)));
+    ctx.setTransform(dpr * z, 0, 0, dpr * z, -camX * dpr * z, -camY * dpr * z); skyCam.x = camX; skyCam.y = camY;
+    { const gr = ctx.createLinearGradient(0, RH, 0, RH + 70); gr.addColorStop(0, 'rgba(255,236,170,0.5)'); gr.addColorStop(1, 'rgba(255,236,170,0)'); ctx.fillStyle = gr; ctx.fillRect(DX, RH - 4, DW, 74); } // 문 밖 빛
+    if (ART.x_b_store_in) palBlit(ctx, ART.x_b_store_in, A.parts[0], 0, 0); else { ctx.fillStyle = '#6a4e36'; ctx.fillRect(0, 0, RW, RH); }
+    for (const [i, [lx, ly]] of A.lamps.entries()) { pxFire(ctx, lx * 2, ly * 2 + 4, 1, 2, 2, t, 80 + i); addLight(ctx, lx * 2, ly * 2, 'd_lantern', { r: 170 }); } // 벽 등불
+    addLight(ctx, A.bench[0] * TILE, (A.bench[1] - 1) * TILE, 'candles', { r: 110, a: 0.55 }); // 제작대 위 은은한 빛
+    const list = R.sprites.slice(); for (const b of others('inside', R)) list.push(b); list.push(player); drawActors(list, t);
+    { const [bx, by] = A.bench, near2 = Math.abs(player.x - bx * TILE) < 90 && Math.abs(player.y - by * TILE - 8) < 46; ctx.font = `700 11px ${PFONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; // 이름표 (제작대 · 나라 상자)
+      for (const [lx, ly, txt, k] of [[bx * TILE, 2.55 * TILE, '🔨 제작대', 'bench'], [A.chest[0] * TILE, 2.55 * TILE, '📦 나라 상자', 'store']]) { if (near && near.kind === k) continue; /* 가까이 가면 M 안내가 대신 */ const w2 = ctx.measureText(txt).width + 14; ctx.fillStyle = 'rgba(30,20,12,0.72)'; ctx.beginPath(); ctx.roundRect(lx - w2 / 2, ly - 9, w2, 18, 9); ctx.fill(); ctx.fillStyle = '#ffe6a8'; ctx.fillText(txt, lx, ly + 1); }
+      void near2; }
+    moodGrade(); nightTint(1, 0.3 + 0.3 * darkAmt(), 0.58);
+    if (player.y > (R.h - 3) * TILE) { ctx.font = `700 12px ${PFONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = 'rgba(43,35,64,0.75)'; ctx.fillRect(DX + DW / 2 - 40, RH + 14, 80, 18); ctx.fillStyle = '#fff8e0'; ctx.fillText('▼ 나가기', DX + DW / 2, RH + 23); }
   }
   // ------------------------------------------------------------ 수식 던전 (장면 'dungeon', 방 'dg<땅 번호>') · 서버가 넣고(dgEnter) 빼 줌(dgLeave)
   // 미로 49×49 (길 2칸) = rules.js dungeonMaze (비석마다 고정): 0 바닥 · 1 벽 · 2 노란 구역 · 3 파란 모서리 · 4 노란 구역 문
@@ -3454,7 +3497,7 @@
   const SHOP_IN = { w: SHOPIN_ART.w, h: SHOPIN_ART.h, enter: SHOPIN_ART.enter }, INZ = 1.5; // 실내는 1.5배 크게
   const shopFitZ = () => crispZ(Math.min(zoom * INZ, vw / (SHOP_IN.w * TILE + 24), vh / (SHOP_IN.h * TILE + 70))); // 12/10 꾸미기 가게는 방 전체가 한 화면에 (위로 가도 화면이 안 밀림) · 배율은 화면 픽셀 0.5 단위로 딱 떨어지게 (1.13배처럼 어중간하면 걸을 때 픽셀이 들쭉날쭉 → 속도감 이상)
   const crispZ = (z0) => { const f = z0 * dpr, q = Math.floor(f * 2) / 2; return (q >= f * 0.85 ? q : f) / dpr; }; // 배율을 화면 픽셀 0.5 단위로 (어중간한 배율 = 걸을 때 픽셀 들쭉날쭉)
-  const camZ = () => (player.scene === 'inside' ? (player.room && player.room.kind !== 'pal' ? shopFitZ() : zoom * INZ) : player.scene === 'dungeon' ? crispZ(zoom * 1.1) : zoom);
+  const camZ = () => (player.scene === 'inside' ? (player.room && player.room.kind === 'sto' ? stoFitZ() : player.room && player.room.kind !== 'pal' ? shopFitZ() : zoom * INZ) : player.scene === 'dungeon' ? crispZ(zoom * 1.1) : zoom);
   let SHOP_GRID = null;
   function shopGrid() {
     if (SHOP_GRID) return SHOP_GRID; const { w, h } = SHOP_IN, g = new Uint8Array(w * h);
@@ -3503,6 +3546,7 @@
   }
   function drawInside(t) {
     if (player.room && player.room.kind === 'pal') { drawPalaceIn(t); return; }
+    if (player.room && player.room.kind === 'sto') { drawStoreIn(t); return; }
     const R = player.room, RW = R.w * TILE, RH = R.h * TILE, A = SHOPIN_ART, DX = A.door[0] * TILE, DW = (A.door[1] - A.door[0] + 1) * TILE; // 문 = 가운데 3칸
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.fillStyle = '#100c14'; ctx.fillRect(0, 0, vw, vh);
     const z = shopFitZ(), sw = vw / z, sh = vh / z; // 방 전체가 화면 안 → 카메라 고정 (가운데)
@@ -3829,6 +3873,7 @@
   function updateWhere() {
     if (player.scene === 'dungeon') { if (lastTerr === 'dg') return; lastTerr = 'dg'; $('whereChips').textContent = ''; $('whereName').textContent = '⛏ 비석 던전'; $('whereSub').textContent = DGS.name || ''; return; }
     if (player.scene === 'inside' && player.room && player.room.kind === 'pal') { if (lastTerr === 'pal') return; lastTerr = 'pal'; $('whereChips').textContent = ''; const nid = player.room.nid; $('whereName').textContent = nid === MY_NID ? '🏰 우리 왕궁' : `🏰 ${natName(nid)} 왕궁`; $('whereSub').textContent = '🗺 전략 테이블 · 🗑 쓰레기통 · 아래 문 ➔ 밖으로'; chip('전투 불가', '#2b2340'); return; }
+    if (player.scene === 'inside' && player.room && player.room.kind === 'sto') { if (lastTerr === 'sto') return; lastTerr = 'sto'; $('whereChips').textContent = ''; $('whereName').textContent = '🔨 우리 제작소'; $('whereSub').textContent = '제작대 = 건축 자재 만들기 · 나라 상자 = 저장소 보기 · 아래 문 ➔ 밖'; return; }
     if (player.scene === 'inside') { if (lastTerr === 'in') return; lastTerr = 'in'; $('whereChips').textContent = ''; $('whereName').textContent = '🎩 꾸미기 가게'; $('whereSub').textContent = '실크에게 M ➔ 모자 사기 · 아래 문 ➔ 밖으로'; chip('중립 · 전투 불가', '#2b2340'); return; }
     if (player.scene === 'sky') {
       const R = player.room;
@@ -4066,12 +4111,13 @@
   let near = null, lastPKey = '';   // { kind: 'portal'|'altar'|'board', t, text }
   function updatePrompt() {
     let best = null;
-    if (player.scene === 'inside' && player.y >= (player.room.kind === 'pal' ? 11 : SHOP_IN.h - 2) * TILE) best = { kind: 'shopOut', text: '🚪 밖으로 나가기' }; // 꾸미기 가게 = 맨 아래 2줄 (23×19, 들어온 자리 바로 아래)
+    if (player.scene === 'inside' && player.y >= (player.room.kind === 'pal' ? 11 : player.room.kind === 'sto' ? STOREIN_ART.h - 2 : SHOP_IN.h - 2) * TILE) best = { kind: 'shopOut', text: '🚪 밖으로 나가기' }; // 꾸미기 가게 = 맨 아래 2줄 (23×19, 들어온 자리 바로 아래)
     if (player.scene === 'dungeon') best = dgPrompt();
     else if (player.scene !== 'ground') {
       for (const sp of player.room.sprites) {
         if (sp.board && Math.hypot(sp.x - player.x, sp.y + 16 - player.y) < 90) best = sp.prop && sp.prop.desk === 'wander' ? { kind: 'desk', text: '등록 창구 이용하기' } : { kind: 'board', text: '게시판 읽기' };
         if (sp.prop && sp.prop.bail && ONLINE && MY_NID && Math.hypot(sp.x - player.x, sp.y + 20 - player.y) < 100) best = { kind: 'bail', text: '면회실 · 우리 팀원 보석금 내기' };
+        if (sp.prop && sp.prop.sto && Math.abs(sp.x - player.x) < (sp.prop.sto === 'bench' ? 84 : 56) && player.y - sp.y > -6 && player.y - sp.y < 44) best = sp.prop.sto === 'bench' ? { kind: 'bench', text: '🔨 제작대 · 조합해서 만들기 (건축 자재)' } : { kind: 'store', text: '📦 나라 상자 · 저장소 보기' };
         if (sp.prop && sp.prop.pal && Math.hypot(sp.x - player.x, sp.y - 20 - player.y) < 80) best = { kind: 'palProp', p: sp.prop.pal, text: sp.prop.pal === 'table' ? '🗺 전략 테이블' : sp.prop.pal === 'bin' ? '🗑 쓰레기통' : '👑 왕좌' };
         if (sp.prop && sp.prop.npc && Math.hypot(sp.x - player.x, sp.y + 24 - player.y) < 96) best = { kind: 'npc', npc: sp.prop.npc, text: `${NPCS[sp.prop.npc].name}에게 말 걸기` };
         if (sp.prop && sp.prop.shop && Math.hypot(sp.x - player.x, sp.y + 20 - player.y) < 100) best = ONLINE ? { kind: 'shop', text: sp.prop.shop === 'build' ? '바닥·방벽·덫 사기' : '물건 보기' } : sp.prop.shop === 'vaccine' ? { kind: 'vaccine', text: `백신 사기 · 코인 ${vaccinePrice().toLocaleString()}` } : null;
@@ -4197,9 +4243,8 @@
       if (b.att === MY_NID) return { kind: 'reinforce', battle: b.id, text: '전선 진지 · 병력 충원·빼기 (E)' };
       return { kind: 'info', text: '우리가 막는 전선 진지 · 방어 배치는 왕이 전쟁 창(B)에서 정해요' };
     }
-    for (const [i, nid] of STORE_AT) if (nid === MY_NID && Math.hypot((i % W) + 0.5 + BENCH_DX / TILE - ptx, Math.floor(i / W) + 0.5 - pty) < 1.4) return { kind: 'bench', text: '제작대 · 조합해서 만들기' };
     for (const [i, nid] of STORE_AT) if (Math.hypot((i % W) + 0.5 - ptx, Math.floor(i / W) + 0.5 - pty) < 1.9) {
-      if (nid === MY_NID) return player.carry ? { kind: 'deposit', text: '훔쳐 온 것 저장소에 넣기' } : { kind: 'store', text: '우리 저장소 열기' };
+      if (nid === MY_NID) return player.carry ? { kind: 'deposit', text: '훔쳐 온 것 저장소에 넣기' } : { kind: 'stoIn', i, nid, text: '🔨 우리 제작소 들어가기 (제작대 · 나라 상자)' };
       if (!MY_NID) return { kind: 'info', text: `${natName(nid)} 저장소` };
       if (player.carry) return { kind: 'info', text: '이미 훔친 걸 들고 있어요 · 우리 저장소로!' };
       return { kind: 'steal', nid, hold: MPRules.NUM.stealSec * 1000, text: `${natName(nid)} 저장소 털기 · E 꾹 ${MPRules.NUM.stealSec}초` };
@@ -4365,6 +4410,7 @@
     if (!near) return;
     if (near.kind === 'water' || near.kind === 'sapling' || near.kind === 'fillCan' || near.kind === 'hole') { if (near.kind === 'water') waterFlash = performance.now() + 900; else farmFlash = performance.now() + 500; if (netOn) ws.send(JSON.stringify({ t: near.kind, x: near.x, y: near.y })); return; }
     if (near.kind === 'store') { openStore(); return; }
+    if (near.kind === 'stoIn') { enterStore(near.i, near.nid); return; }
     if (near.kind === 'hatShop') { openShop('hat', 'stylist'); return; }
     if (near.kind === 'shopIn') { enterShop(near.v); return; }
     if (near.kind === 'palIn') { enterPalace(near.p); return; }
@@ -4919,7 +4965,7 @@
       case 'boxClose': onBoxClose(m.id); break;
       case 'lootGone': LOOTS.delete(m.id); break;
       case 'act': { const r = remotes.get(m.id); if (r) { r.act = m.a; r.fx = m.fx; r.fy = m.fy; } break; }
-      case 'warp': { const p = m.pos; if (p.scene !== 'dungeon' && DGS.tid >= 0) dgReset(); const wasDg = player.scene === 'dungeon' && p.scene === 'dungeon'; if (p.scene === 'sky' && ROOMS[p.room]) { player.scene = 'sky'; player.room = ROOMS[p.room]; if (build.on) setBuild(false); } else if (p.scene === 'inside' && /^shop\d+$/.test(p.room || '')) { player.scene = 'inside'; player.room = shopRoom(+p.room.slice(4)); if (build.on) setBuild(false); } else if (p.scene === 'inside' && /^pal\w+$/.test(p.room || '')) { player.scene = 'inside'; player.room = palaceRoom(p.room.slice(3)); if (build.on) setBuild(false); } else if (p.scene === 'dungeon' && /^dg\d+$/.test(p.room || '')) { const tid = +p.room.slice(2); if (!(player.scene === 'dungeon' && player.room && player.room.tid === tid)) player.room = dungeonRoom(tid); player.scene = 'dungeon'; if (build.on) setBuild(false); } else { player.scene = 'ground'; player.room = null; } player.x = p.x; player.y = p.y; step.on = false; hold.on = false; if (!wasDg) fadeT = 0.35; lastTerr = null; break; }
+      case 'warp': { const p = m.pos; if (p.scene !== 'dungeon' && DGS.tid >= 0) dgReset(); const wasDg = player.scene === 'dungeon' && p.scene === 'dungeon'; if (p.scene === 'sky' && ROOMS[p.room]) { player.scene = 'sky'; player.room = ROOMS[p.room]; if (build.on) setBuild(false); } else if (p.scene === 'inside' && /^shop\d+$/.test(p.room || '')) { player.scene = 'inside'; player.room = shopRoom(+p.room.slice(4)); if (build.on) setBuild(false); } else if (p.scene === 'inside' && /^sto\w+$/.test(p.room || '')) { player.scene = 'inside'; player.room = storeRoom(p.room.slice(3)); if (build.on) setBuild(false); } else if (p.scene === 'inside' && /^pal\w+$/.test(p.room || '')) { player.scene = 'inside'; player.room = palaceRoom(p.room.slice(3)); if (build.on) setBuild(false); } else if (p.scene === 'dungeon' && /^dg\d+$/.test(p.room || '')) { const tid = +p.room.slice(2); if (!(player.scene === 'dungeon' && player.room && player.room.tid === tid)) player.room = dungeonRoom(tid); player.scene = 'dungeon'; if (build.on) setBuild(false); } else { player.scene = 'ground'; player.room = null; } player.x = p.x; player.y = p.y; step.on = false; hold.on = false; if (!wasDg) fadeT = 0.35; lastTerr = null; break; }
       case 'carry': player.carry = m.carry; toast(m.text); SND.play(m.carry ? 'steal' : 'coin'); break;
       case 'arrested': player.carry = null; jailUntil = m.jailUntil || 0; toast(m.text); SND.play('arrest'); break;
       case 'released': jailUntil = 0; if (player.scene === 'sky' && player.room.id === 'jail') goHome(); toast(m.text); break;
@@ -5397,7 +5443,7 @@
       out[id] = { name: R.name, w: R.w, h: R.h, open, un, ex, doors: R.doors.map((d) => d.side + d.at + '>' + d.to) }; }
     return out;
   }
-  window.MP_DEBUG = { mood: (v) => { if (testMode) MOOD = v; }, sky: () => (testMode ? skyAudit() : null), lairs: () => (testMode ? LAIRS : null), reach: (o) => testMode ? reachAudit(o || {}) : null, around: (cx, cy, r) => { if (!testMode) return null; const out = []; for (let y = cy - r; y <= cy + r; y++) { let row = ''; for (let x = cx - r; x <= cx + r; x++) { const t = tileAt(x, y), tr = treeAt(x, y); row += x === cx && y === cy ? '@' : tr ? 'T' : solid[y * W + x] ? 'B' : t === T.WATER ? '~' : t === T.VOID ? '≈' : t === T.MOUNTAIN ? '^' : t === T.HOLY ? 'H' : wallRow(x, y) ? '#' : blocked(x, y) ? 'X' : '.'; } out.push(row); } return out.join('\n'); }, shop: (t) => { if (testMode) openShop(t); }, ruins: () => (testMode ? RUINS.slice() : null), send: (o) => { if (testMode) ws.send(JSON.stringify(o)); }, near: () => (testMode && near ? { kind: near.kind, text: near.text, x: near.x, y: near.y } : null), tile: (dx, dy) => testMode ? TILES[(Math.floor(player.y / TILE) + dy) * W + Math.floor(player.x / TILE) + dx] || null : null, me: () => testMode ? { room: player.room ? player.room.id : null, x: Math.floor(player.x / TILE), y: Math.floor(player.y / TILE), face: player.face, can: MY_CAN, sap: MY_BAG.m_sapling | 0 } : null, putTile: (dx, dy, e) => { if (!testMode) return; const i = (Math.floor(player.y / TILE) + dy) * W + Math.floor(player.x / TILE) + dx; TILES[i] = e; dirtyTile(i); }, fallNear: () => { if (!testMode) return null; const px = Math.floor(player.x / TILE), py = Math.floor(player.y / TILE); for (let r = 1; r < 12; r++) for (let y = py - r; y <= py + r; y++) for (let x = px - r; x <= px + r; x++) if (treeAt(x, y)) { treeFall(y * W + x); noTree[y * W + x] = 1; dirtyTile(y * W + x); return [x, y]; } return null; }, benchPos: () => { for (const [i, nid] of STORE_AT) if (nid === MY_NID) return [(i % W) + 0.5 + BENCH_DX / TILE, Math.floor(i / W) + 0.5]; return null; }, playBattles: (reps) => { if (testMode || !ONLINE) playBattles(reps, () => {}); }, openStore: () => { if (testMode) openStore(); }, openShop: (k) => { if (testMode) openShop(k); }, pos: () => (testMode ? [player.x, player.y, player.scene] : null), story: () => (testMode ? { FRAGS, have: [...MY_FRAGS], side: MY_SIDE } : null), tp: (x, y) => testMode && teleportTo(x, y), scene: (k) => testMode && startOpening(k), sfx: (n, v) => testMode && SND.play(n, v), room: (id) => testMode && enterRoom(id, 'ground'), face: (f) => { if (testMode) player.face = f; }, near: () => (testMode ? JSON.stringify(near && { kind: near.kind, text: near.text }) + ' ft=' + facingTile() + ' ga=' + JSON.stringify(groundAction()) + ' tA=' + treeAt(...facingTile()) + ' on=' + ONLINE : null), shadeAt: (x, y) => { if (!testMode || !SHADE.cv.width) return -1; const d = SHADE.cv.getContext('2d').getImageData(Math.round(x - SHADE.x0), Math.round(y - SHADE.y0), 1, 1).data; return d[3]; }, noShade: (v) => { if (testMode) SHADE.disabled = !!v; }, cliffSpots: () => { if (!testMode) return null; const out = { l1: 0, l2: 0, walls: 0, stairs: 0, sample: null }; for (let y = PILOT.y0; y < PILOT.y1; y++) for (let x = PILOT.x0; x < PILOT.x1; x++) { const h0 = hgt(x, y); if (h0 === 1) out.l1++; if (h0 === 2) out.l2++; if (wallRow(x, y)) { out.walls++; if (isStair(x, y)) out.stairs++; else if (!out.sample && wallRow(x, y) === 1 && wallRow(x - 1, y) && wallRow(x + 1, y) && !isStair(x - 1, y) && !isStair(x + 1, y)) out.sample = [x, y]; } if (isStair(x, y) && wallRow(x, y) === 1 && !out.stair) out.stair = [x, y]; } out.list = out.list || []; return out; }, quiz: () => testMode && showQuiz('🎣 입질! 정답을 골라 낚아 올려요', 6000, (g) => console.log('grade', g)) }; // 테스트 모드에서만 (전선 많은 장면 확인용)
+  window.MP_DEBUG = { mood: (v) => { if (testMode) MOOD = v; }, sky: () => (testMode ? skyAudit() : null), lairs: () => (testMode ? LAIRS : null), reach: (o) => testMode ? reachAudit(o || {}) : null, around: (cx, cy, r) => { if (!testMode) return null; const out = []; for (let y = cy - r; y <= cy + r; y++) { let row = ''; for (let x = cx - r; x <= cx + r; x++) { const t = tileAt(x, y), tr = treeAt(x, y); row += x === cx && y === cy ? '@' : tr ? 'T' : solid[y * W + x] ? 'B' : t === T.WATER ? '~' : t === T.VOID ? '≈' : t === T.MOUNTAIN ? '^' : t === T.HOLY ? 'H' : wallRow(x, y) ? '#' : blocked(x, y) ? 'X' : '.'; } out.push(row); } return out.join('\n'); }, shop: (t) => { if (testMode) openShop(t); }, ruins: () => (testMode ? RUINS.slice() : null), send: (o) => { if (testMode) ws.send(JSON.stringify(o)); }, near: () => (testMode && near ? { kind: near.kind, text: near.text, x: near.x, y: near.y } : null), tile: (dx, dy) => testMode ? TILES[(Math.floor(player.y / TILE) + dy) * W + Math.floor(player.x / TILE) + dx] || null : null, me: () => testMode ? { room: player.room ? player.room.id : null, x: Math.floor(player.x / TILE), y: Math.floor(player.y / TILE), face: player.face, can: MY_CAN, sap: MY_BAG.m_sapling | 0 } : null, putTile: (dx, dy, e) => { if (!testMode) return; const i = (Math.floor(player.y / TILE) + dy) * W + Math.floor(player.x / TILE) + dx; TILES[i] = e; dirtyTile(i); }, fallNear: () => { if (!testMode) return null; const px = Math.floor(player.x / TILE), py = Math.floor(player.y / TILE); for (let r = 1; r < 12; r++) for (let y = py - r; y <= py + r; y++) for (let x = px - r; x <= px + r; x++) if (treeAt(x, y)) { treeFall(y * W + x); noTree[y * W + x] = 1; dirtyTile(y * W + x); return [x, y]; } return null; }, benchPos: () => { for (const [i, nid] of STORE_AT) if (nid === MY_NID) return [(i % W) + 0.5, Math.floor(i / W) + 1.75]; return null; }, stoIn: () => { if (!testMode) return; for (const [i, nid] of STORE_AT) if (nid === MY_NID) { enterStore(i, nid); return true; } return false; }, playBattles: (reps) => { if (testMode || !ONLINE) playBattles(reps, () => {}); }, openStore: () => { if (testMode) openStore(); }, openShop: (k) => { if (testMode) openShop(k); }, pos: () => (testMode ? [player.x, player.y, player.scene] : null), story: () => (testMode ? { FRAGS, have: [...MY_FRAGS], side: MY_SIDE } : null), tp: (x, y) => testMode && teleportTo(x, y), scene: (k) => testMode && startOpening(k), sfx: (n, v) => testMode && SND.play(n, v), room: (id) => testMode && enterRoom(id, 'ground'), face: (f) => { if (testMode) player.face = f; }, near: () => (testMode ? JSON.stringify(near && { kind: near.kind, text: near.text }) + ' ft=' + facingTile() + ' ga=' + JSON.stringify(groundAction()) + ' tA=' + treeAt(...facingTile()) + ' on=' + ONLINE : null), shadeAt: (x, y) => { if (!testMode || !SHADE.cv.width) return -1; const d = SHADE.cv.getContext('2d').getImageData(Math.round(x - SHADE.x0), Math.round(y - SHADE.y0), 1, 1).data; return d[3]; }, noShade: (v) => { if (testMode) SHADE.disabled = !!v; }, cliffSpots: () => { if (!testMode) return null; const out = { l1: 0, l2: 0, walls: 0, stairs: 0, sample: null }; for (let y = PILOT.y0; y < PILOT.y1; y++) for (let x = PILOT.x0; x < PILOT.x1; x++) { const h0 = hgt(x, y); if (h0 === 1) out.l1++; if (h0 === 2) out.l2++; if (wallRow(x, y)) { out.walls++; if (isStair(x, y)) out.stairs++; else if (!out.sample && wallRow(x, y) === 1 && wallRow(x - 1, y) && wallRow(x + 1, y) && !isStair(x - 1, y) && !isStair(x + 1, y)) out.sample = [x, y]; } if (isStair(x, y) && wallRow(x, y) === 1 && !out.stair) out.stair = [x, y]; } out.list = out.list || []; return out; }, quiz: () => testMode && showQuiz('🎣 입질! 정답을 골라 낚아 올려요', 6000, (g) => console.log('grade', g)) }; // 테스트 모드에서만 (전선 많은 장면 확인용)
   $('castClose').addEventListener('click', () => { $('warCast').hidden = true; });
 
   // ---- 전쟁 창
@@ -6116,7 +6162,7 @@
       const pr = GPROPS.get(i); if (pr) list.push({ x: tx * TILE + 16, y: ty * TILE + 30, draw: (g, X, Y) => drawProp(g, pr.r, X, Y) });
     }
     for (const n of nodes) if (!gone[n.id] && n.x > x0 && n.x < x1 && n.y > y0 && n.y < y1 && !(build.moving && build.moving.kind === 'mine' && build.moving.terr === n.id)) list.push({ x: n.x, y: n.y, draw: (g, X, Y) => drawOre(g, X, Y, mined.has(n.id)) });
-    for (const [i, nid] of STORE_AT) { if (build.moving && build.moving.kind === 'store' && nid === MY_NID) continue; const X = (i % W) * TILE + 16, Y = Math.floor(i / W) * TILE + 30; if (X > x0 && X < x1 && Y > y0 && Y < y1) list.push({ x: X, y: Y, draw: (g, a, b) => drawStore(g, a, b, nid) }); if (nid === MY_NID) { const bx = X + BENCH_DX; list.push({ x: bx, y: Y, draw: (g, a, b) => { drawBench(g, a, b); sign(g, a, b - 64, '제작대'); } }); } }
+    for (const [i, nid] of STORE_AT) { if (build.moving && build.moving.kind === 'store' && nid === MY_NID) continue; const X = (i % W) * TILE + 16, Y = Math.floor(i / W) * TILE + 30; if (X > x0 && X < x1 && Y > y0 && Y < y1) list.push({ x: X, y: Y, draw: (g, a, b) => drawStore(g, a, b, nid) }); }
     { // 무너진 땅 위로 피어오르는 보라 기운
       const now2 = performance.now() / 1000;
       for (let ty = ty0; ty <= ty1; ty++) for (let tx = tx0; tx <= tx1; tx++) { const q = terrAt(tx, ty); if (!(q > 0 && gone[q])) continue; const hh = hash(tx, ty, 77); if (hh > 0.14) continue; const k = (now2 * (0.3 + hh * 2) + hh * 9) % 1; ctx.globalAlpha = 0.8 * (1 - k); ctx.fillStyle = hh < 0.05 ? '#ff9cff' : '#b45cf0'; ctx.fillRect(tx * TILE + 8 + Math.sin(now2 * 2 + hh * 20) * 6, ty * TILE + 28 - k * 46, 4, 4); }
