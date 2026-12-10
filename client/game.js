@@ -2832,6 +2832,26 @@
     }
   }
 
+  // 하늘섬 바닥 꾸미기 (방 그림을 만들 때 한 번만): 옅은 얼룩 · 돌바닥 금 · 섬 안쪽 그늘 · 가장자리 풀
+  const isGrassFloor = (R) => R.floor === 'lawn' || R.floor === 'meadow';
+  function floorBlots(g, R, w, h) {
+    const grass = isGrassFloor(R), cols = grass ? ['22,92,78', '230,255,200', '30,110,90', '255,250,190'] : ['150,165,195', '255,236,205', '170,160,150', '235,240,255'];
+    const n = Math.round(R.w * R.h / (grass ? 55 : 70));
+    for (let b = 0; b < n; b++) { const cx = hash(b, 5, 61) * w, cy = hash(b, 6, 62) * h, r = (1.5 + hash(b, 7, 63) * 3) * TILE, sy = 0.55 + hash(b, 8, 64) * 0.35, c = cols[b % cols.length], al = (grass ? 0.1 : 0.09) + hash(b, 9, 65) * 0.06;
+      g.save(); g.translate(cx, cy); g.scale(1, sy); const gr = g.createRadialGradient(0, 0, 0, 0, 0, r); gr.addColorStop(0, `rgba(${c},${al})`); gr.addColorStop(1, `rgba(${c},0)`); g.fillStyle = gr; g.fillRect(-r, -r, r * 2, r * 2); g.restore(); }
+    if (!grass && !R.dark) { g.save(); g.strokeStyle = 'rgba(120,112,105,0.28)'; g.lineWidth = 2; g.lineCap = 'square'; // 돌바닥 가는 금 (몇 개만)
+      for (let k = 0; k < Math.round(R.w * R.h / 140); k++) { let x = Math.round(hash(k, 1, 71) * w / 4) * 4, y = Math.round(hash(k, 2, 72) * h / 4) * 4; g.beginPath(); g.moveTo(x, y);
+        for (let q = 0; q < 3 + Math.floor(hash(k, 3, 73) * 3); q++) { x += (hash(k, q, 74) < 0.5 ? -1 : 1) * 4 * (1 + Math.floor(hash(k, q, 75) * 2)); y += 4 * (1 + Math.floor(hash(k, q, 76) * 2)); g.lineTo(x, y); } g.stroke(); } g.restore(); }
+  }
+  function rimShade(g, R, w, h) { // 섬 안쪽 가장자리 그늘 + 풀밭 섬은 가장자리에 풀 포기
+    const ol = R.shape.outline, path = () => { g.beginPath(); ol.forEach(([x, y], q) => (q ? g.lineTo(x, y) : g.moveTo(x, y))); g.closePath(); }, grass = isGrassFloor(R);
+    g.save(); g.lineJoin = 'round'; for (const [lw, a] of [[44, 0.07], [26, 0.08], [12, 0.1]]) { path(); g.strokeStyle = grass ? `rgba(18,70,60,${a})` : `rgba(110,100,92,${a * 0.8})`; g.lineWidth = lw; g.stroke(); } g.restore();
+    const T1 = ART.i_tuft_a, T2 = ART.i_tuft_b; if (!grass || !T1 || !T2) return;
+    const pv = g.imageSmoothingEnabled, cx = w / 2, cy = h / 2; g.imageSmoothingEnabled = false;
+    for (let i = 0; i < ol.length; i += 3) { if (hash(i, R.w, 81) < 0.35) continue; const [x, y] = ol[i], d = Math.hypot(cx - x, cy - y) || 1, t = hash(i, R.h, 82) < 0.5 ? T1 : T2, k = 12 + hash(i, 3, 83) * 10;
+      g.drawImage(t, Math.round(x + (cx - x) / d * k - t.width), Math.round(y + (cy - y) / d * k - t.height * 1.6), t.width * 2, t.height * 2); }
+    g.imageSmoothingEnabled = pv;
+  }
   function renderRoom(R) {
     const c = document.createElement('canvas');
     const w = R.w * TILE, h = R.h * TILE;
@@ -2873,7 +2893,8 @@
       const tints = ['hue-rotate(5deg) saturate(1.1) brightness(1.18)', 'hue-rotate(45deg) saturate(0.8) brightness(1.3)', 'hue-rotate(-15deg) saturate(1.2) brightness(1.25)', 'hue-rotate(20deg) saturate(1) brightness(1.08)'];
       for (let b = 0; b < Math.round(R.w * R.h / 70); b++) { const cx = (1 + hash(b, R.w, 31) * (R.w - 2)) * TILE, cy = (1 + hash(b, R.h, 32) * (R.h - 2)) * TILE, rx = (2 + hash(b, 3, 33) * 3.5) * TILE, ry = rx * (0.55 + hash(b, 4, 34) * 0.3);
         const G = ART.w_grass, tc = document.createElement('canvas'); tc.width = G.width * 2; tc.height = G.height * 2; const tg = tc.getContext('2d'); tg.imageSmoothingEnabled = false; tg.drawImage(recolor(G, tints[b % tints.length]), 0, 0, tc.width, tc.height);
-        g.fillStyle = g.createPattern(tc, 'repeat'); g.beginPath(); for (let q = 0; q < 24; q++) { const a = q / 24 * Math.PI * 2, rr2 = 1 + (hash(b, q, 35) - 0.5) * 0.35, px = cx + Math.cos(a) * rx * rr2, py = cy + Math.sin(a) * ry * rr2; q ? g.lineTo(Math.round(px / 4) * 4, Math.round(py / 4) * 4) : g.moveTo(Math.round(px / 4) * 4, Math.round(py / 4) * 4); } g.closePath(); g.fill(); } }
+        g.fillStyle = g.createPattern(tc, 'repeat'); for (const [sc, al] of [[1.16, 0.3], [1.07, 0.55], [1, 1]]) { g.globalAlpha = al; g.beginPath(); for (let q = 0; q < 24; q++) { const a = q / 24 * Math.PI * 2, rr2 = (1 + (hash(b, q, 35) - 0.5) * 0.35) * sc, px = cx + Math.cos(a) * rx * rr2, py = cy + Math.sin(a) * ry * rr2; q ? g.lineTo(Math.round(px / 4) * 4, Math.round(py / 4) * 4) : g.moveTo(Math.round(px / 4) * 4, Math.round(py / 4) * 4); } g.closePath(); g.fill(); } g.globalAlpha = 1; } } // 경계 두 겹 옅게 → 덩어리 가장자리가 부드러움
+    floorBlots(g, R, w, h);
     const edgeStones = (x0, y0, ww, hh) => { const rimI = nightK(ART.i_rim); if (!rimI) return; const pv = g.imageSmoothingEnabled; g.imageSmoothingEnabled = false; // 잔디 가장자리 흰 자갈 (하늘섬 타일셋처럼)
       for (let x = x0 + 4; x < x0 + ww - 24; x += 30) { g.drawImage(rimI, x, y0 - 10, 40, 22); g.drawImage(rimI, x, y0 + hh - 12, 40, 22); }
       for (let y = y0 + 8; y < y0 + hh - 20; y += 18) { g.drawImage(rimI, x0 - 18, y, 40, 22); g.drawImage(rimI, x0 + ww - 22, y, 40, 22); } g.imageSmoothingEnabled = pv; };
@@ -2889,6 +2910,7 @@
         for (let x = X0 + 6; x < X1 - 10; x += 22) { const t = hash(x, py, 41) < 0.5 ? T1 : T2; g.drawImage(t, x, Y0 - 6, t.width * 2, t.height * 2); const t2 = hash(x, py, 42) < 0.5 ? T2 : T1; g.drawImage(t2, x + 8, Y1 - t2.height * 2 + 4, t2.width * 2, t2.height * 2); }
         for (let y = Y0 + 10; y < Y1 - 12; y += 18) { g.drawImage(T2, X0 - 6, y, T2.width * 2, T2.height * 2); g.drawImage(T2, X1 - T2.width * 2 + 6, y + 6, T2.width * 2, T2.height * 2); } }
       g.imageSmoothingEnabled = pv; }
+    if (R.shape) rimShade(g, R, w, h);
     if (R.shape) { g.fillStyle = R.floor === 'lawn' || R.floor === 'meadow' ? pat('cobble') : floorPat; for (const d of R.doors) { const L = 5 * TILE; if (d.side === 'N') g.fillRect((d.at - 1) * TILE, 0, 3 * TILE, L); if (d.side === 'S') g.fillRect((d.at - 1) * TILE, h - L, 3 * TILE, L); if (d.side === 'W') g.fillRect(0, (d.at - 1) * TILE, L, 3 * TILE); if (d.side === 'E') g.fillRect(w - L, (d.at - 1) * TILE, L, 3 * TILE); } g.restore(); } // 문(다리) 쪽 길 (섬 안에서만)
     { const rimI = nightK(ART.i_rim); if (rimI) { const pv = g.imageSmoothingEnabled; g.imageSmoothingEnabled = false; // 섬 가장자리 흰 자갈 (Flying Islands)
       if (R.shape) { const path = () => { g.beginPath(); R.shape.outline.forEach(([x, y], q) => (q ? g.lineTo(x, y) : g.moveTo(x, y))); g.closePath(); }; // 섬 가장자리: 깔끔한 흰 돌 테두리 두 겹
@@ -5347,6 +5369,20 @@
     }
   }
 
+  // 구름 그림자: 섬 위로만 천천히 흘러감 (낮에만, 밤엔 사라짐) · 그림 하나 만들어 두고 늘려 그림
+  const CSH = { cv: null, list: [[0, 0, 1.2], [620, 380, 0.9], [1050, 140, 1.4], [300, 820, 1.05], [900, 700, 0.8]] }, CSH_P = [1400, 1100];
+  function cloudShadows(vis, t, camX, camY, sw, sh) {
+    const a = 0.13 * (1 - darkAmt()); if (a < 0.02 || !vis.length) return;
+    if (!CSH.cv) { const c = CSH.cv = document.createElement('canvas'); c.width = 256; c.height = 160; const q = c.getContext('2d'); // 뭉게구름 모양 (동그라미 몇 개 겹침)
+      for (const [x, y, r] of [[128, 84, 66], [70, 92, 46], [186, 90, 50], [104, 58, 42], [158, 62, 40]]) { const gr = q.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, 'rgba(20,40,70,0.55)'); gr.addColorStop(0.6, 'rgba(20,40,70,0.35)'); gr.addColorStop(1, 'rgba(20,40,70,0)'); q.fillStyle = gr; q.fillRect(0, 0, 256, 160); } }
+    ctx.save(); ctx.beginPath();
+    for (const Q of vis) { const [ox, oy] = SKY.off[Q.id], X = ox * TILE, Y = oy * TILE; if (Q.shape) Q.shape.outline.forEach(([x, y], i) => (i ? ctx.lineTo(X + x, Y + y) : ctx.moveTo(X + x, Y + y))); else ctx.rect(X + 18, Y + 18, Q.w * TILE - 36, Q.h * TILE - 36); ctx.closePath(); }
+    ctx.clip(); ctx.globalAlpha = a;
+    const [PX, PY] = CSH_P;
+    for (const [x0, y0, sc] of CSH.list) { const W = 256 * 2.2 * sc, H = 160 * 2.2 * sc, bx = x0 + t * 9, by = y0 + t * 3;
+      for (let kx = Math.floor((camX - W - bx) / PX) + 1; bx + kx * PX < camX + sw; kx++) for (let ky = Math.floor((camY - H - by) / PY) + 1; by + ky * PY < camY + sh; ky++) ctx.drawImage(CSH.cv, bx + kx * PX, by + ky * PY, W, H); }
+    ctx.restore();
+  }
   function drawSky(t) {
     const R = player.room;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -5367,6 +5403,7 @@
     { const pv = ctx.imageSmoothingEnabled; ctx.imageSmoothingEnabled = false; for (const I of SKY.islets) { const im = ART['i_' + I.kind]; if (!im) continue; const bob = Math.round(Math.sin(t * 0.8 + I.ph) * 3); ctx.drawImage(im, Math.round(I.x - im.width), Math.round(I.y - im.height + bob), im.width * 2, im.height * 2); } ctx.imageSmoothingEnabled = pv; } // 작은 떠 있는 섬
     for (const Q of vis) { const [ox, oy] = SKY.off[Q.id]; ctx.drawImage(Q.canvas, ox * TILE - SKY_M, oy * TILE - SKY_M); }
     if (SKY.bcv) ctx.drawImage(SKY.bcv, SKY.bx0, SKY.by0); // 구름다리
+    cloudShadows(vis, t, camX, camY, sw, sh);
     const rem = others('sky', R);
     for (const Q of vis) { const [ox, oy] = SKY.off[Q.id]; ctx.save(); ctx.translate(ox * TILE, oy * TILE);
       const list = Q.sprites.slice(); for (const b of rem) if ((ONLINE ? (b.room || R.id) : b.room && b.room.id) === Q.id || (!ONLINE && b.room === Q)) list.push(b); if (Q === R) list.push(player);
