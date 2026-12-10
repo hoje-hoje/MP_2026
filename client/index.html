@@ -910,7 +910,7 @@ body.padPC #padM, body.padPC #padC, body.padPC #padE { display: none; } /* 컴�
 .jbCard p { grid-column: 1 / -1; margin: 0; line-height: 1.4; } .jbCard p.later { font-size: 11px; color: #8a6a48; } .jbCard button { grid-column: 1 / -1; margin-top: 4px; min-height: 32px; font-size: 13px; }
 #jobBox button:disabled { opacity: .55; filter: grayscale(.5); cursor: default; }
 .jbCard.mine { background: #f0d68a; box-shadow: inset 0 0 0 3px #b8862b, inset 5px 5px 0 #f8e6b0; }
-@media (max-width: 760px) { #jobBox .jbCols { grid-template-columns: 1fr; overflow-y: auto; } .jbGrid { overflow: visible; } }
+@media (max-width: 760px) { #jobBox .jbCols { grid-template-columns: 1fr; grid-auto-rows: max-content; align-content: start; overflow-y: auto; } .jbGrid { overflow: visible; } } /* 좁은 화면: 칸 높이를 내용만큼 (줄이면 아래 직업 카드가 칸 밖으로 넘쳐 안 눌림) */
 /* 12/10 레벨: 하트·마나 아래 경험치 줄 (누르면 레벨·직업 창) · 레벨업 글자 */
 #vitals .xprow { all: unset; display: flex; align-items: center; gap: 4px; cursor: pointer; margin-top: -1px; }
 #vitals .xprow[hidden] { display: none; }
