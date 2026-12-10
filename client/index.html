@@ -876,6 +876,19 @@ body.chatTuck #chat { transform: translate(-50%, calc(100% + 30px)) !important; 
 body.btnEdit .pb, body.btnEdit #stick { outline: 2px dashed rgba(255, 211, 77, 0.85); outline-offset: 3px; cursor: move; opacity: 1 !important; animation: none !important; }
 body.btnEdit .pb.beSel, body.btnEdit #stick.beSel { outline: 2px solid #fff; box-shadow: 0 0 18px rgba(255,255,255,0.6) !important; }
 body.btnEdit #chat, body.btnEdit #prompt { visibility: hidden; }
+/* 12/10 가로 폰 (높이 낮음): 채팅 줄을 위(하트·경험치 자리)가 아니라 아래 가운데로 (조이스틱과 R·F 사이) */
+@media (any-pointer: coarse) and (orientation: landscape) and (max-height: 500px) { #chat { bottom: calc(8px + env(safe-area-inset-bottom, 0px)) !important; width: max(220px, calc(100vw - 480px)) !important; } }
+/* 12/10 R·F 버튼: 어두운 동그라미 + 노란 고리. R = 손에 든 것 (가운데 그림, 아래 작은 R) · 쓰고 나면 고리가 비었다가 시계 방향으로 한 바퀴 차오름 (= 쿨타임) · F = 도구 바꾸기 */
+#actPad .pbR, #actPad .pbF { background: radial-gradient(circle at 50% 36%, rgba(62, 56, 92, 0.94), rgba(22, 18, 38, 0.94) 74%); border: 0; -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45); overflow: visible; color: #7fe3d4; text-shadow: none; }
+#actPad .pbR::before, #actPad .pbF::before { content: ''; position: absolute; inset: 0; border-radius: 50%; padding: 6px; background: conic-gradient(#ffd34d calc(var(--p, 100) * 1%), rgba(255, 211, 77, 0.16) 0); -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); pointer-events: none; }
+#actPad .pbF::before { padding: 3px; background: rgba(255, 211, 77, 0.8); }
+#actPad .pbR.ready::before { animation: ringReady 0.5s ease-out; } @keyframes ringReady { 0% { filter: brightness(1.8) drop-shadow(0 0 8px #ffd34d); } 100% { filter: none; } }
+#actPad .pbR.lit::after { content: ''; position: absolute; inset: -5px; border-radius: 50%; box-shadow: 0 0 14px 3px rgba(255, 211, 77, 0.75); animation: litPulse 1.2s ease-in-out infinite; pointer-events: none; } @keyframes litPulse { 50% { box-shadow: 0 0 24px 6px rgba(255, 211, 77, 0.95); } }
+#actPad .pbR canvas { width: 56%; height: 56%; image-rendering: pixelated; pointer-events: none; } #actPad .pbR.bare canvas { opacity: 0.55; }
+#actPad .pbF .pbSwap { width: 50%; height: 50%; pointer-events: none; filter: drop-shadow(0 0 4px rgba(127, 227, 212, 0.6)); }
+#actPad .pbK { position: absolute; left: 50%; bottom: -3px; transform: translateX(-50%); min-width: 1.5em; padding: 0 0.32em; font: 400 0.4em/1.4 var(--font-display); color: #2b2340; background: #ffd34d; border-radius: 6px; box-shadow: 0 2px 0 #7a5410; pointer-events: none; }
+#actPad .pbF .pbK { font-size: 0.48em; }
+body.padPC #padM, body.padPC #padC, body.padPC #padE { display: none; } /* 컴퓨터: R·F만 (그림·쿨타임 보기 + 눌러도 됨) */
 /* 12/10 직업 창 (양피지) */
 #jobBox .cfPanel { width: min(1020px, 95vw); }
 #jobBox .jbKey { font: 400 12px var(--font-display); color: #9c5f2c; padding: 1px 6px; box-shadow: inset 0 0 0 2px rgba(143,82,38,.5); }
@@ -966,7 +979,7 @@ body #vitals .vbar.xp b { font-size: 9px; }
 <div id="prompt" class="hud" hidden><kbd id="promptKey">R</kbd><span id="promptText"></span></div>
 <div id="handTip" class="hud" hidden></div><div id="lvUp" class="hud" hidden><b>LEVEL UP!</b><span id="lvUpN">Lv 2</span></div>
 <div id="hotbar" class="hud" hidden></div>
-<div id="actPad" hidden><button id="padM" type="button" class="pb pbM" aria-label="M 말 걸기·열기">M</button><button id="padF" type="button" class="pb pbF" aria-label="F 도구 바꾸기 (꾹 = 동그라미 메뉴)">F</button><button id="padR" type="button" class="pb pbR" aria-label="R 손에 든 것 쓰기">R</button><button id="padC" type="button" class="pb pbC" hidden aria-label="C 거래">C</button><button id="padE" type="button" class="pb pbE" hidden aria-label="E 던전">E</button></div>
+<div id="actPad" hidden><button id="padM" type="button" class="pb pbM" aria-label="M 말 걸기·열기">M</button><button id="padF" type="button" class="pb pbF" aria-label="F 도구 바꾸기 (꾹 = 동그라미 메뉴)"><svg class="pbSwap" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 10.5a8 8 0 0 1 13.6-4.4L20 8"/><path d="M20 3.5V8h-4.5"/><path d="M19.5 13.5a8 8 0 0 1-13.6 4.4L4 16"/><path d="M4 20.5V16h4.5"/></svg><span class="pbK">F</span></button><button id="padR" type="button" class="pb pbR" aria-label="R 손에 든 것 쓰기"><canvas id="padRIco" width="64" height="64" aria-hidden="true"></canvas><span class="pbK">R</span></button><button id="padC" type="button" class="pb pbC" hidden aria-label="C 거래">C</button><button id="padE" type="button" class="pb pbE" hidden aria-label="E 던전">E</button></div>
 <div id="radial" hidden></div>
 <div id="toast" class="hud" hidden></div>
 <div id="zoneBanner" class="hud zb" hidden></div>

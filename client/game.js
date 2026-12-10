@@ -1682,8 +1682,10 @@
   for (const [k, f] of [['axe', 'iron_axe'], ['pick', 'iron_pick'], ['shovel', 'iron_shovel'], ['hoe', 'iron_hoe']]) { const im = new Image(); im.onload = () => { const c = document.createElement('canvas'); c.width = im.width; c.height = im.height; c.getContext('2d').drawImage(im, 0, 0); Object.assign(TOOL[k], { cv: c, pv: [2, im.height - 2], diag: true }); }; im.src = `assets/tools/${f}.png`; }
   const ACT_TOOL = { chop: 'axe', hit: 'axe', mine: 'pick', dig: 'pick', fish: 'rod', farm: 'shovel', till: 'hoe', water: 'can' };
   function drawHeldOn(g, o) { // 손에 든 도구 (가방 그림 그대로 2배): 바꾸면 바로 보임
-    const id = o === player ? (heldQ() || {}).id : o.held, im = id && (TOOL_IM[id] || jobToolCv(id)); if (!im) return;
+    const id = o === player ? (heldQ() || {}).id : o.held; if (!id) return; const im = TOOL_IM[id] || jobToolCv(id);
     const face = o.face | 0, side = face === 2 ? -1 : 1, up = face === 1, down = face === 0;
+    if (!im) { if (MPRules.TOOL_ITEMS[id]) return; const ic = lootArt(id), hx2 = Math.round(o.x + (up ? -12 : down ? 12 : 12 * side)), hy2 = Math.round(o.y - (up ? 30 : 26)); // 재료·물고기 등: 손 앞에 작게
+      const p2 = g.imageSmoothingEnabled; g.imageSmoothingEnabled = false; g.drawImage(ic, hx2 - 10, hy2 - 10, 20, 20); g.imageSmoothingEnabled = p2; return; }
     const hx = Math.round(o.x + (up ? -13 : down ? 13 : 11 * side)), hy = Math.round(o.y - (up ? 14 : 12)), w = im.width * 2, h = im.height * 2;
     const p = g.imageSmoothingEnabled; g.imageSmoothingEnabled = false; g.save(); g.translate(hx, hy); if (side < 0 || up) g.scale(-1, 1);
     g.drawImage(im, -Math.round(w * 0.25), -h + 6, w, h); g.restore(); g.imageSmoothingEnabled = p;
@@ -1844,7 +1846,7 @@
   function atkUp() {
     if (!ATK.down) return; ATK.down = false; if (ATK.chFx) { ATK.chFx.f.stop(); ATK.chFx.stopped = true; ATK.chFx = null; }
     if (!canAttack()) return; const W2 = MPRules.WEAPONS[myWeapon()], lv = performance.now() - ATK.t0 >= 550 ? 1 : 0, now = performance.now();
-    if (now - PV.lastAtk < W2.cd * (lv ? 1.5 : 1)) return; PV.lastAtk = now;
+    if (now - PV.lastAtk < W2.cd * (lv ? 1.5 : 1)) return; PV.lastAtk = now; PV.atkCd = W2.cd * (lv ? 1.5 : 1);
     ws.send(JSON.stringify({ t: 'atk', dir: player.face | 0, lv }));
   }
   const atkCharge = () => ATK.down ? Math.min(1, (performance.now() - ATK.t0) / 550) : -1;
@@ -2470,7 +2472,7 @@
     const locked = !!TRADE.ready[me]; $('trCoinIn').disabled = locked;
     // 내 물건 고르기 (누르면 칸에 하나씩 올라감)
     const used = {}; for (const q of TRADE.offer[me].items) used[q.k] = (used[q.k] || 0) + q.n;
-    $('trInv').innerHTML = myTradables().map((q) => { const left = q.n - (used[q.k] || 0); return `<button type="button" class="trPick" data-add="${q.k}" ${left <= 0 || locked ? 'disabled' : ''} title="${esc(persName(q.k))}"><canvas data-pk="${q.k}" width="36" height="36"></canvas><small>${esc(persName(q.k))}${q.n > 1 || !q.k.includes(':') ? ` ${left}` : ''}</small></button>`; }).join('') || '<p class="msg">올릴 물건이 없어요 (물고기·모자·도구)</p>';
+    $('trInv').innerHTML = myTradables().filter((q) => !MPRules.isBound(q.k)).map((q) => { const left = q.n - (used[q.k] || 0); return `<button type="button" class="trPick" data-add="${q.k}" ${left <= 0 || locked ? 'disabled' : ''} title="${esc(persName(q.k))}"><canvas data-pk="${q.k}" width="36" height="36"></canvas><small>${esc(persName(q.k))}${q.n > 1 || !q.k.includes(':') ? ` ${left}` : ''}</small></button>`; }).join('') || '<p class="msg">올릴 물건이 없어요 (물고기·모자·도구)</p>';
     for (const c of $('trInv').querySelectorAll('[data-pk]')) persIcon(c, c.dataset.pk);
     for (const b of $('trInv').querySelectorAll('[data-add]')) b.onclick = () => { const items = TRADE.offer[me].items, k = b.dataset.add, ex = items.find((q) => q.k === k && !k.includes(':')); if (ex) ex.n++; else if (items.length < MPRules.NUM.tradeSlots) items.push({ k, n: 1 }); sendOffer(); };
     for (const b of $('trMeSlots').querySelectorAll('[data-rm]')) b.onclick = () => { if (locked) return; const items = TRADE.offer[me].items, q = items[+b.dataset.rm]; if (q.n > 1) q.n--; else items.splice(+b.dataset.rm, 1); sendOffer(); };
@@ -3287,6 +3289,7 @@
   const endStick = (e) => { if (e.pointerId !== stick.id) return; stick.on = false; stick.id = null; stick.vx = stick.vy = 0; knob.style.transform = 'translate(0,0)'; stickEl.classList.remove('on'); };
   for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) stickEl.addEventListener(ev, endStick);
   const IS_TOUCH = matchMedia('(any-pointer: coarse)').matches || navigator.maxTouchPoints > 0;
+  document.body.classList.toggle('padPC', !IS_TOUCH);
   // ---- 폰 버튼 위치·크기 (설정 → 버튼 → 위치·크기 바꾸기): 기기마다 저장 · 자리는 화면 비율이라 돌려도 맞음
   const BTN_BASE = { padR: 96, padF: 64, padM: 60, padC: 52, padE: 56, stick: 150 }, BTN_NAME = { padR: 'R', padF: 'F', padM: 'M', padC: 'C 거래', padE: 'E', stick: '조이스틱' };
   const BTNS = Object.assign({}, store('mp2026.btns') || {}), BE = { on: false, sel: null, drag: null };
@@ -3437,15 +3440,35 @@
     if (FISHING.on) { fishPress(); return; }
     if (modalOpen()) return;
     const q = heldQ();
-    if (near && (near.kind === 'loot' || near.kind === 'bundle')) { if (netOn) ws.send(JSON.stringify({ t: 'pickLoot', id: near.id })); return; }
-    if (near && near.kind === 'bit') { if (netOn) ws.send(JSON.stringify({ t: 'bit', x: near.x, y: near.y })); SND.play('place'); return; }
+    if (near && (near.kind === 'loot' || near.kind === 'bundle')) { if (netOn) ws.send(JSON.stringify({ t: 'pickLoot', id: near.id })); rUse(350); return; }
+    if (near && near.kind === 'bit') { if (netOn) ws.send(JSON.stringify({ t: 'bit', x: near.x, y: near.y })); SND.play('place'); rUse(350); return; }
     const QT = q && MPRules.TOOL_ITEMS[q.id];
     if (QT && QT.tool === 'staff' && !QT.job && player.scene !== 'inside') { castSkill(0); return; }
-    if (near && R_KINDS.has(near.kind)) { rDown = true; pressE(); return; }
+    if (near && R_KINDS.has(near.kind)) { rDown = true; pressE(); if (!hold.on) rUse(420); return; }
     if (QT && QT.w && canAttack()) { rAtk = true; atkDown(); return; } // 직업 도구 = 무기: R로도 공격 (꾹 = 차징)
+    if (QT && QT.job && !MPRules.NUM.pvp.on) { handTip(`${QT.wName || MPRules.WEAPONS[QT.w].name} · 싸우기는 아직 꺼져 있어요`); return; }
     if (q && MPRules.TOOL_ITEMS[q.id]) handTip(TOOL_USE[MPRules.TOOL_ITEMS[q.id].tool] || '');
   }
   let rAtk = false;
+  // R 버튼 노란 고리: 0 = 막 씀 → 1 = 다시 쓸 수 있음 (꾹 누르는 일은 차오르는 진행)
+  const RUSE = { until: 0, len: 1 }, PADR = { sig: '', p: -1 };
+  const rUse = (ms) => { RUSE.until = performance.now() + ms; RUSE.len = ms; };
+  function rRing() {
+    const t = performance.now();
+    if (hold.on && hold.ms) return Math.min(1, (t - hold.t0) / hold.ms);
+    if (ATK.down && rAtk) return Math.min(1, (t - ATK.t0) / 550);
+    let p = 1; const q = heldQ(), QT = q && MPRules.TOOL_ITEMS[q.id];
+    if (QT && QT.w && PV.atkCd) { const el = t - PV.lastAtk; if (el < PV.atkCd) p = Math.min(p, el / PV.atkCd); }
+    if (QT && QT.tool === 'staff' && !QT.job && SKCD[0] > t) p = Math.min(p, 1 - (SKCD[0] - t) / SKCDLEN[0]);
+    if (RUSE.until > t) p = Math.min(p, 1 - (RUSE.until - t) / RUSE.len);
+    return Math.max(0, p);
+  }
+  function padRUpdate() {
+    const q = heldQ(), id = q ? q.id : '', sig = id + ':' + (TOOL_IM[id] ? 1 : 0) + (JOB_CV.has(id) ? 1 : 0), b = $('padR');
+    if (sig !== PADR.sig) { PADR.sig = sig; const cv = $('padRIco'); if (id) slotIcon(cv, id); else { const g = cv.getContext('2d'); g.clearRect(0, 0, cv.width, cv.height); g.font = `${Math.round(cv.width * 0.62)}px sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('✋', cv.width / 2, cv.height / 2 + 2); } b.classList.toggle('bare', !id); b.setAttribute('aria-label', `R ${id ? itemName(id) : '빈손'} 쓰기`); b.title = `R · ${id ? itemName(id) : '빈손'}`; }
+    const pr = Math.round(rRing() * 100); if (pr === PADR.p) return;
+    b.style.setProperty('--p', pr); if (pr >= 100 && PADR.p >= 0 && PADR.p < 100) { b.classList.remove('ready'); void b.offsetWidth; b.classList.add('ready'); } PADR.p = pr;
+  }
   function releaseR() { if (rDown) { rDown = false; releaseE(); } if (rAtk) { rAtk = false; atkUp(); } }
   function pressM() {
     if (TITLE.on || OP.on || amDead()) return;
@@ -5201,7 +5224,7 @@
       if (deep) DROWN.msg = `⚠ ${Math.max(1, Math.ceil(3 - DROWN.t))}!`; else if (dp >= 3.4 && !isLand(Math.floor(player.x / TILE), Math.floor(player.y / TILE))) DROWN.msg = '🌊 깊어요';
       if (DROWN.t > 3 && performance.now() - DROWN.sent > 4000) { DROWN.sent = performance.now(); if (netOn) ws.send(JSON.stringify({ t: 'drown' })); } }
     tickBoard(); tickQuiz(); tickWelcome(); tickWar3();
-    { const hbOn = ONLINE && netOn && !TITLE.on && !OP.on && $('loading').hidden; $('hotbar').hidden = true; const apOn = BE.on || (hbOn && IS_TOUCH && !modalOpen() && $('talk').hidden); if ($('actPad').hidden === apOn) $('actPad').hidden = !apOn; if (apOn) { const tn = BE.on || !!tradeNearby(); if ($('padC').hidden === tn) $('padC').hidden = !tn; const kk = BE.on ? '' : keyOf(near); $('padR').classList.toggle('lit', kk === 'R'); $('padM').classList.toggle('lit', kk === 'M'); $('padM').classList.toggle('dim', !BE.on && kk !== 'M'); } } // 도구칸 · 패드 R/F/M/C 버튼
+    { const hbOn = ONLINE && netOn && !TITLE.on && !OP.on && $('loading').hidden; $('hotbar').hidden = true; const apOn = BE.on || (hbOn && !modalOpen() && $('talk').hidden && !FISHING.on); if ($('actPad').hidden === apOn) $('actPad').hidden = !apOn; if (apOn) { padRUpdate(); const tn = BE.on || !!tradeNearby(); if ($('padC').hidden === tn) $('padC').hidden = !tn; const kk = BE.on ? '' : keyOf(near); $('padR').classList.toggle('lit', kk === 'R'); $('padM').classList.toggle('lit', kk === 'M'); $('padM').classList.toggle('dim', !BE.on && kk !== 'M'); } } // 도구칸 · 패드 R/F/M/C 버튼
     { const sp = false && (document.body.classList.contains('padEdit') || (ONLINE && netOn && player.scene === 'ground' && !TITLE.on && !OP.on && !document.querySelector('.modalbox:not([hidden])'))); if ($('skillPad').hidden === sp) $('skillPad').hidden = !sp; if (sp) for (const i of [0, 1]) { const left = SKCD[i] - performance.now(); $('sk' + i).querySelector('.cd').style.setProperty('--p', left > 0 ? (left / SKCDLEN[i] * 100).toFixed(1) + '%' : '0%'); } } // 마법 2칸 버튼 + 쿨타임
     { const showStick = BE.on || IS_TOUCH && !TITLE.on && !OP.on && !document.querySelector('.modalbox:not([hidden])') && $('talk').hidden; if (stickEl.hidden === showStick) { stickEl.hidden = !showStick; if (!showStick && stick.on) { stick.on = false; stick.vx = stick.vy = 0; } } } // 고정 조이스틱
     { const show = MPRules.NUM.pvp.on && ONLINE && player.scene === 'ground' && (matchMedia('(any-pointer: coarse)').matches || navigator.maxTouchPoints > 0) && !TITLE.on; if ($('atkBtn').hidden === show) { $('atkBtn').hidden = !show; $('swapBtn').hidden = !show; } if (show && swapIcon.w !== myWeapon()) { swapIcon.w = myWeapon(); swapIcon(); } } // 패드·폰: 동그라미 공격·무기 교체 버튼
@@ -5288,15 +5311,17 @@
       else {
         const down = (o.downUntil || 0) > performance.now(), inv = (o.invUntil || 0) > performance.now();
         if (down) ctx.globalAlpha = 0.35; else if (inv && Math.floor(performance.now() / 90) % 2) ctx.globalAlpha = 0.5;
-        const wpn = o === player ? myWeapon() : remWeapon(o), act = o === player ? curAct() : o.act, nowT = performance.now();
+        const hid0 = o === player ? (heldQ() || {}).id : o.held, JT0 = hid0 && MPRules.TOOL_ITEMS[hid0] && MPRules.TOOL_ITEMS[hid0].w ? MPRules.TOOL_ITEMS[hid0] : null;
+        const wpn = JT0 ? JT0.w : o === player ? myWeapon() : remWeapon(o), act = o === player ? curAct() : o.act, nowT = performance.now();
+        const drawHand = (G) => { if (JT0 && !((o.swing && nowT - o.swing < 280) || (o === player && ATK.down))) drawHeldOn(G, o); else { drawWeaponOn(G, o, wpn, t); if (!JT0) drawHeldOn(G, o); } }; // 직업 도구: 평소엔 도구 그림, 휘두를 때만 무기
         const hk = o.hitAt ? Math.max(0, 1 - (nowT - o.hitAt) / 200) : 0, ox = o.x, oy = o.y; if (hk > 0) { o.x += o.hitDx * 9 * hk; o.y += o.hitDy * 6 * hk; } // 맞으면 뒤로 밀림
         const atkPose = o.swing && nowT - o.swing < 260;
         const sk = sinkSmooth(o), wl = o.y - 2 - sk * 34, body = () => { // 물에 잠긴 부분은 반투명 → 깊을수록 흐려져 안 보임
         const S2 = shadeBegin(o), G = S2 ? S2.g : ctx; // 나무 그림자 속이면 임시 판에 그린 뒤 겹친 부분만 어둡게
-        if ((o.face | 0) === 1 && !down && !act) { drawWeaponOn(G, o, wpn, t); drawHeldOn(G, o); } // 뒤돌면 도구는 몸 뒤
+        if ((o.face | 0) === 1 && !down && !act) drawHand(G); // 뒤돌면 도구는 몸 뒤
         if (hk > 0.55) G.filter = 'brightness(3.2)'; /* 맞은 순간 하얗게 번쩍 */
         drawSprite(G, o.x, o.y, o.look, t, o.moving && !atkPose, o.face, atkPose); G.filter = 'none'; if (act && !down) drawToolOn(G, o, act, t); /* 작업 중이면 손에 도구 */
-        if ((o.face | 0) !== 1 && !down && !act) { drawWeaponOn(G, o, wpn, t); drawHeldOn(G, o); }
+        if ((o.face | 0) !== 1 && !down && !act) drawHand(G);
         if (S2) shadeEnd(S2); };
         if (sk > 0.02) { const a0 = ctx.globalAlpha; ctx.save(); ctx.beginPath(); ctx.rect(o.x - 80, o.y - 200, 160, 200 - (o.y - wl)); ctx.clip(); body(); ctx.restore();
           ctx.save(); ctx.beginPath(); ctx.rect(o.x - 80, wl, 160, 120); ctx.clip(); ctx.globalAlpha = a0 * Math.max(0, 0.55 * (1 - sk)); if (ctx.globalAlpha > 0.01) body(); ctx.restore(); ctx.globalAlpha = a0; } else body();

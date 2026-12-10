@@ -208,7 +208,7 @@ const toolKinds = (inv) => { const o = {}; for (const q of [...inv.h, ...inv.s])
 function toolSlot(s, k) { const inv = ensureInv(s.acc); const held = MPRules.heldTool(inv, k); if (held || HOLD_STRICT) return held; return [...inv.h, ...inv.s].find((q) => q && MPRules.isTool(q.id) && MPRules.TOOL_ITEMS[q.id].tool === k) || null; }
 const needTool = (s, k) => !!toolSlot(s, k);
 function invMsg(acc) { const inv = ensureInv(acc); return { t: 'bag', bag: MPRules.invCounts(inv), inv, tools: toolKinds(inv) }; }
-function sendInv(s) { if (s && s.ws) send(s.ws, invMsg(s.acc)); }
+function sendInv(s) { if (!s || !s.ws) return; send(s.ws, invMsg(s.acc)); const hq = MPRules.heldSlot(ensureInv(s.acc)), h = hq ? hq.id : null; if (s.id != null && h !== s.heldSent && online.get(s.id) === s) sendMeta(s); } // 손에 든 게 바뀌면 다른 사람 화면에도
 // 도구 쓰기: 성공한 작업 1번 = 내구도 1. 0이 되면 부서져 사라짐 (관리자 계정은 안 닳음)
 function wearTool(s, k) {
   if (s.acc.admin) return; const q = toolSlot(s, k); if (!q || MPRules.TOOL_ITEMS[q.id].inf) return; q.dur = (q.dur ?? 1) - 1; dirty = true;
@@ -349,7 +349,7 @@ function resetMap() { world.s.chopped = {}; world.s.picked = {}; world.s.tiles =
   for (const n of Object.values(world.s.nations || {})) sendViews([n.id]);
   const msg = JSON.stringify({ t: 'mapReset' }); for (const o of online.values()) if (o.ws.readyState === 1) o.ws.send(msg); }
 function addMat(s, k, v) { give(s, k, v); } // 채집 재료 → 내 가방 (넘치면 발밑에)
-function tradables(acc) { const out = []; for (const [k, v] of Object.entries(MPRules.invCounts(ensureInv(acc)))) out.push({ k, n: v }); for (const k of Object.keys(acc.hats || {})) out.push({ k: 'hat:' + k, n: 1 }); return out; }
+function tradables(acc) { const out = []; for (const [k, v] of Object.entries(MPRules.invCounts(ensureInv(acc)))) if (!MPRules.isBound(k)) out.push({ k, n: v }); for (const k of Object.keys(acc.hats || {})) out.push({ k: 'hat:' + k, n: 1 }); return out; }
 function okOffer(acc, items) { const need = {}; for (const q of items) need[q.k] = (need[q.k] || 0) + q.n; const inv = ensureInv(acc); return Object.entries(need).every(([k, n]) => !MPRules.isBound(k) && (k.startsWith('hat:') ? n === 1 && (acc.hats || {})[k.slice(4)] : n > 0 && MPRules.invCount(inv, k) >= n)); }
 function moveItems(from, to, items) { // 거래: 도구는 내구도째로 옮김. 받는 쪽 칸이 모자라면 남는 건 버리지 않도록 tradeFits로 먼저 확인
   for (const q of items) {
@@ -525,12 +525,12 @@ function send(ws, obj) { if (ws.readyState === 1) ws.send(JSON.stringify(obj)); 
 function meta(s) {
   const n = world.nationOfPlayer(s.token);
   const inv0 = s.acc.inv, hq = inv0 && inv0.hand > 0 && inv0.h ? inv0.h[inv0.hand - 1] : null;
-  return { held: hq && MPRules.TOOL_ITEMS[hq.id] ? hq.id : null, id: s.id, name: s.acc.name, team: s.acc.team, look: s.acc.look, nid: n ? n.id : null, king: !!(n && n.king === s.token), job: MPRules.jobKey(s.acc.job), js: MPRules.jobStage(s.acc), title: s.acc.title || null, lv: MPRules.levelOf(s.acc.xp | 0), weapon: weaponOf(s), teacher: !!s.acc.teacher, room: s.scene === 'sky' ? s.room : null, side: s.acc.side || null, carry: !!s.acc.carry, red: s.acc.arrestStack | 0, jailed: jailed(s.acc), badge: MPRules.notorietyBadge(s.acc.notoriety | 0), bad: s.acc.notoriety | 0 };
+  return { held: hq ? hq.id : null, id: s.id, name: s.acc.name, team: s.acc.team, look: s.acc.look, nid: n ? n.id : null, king: !!(n && n.king === s.token), job: MPRules.jobKey(s.acc.job), js: MPRules.jobStage(s.acc), title: s.acc.title || null, lv: MPRules.levelOf(s.acc.xp | 0), weapon: weaponOf(s), teacher: !!s.acc.teacher, room: s.scene === 'sky' ? s.room : null, side: s.acc.side || null, carry: !!s.acc.carry, red: s.acc.arrestStack | 0, jailed: jailed(s.acc), badge: MPRules.notorietyBadge(s.acc.notoriety | 0), bad: s.acc.notoriety | 0 };
 }
 // 체포 횟수 (하루 단위), 감옥
 function arrestsToday(acc) { return acc.arrests && acc.arrests.day === gameDayKey() ? acc.arrests.n : 0; }
 const jailed = (acc) => (acc.jailUntil || 0) > Date.now();
-function sendMeta(s) { const mm = { t: 'meta', p: meta(s) }; for (const o of online.values()) if (o === s || o.known.has(s.id)) send(o.ws, mm); }
+function sendMeta(s) { const mm = { t: 'meta', p: meta(s) }; s.heldSent = mm.p.held; for (const o of online.values()) if (o === s || o.known.has(s.id)) send(o.ws, mm); }
 // 순간이동 막기 도우미: 크게 건너뛰어도 되는 자리인지
 const JUMP_R = 8 * 32;
 function okJumpTarget(s, x, y) {
