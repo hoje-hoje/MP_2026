@@ -191,6 +191,16 @@ main > .wide, main > .danger-zone { column-span: all; }
     <div class="tablewrap" style="max-height:320px"><table><thead><tr><th>번호</th><th>쓴 사람</th><th>제목 · 내용</th><th></th></tr></thead><tbody id="bdList"></tbody></table></div>
   </section>
 
+  <section class="card wide" data-tab="people">
+    <h2>💬 채팅 보기 · 채팅 막기 <span class="hint">모든 채널(전체·팀·주변·하늘·감옥) 최근 200개 · 서버를 다시 켜면 비어요 · 🔇 = 그 학생 채팅만 막음 (게임은 계속)</span></h2>
+    <div class="row"><button id="chLoad" type="button">채팅 불러오기</button><label><input type="checkbox" id="chAuto"> 10초마다 새로</label><input id="chFind" placeholder="닉네임·말 찾기" style="width:150px"><span class="muted" id="chInfo"></span></div>
+    <div class="tablewrap" style="max-height:340px"><table><thead><tr><th>시간</th><th>채널</th><th>닉네임 (나라)</th><th>말</th><th>막기</th></tr></thead><tbody id="chList"></tbody></table></div>
+    <div class="row"><label>닉네임 <input id="cbName" placeholder="게임 닉네임" style="width:140px"></label><label>분 <input id="cbMin" type="number" min="0" max="10080" value="10" style="width:80px"></label><button id="cbGo" type="button" class="danger">🔇 채팅 막기</button><button id="cbOff" type="button">🔈 풀기</button><span class="muted" id="cbInfo"></span></div>
+    <details><summary><b>금지어 더하기</b> <span class="muted">(채팅·닉네임·게시판에서 ♡♡ 로 바뀜 · 기본 욕설은 이미 들어 있음)</span></summary>
+      <div class="row"><textarea id="bwText" rows="2" style="flex:1" placeholder="쉼표나 줄바꿈으로 나눠서 (예: 바보, 멍청이)"></textarea><button id="bwSave" type="button">저장</button></div>
+    </details>
+  </section>
+
   <section class="card">
     <h2>💬 말투 고치기 <span class="hint">게임 화면·알림·스킬 트리·팻말 글자를 바꿔요 · 문장 일부만 적어도 그 부분만 바뀌어요 · 학생 채팅은 안 바뀜 · 저장하면 바로 적용</span></h2>
     <div class="row"><label>원래 문장 <input id="txFrom" style="width:280px" placeholder="예: 앞 마법을 먼저 배워요"></label><label>바꿀 문장 <input id="txTo" style="width:280px" placeholder="예: 앞 마법부터 배워야 해!"></label><button id="txSave" type="button" class="primary">저장</button></div>
@@ -508,6 +518,21 @@ main > .wide, main > .danger-zone { column-span: all; }
   const itemName = (k) => (ITEMS.find((q) => q[1] === k) || [0, 0, k])[2];
   const itemOpts = () => ['재료', '도구', '물고기'].map((g) => `<optgroup label="${g}">${ITEMS.filter((q) => q[0] === g).map((q) => `<option value="${q[1]}">${esc(q[2])}</option>`).join('')}</optgroup>`).join('');
   if ($('gbItem')) $('gbItem').innerHTML = itemOpts(); if ($('cItem')) $('cItem').innerHTML = itemOpts();
+
+  // 12/10 채팅 보기 · 채팅 막기 · 금지어
+  let chRows = [], chTimer = null;
+  const CHN = { all: '📢 전체', team: '🏰 팀', near: '👂 주변', sky: '☁ 하늘', jail: '⛓ 감옥' };
+  const drawChat = () => { const q = ($('chFind').value || '').trim(); const L = chRows.filter((c) => !q || c.name.includes(q) || c.text.includes(q)).slice().reverse();
+    $('chList').innerHTML = L.map((c) => `<tr><td><small>${new Date(c.ts).toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' })}</small></td><td><small>${CHN[c.ch] || c.ch}</small></td><td>${esc(c.name)}${c.nat ? ` <small class="muted">(${esc(c.nat)})</small>` : ''}</td><td>${esc(c.text)}</td><td><button type="button" class="small" data-cban="${esc(c.name)}">🔇 10분</button></td></tr>`).join('') || '<tr><td colspan="5" class="muted">채팅이 없어요</td></tr>'; };
+  const loadChat = async () => { const r = await api('chatLog'); if (!r || !r.ok) return; chRows = r.list || []; drawChat();
+    $('chInfo').textContent = `${chRows.length}개${r.bans.length ? ' · 막힌 학생: ' + r.bans.map((b) => `${b.name}(${b.left}분)`).join(', ') : ''}`;
+    if (document.activeElement !== $('bwText')) $('bwText').value = (r.banned || []).join(', '); };
+  const chatBan = async (name, min) => { if (!name) return say('닉네임을 적어 주세요'); const r = await api('chatBan', { name, min }); say(r && r.ok ? (min ? `${r.name} 채팅 ${min}분 막음` : `${r.name} 채팅 풀어 줌`) : (r && r.err) || '실패'); loadChat(); };
+  $('chLoad').onclick = loadChat; $('chFind').oninput = drawChat;
+  $('chAuto').onchange = () => { clearInterval(chTimer); chTimer = $('chAuto').checked ? setInterval(loadChat, 10000) : null; if (chTimer) loadChat(); };
+  $('cbGo').onclick = () => chatBan($('cbName').value.trim(), Math.max(1, +$('cbMin').value || 10)); $('cbOff').onclick = () => chatBan($('cbName').value.trim(), 0);
+  $('bwSave').onclick = async () => { const r = await api('bannedSet', { words: $('bwText').value }); say(r && r.ok ? `금지어 ${r.banned.length}개 저장` : '실패'); };
+  document.addEventListener('click', (e) => { const n = e.target.dataset && e.target.dataset.cban; if (n && confirm(`${n} 학생 채팅을 10분 막을까요?`)) chatBan(n, 10); });
   if ($('gbGo')) $('gbGo').onclick = async () => { const name = $('gbName').value.trim(), k = $('gbItem').value, n = +$('gbN').value || 1; if (!name) return say('닉네임을 적어 주세요');
     const r = await api('giveBag', { name, k, n }); $('gbRes').textContent = r.left ? `넣음 (가방이 꽉 차서 ${r.left}개는 못 넣음)` : `${name} 가방에 ${itemName(k)} ×${n} 넣었어요`; };
   if ($('gbDrop')) $('gbDrop').onclick = async () => { const name = $('gbName').value.trim(), k = $('gbItem').value, n = +$('gbN').value || 1; if (!name) return say('닉네임을 적어 주세요');
@@ -822,7 +847,7 @@ main > .wide, main > .danger-zone { column-span: all; }
 (function () {
   const TABS = [
     ['now', '🏠 현황', '지금 접속·시계·공지·규칙 요약', ['지금 상황', '게임 시계', '전체 공지']],
-    ['people', '👥 학생', '명단·입장 코드 · 직업 · 내 돈 · 물건 주기 · 관리자 계정 · 게시판', ['학생 명단', '직업', '내 코인', '관리자 계정', '게시판']],
+    ['people', '👥 학생', '목록·구조·이름 · 명단·입장 코드 · 내 돈·물건 주기 · 채팅·게시판 · 관리자 계정', ['학생 명단', '직업', '내 코인', '관리자 계정', '게시판']],
     ['nation', '🏰 나라·쿠폰', '나라 저장소 자재 조정 · 1회용 쿠폰 만들기·인쇄', ['쿠폰', '나라']],
     ['map', '🗺 지도', '맵 고치기 · 맵 초기화 · 안개 밝히기/가리기', []],
     ['game', '🎮 게임 숫자', '낚시 확률 · 마법 쿨타임·마나 · 제작대 조합법 · 게임 글자(말투)', ['말투', '조합법', '낚시', '쿨타임']],

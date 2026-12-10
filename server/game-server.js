@@ -486,7 +486,8 @@ const NAME_CHANGES = 3;
 const normName = (n) => String(n || '').replace(/\s/g, '').toLowerCase();
 function nameTaken(name, token) { const k = normName(name); return Object.entries(state.accounts).some(([t, a]) => t !== token && a.nameSet && normName(a.name) === k); }
 function uniqueName(base, token) { base = base.slice(0, 8); if (!nameTaken(base, token)) return base; for (let i = 2; ; i++) if (!nameTaken(base + i, token)) return base + i; }
-function filterBad(text) { let t = text; for (const w of BANNED) t = t.split(w).join('♡'.repeat(w.length)); return t; }
+function filterBad(text) { let t = text; for (const w of BANNED.concat(state.banned || [])) if (w) t = t.split(w).join('♡'.repeat(w.length)); return t; } // state.banned = 관리자가 더한 금지어
+const CHAT_LOG = []; // 12/10 관리자 채팅 보기: 모든 채널 최근 300개 (메모리에만)
 
 // ------------------------------------------------------------ WebSocket
 const wss = new WebSocketServer({ server, path: '/ws', maxPayload: 65536 }); // 동맹 계약서 서명 그림 때문에 64KB (서명은 60KB 아래로 확인)
@@ -661,6 +662,7 @@ wss.on('connection', (ws) => {
         if (!text) return;
         // 도배 방지: 0.8초 간격, 10초에 5번까지, 같은 말 3번 연속 금지 → 어기면 30초 동안 채팅 금지
         const t0 = now();
+        if ((s.acc.chatBan || 0) > Date.now()) return send(ws, { t: 'chatErr', text: `🔇 선생님이 채팅을 막았어요 (${Math.ceil((s.acc.chatBan - Date.now()) / 60000)}분 남음)` });
         if (t0 < (s.muteUntil || 0)) return send(ws, { t: 'chatErr', text: `도배 방지: ${Math.ceil((s.muteUntil - t0) / 1000)}초 뒤에 채팅할 수 있어요` });
         if (t0 - (s.lastChat || 0) < 800) return;
         s.chatTimes = (s.chatTimes || []).filter((x) => t0 - x < 10000); s.chatTimes.push(t0);
@@ -674,6 +676,7 @@ wss.on('connection', (ws) => {
         if (ch === 'sky' && s.scene !== 'sky') ch = 'all';
         if (ch === 'near' && s.scene === 'sky') ch = 'sky';
         const msg = { t: 'chat', ch, from: s.id, name: s.acc.name, nat: myNat ? myNat.name : null, text, ts: Date.now() };
+        CHAT_LOG.push({ ch, name: s.acc.name, nat: msg.nat, text, ts: msg.ts }); if (CHAT_LOG.length > 300) CHAT_LOG.splice(0, CHAT_LOG.length - 300);
         let to;
         if (ch === 'team') { to = (o) => myNat.members.includes(o.token); const key = 'nation:' + myNat.id; const list = state.chats[key] || (state.chats[key] = []); list.push(msg); if (list.length > CHAT_KEEP) list.splice(0, list.length - CHAT_KEEP); dirty = true; }
         else if (ch === 'all') to = () => true; // 전체 채팅: 접속한 모두
@@ -1963,6 +1966,18 @@ async function adminOp(m) {
       notifyNation(n.id, `✏ 선생님이 나라 이름을 '${to}'(으)로 바꿨어요`);
       console.log(`[관리자] 나라 이름 바꿈: ${from} → ${to}`);
       return { ok: true, name: to };
+    }
+    case 'chatLog': return { ok: true, list: CHAT_LOG.slice(-200), banned: state.banned || [], fixed: BANNED.length, bans: Object.values(state.accounts).filter((a) => (a.chatBan || 0) > Date.now()).map((a) => ({ name: a.name, left: Math.ceil((a.chatBan - Date.now()) / 60000) })) };
+    case 'chatBan': { // 12/10 채팅 막기 (분, 0 = 풀기). 계정에 저장 → 다시 들어와도 그대로
+      const acc = Object.values(state.accounts).find((a) => a.name === String(m.name || '').trim()); if (!acc) return { ok: false, err: '그 학생이 없어요' };
+      const min = Math.max(0, Math.min(7 * 24 * 60, Math.trunc(+m.min || 0))); acc.chatBan = min ? Date.now() + min * 60000 : 0; dirty = true;
+      const o = [...online.values()].find((x) => x.acc === acc); if (o) send(o.ws, { t: 'chatErr', text: min ? `🔇 선생님이 채팅을 ${min}분 동안 막았어요` : '🔈 채팅을 다시 쓸 수 있어요' });
+      console.log(`[관리자] 채팅 막기: ${acc.name} ${min}분`);
+      return { ok: true, name: acc.name, min };
+    }
+    case 'bannedSet': { // 12/10 금지어 더하기 (쉼표·줄바꿈으로 나눔, 기본 금지어는 그대로)
+      state.banned = [...new Set(String(m.words || '').split(/[,\n]/).map((w) => w.trim()).filter((w) => w.length >= 1 && w.length <= 20))].slice(0, 200); dirty = true;
+      return { ok: true, banned: state.banned };
     }
     case 'rescue': { // 12/10 구조: 막힌 곳·감옥에 갇힌 학생을 수도(나라 없으면 광장) 앞으로
       const ent = Object.entries(state.accounts).find(([, a]) => a.name === String(m.name || '')); if (!ent) return { ok: false, err: '그 학생이 없어요' };
