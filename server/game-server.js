@@ -132,11 +132,12 @@ function rosterAuth(kind, req, res) {
     console.log('[로그인] 명단 로그인'); out(200, { ok: true, token, lv: r.lv });
   });
 }
+const BUILD_ID = (process.env.RENDER_GIT_COMMIT || '').slice(0, 10) || Date.now().toString(36); // 배포마다 바뀜 → 그림 주소 ?v= (옛 그림 캐시와 새 코드가 섞이지 않게)
 const server = http.createServer((req, res) => {
   const url = new URL(req.url, 'http://x');
   if (url.pathname === '/config.js') {
     res.writeHead(200, { 'Content-Type': MIME['.js'], 'Cache-Control': 'no-store' });
-    return res.end('window.MP_ONLINE = true;' + (rosterOn() ? 'window.MP_ROSTER = true;' : '') + (GOOGLE_ID && !rosterOn() ? `window.MP_GOOGLE = ${JSON.stringify({ client: GOOGLE_ID, domain: LOGIN_DOMAIN })};` : ''));
+    return res.end('window.MP_ONLINE = true;' + `window.MP_BUILD = ${JSON.stringify(BUILD_ID)};` + (rosterOn() ? 'window.MP_ROSTER = true;' : '') + (GOOGLE_ID && !rosterOn() ? `window.MP_GOOGLE = ${JSON.stringify({ client: GOOGLE_ID, domain: LOGIN_DOMAIN })};` : ''));
   }
   if (url.pathname === '/auth/google' && req.method === 'POST') return googleLogin(req, res);
   if ((url.pathname === '/auth/start' || url.pathname === '/auth/verify') && req.method === 'POST') return rosterAuth(url.pathname.slice(6), req, res);

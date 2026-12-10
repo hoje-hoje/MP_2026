@@ -493,11 +493,14 @@
 
   // ------------------------------------------------------------ 그림 (Ninja Adventure, CC0)
   const ART = {};
+  { // 배포마다 그림 주소에 ?v=배포번호 (12/10: 새 코드 + 브라우저에 남은 옛 그림이 섞여 꾸미기 가게가 어긋났던 것)
+    const D = Object.getOwnPropertyDescriptor(HTMLImageElement.prototype, 'src'), V = window.MP_BUILD;
+    if (D && D.set && V) Object.defineProperty(HTMLImageElement.prototype, 'src', { ...D, set(v) { D.set.call(this, typeof v === 'string' && v.startsWith('assets/') && !v.includes('?') ? v + '?v=' + V : v); } }); }
   function loadImg(src) { return new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error('그림 파일을 불러오지 못했어요: ' + src)); i.src = src; }); }
   async function loadArt() {
     const names = { w_wsh: 'world/water_shallow.png', w_wmd: 'world/water_mid.png', w_wdp: 'world/water_deep.png', w_grass: 'world/grass.png', w_forest: 'world/forest.png', ...Object.fromEntries([0, 1, 2, 3, 4, 5].map((i) => ['wt_big' + i, 'world/big' + i + '.png'])), ...Object.fromEntries([0, 1, 2, 3, 4, 5, 6, 7].map((i) => ['wt_mid' + i, 'world/mid' + i + '.png'])), aether: 'aether/aether.png', k_winter: 'winter/winter.png', k_town: 'kenney/town.png', k_dungeon: 'kenney/dungeon.png', k_onebit: 'kenney/onebit.png', water: 'na/water.png', floor: 'ninja/floor.png', village: 'ninja/village.png', chars: 'na/chars.png', faces: 'na/faces.png', towers: 'na/towers.png', flags: 'na/flags.png', n_silk: 'npc/silk.png' }; // n_ = 선생님이 직접 그린 NPC 그림 (대화창·상점 창)
-    const meta = fetch('assets/na/chars.json').then((r) => r.json()).then((j) => { CHARS.cols = j.cols; CHARS.names = j.names; });
-    const users = fetch('assets/user/users.json').then((r) => r.json()).then((j) => {
+    const meta = fetch('assets/na/chars.json' + (window.MP_BUILD ? '?v=' + window.MP_BUILD : '')).then((r) => r.json()).then((j) => { CHARS.cols = j.cols; CHARS.names = j.names; });
+    const users = fetch('assets/user/users.json' + (window.MP_BUILD ? '?v=' + window.MP_BUILD : '')).then((r) => r.json()).then((j) => {
       USER.chars = j.chars; USER.animals = j.animals; USER.monsters = j.monsters;
       if ((player.look.char | 0) < USER.chars.length) { player.look.char = USER.chars.length + 25; setTimeout(saveLook, 0); } // 싸움 모션 없는 동아리 캐릭터 → 기사로
       return Promise.all([...j.chars, ...j.animals, ...j.monsters].map(async (k) => { ART['u_' + k] = await loadImg('assets/user/' + k + '.png'); }));
@@ -3470,7 +3473,7 @@
     if (Math.sin(t * 2.2) > 0.7) { ctx.fillStyle = 'rgba(255,255,255,0.85)'; ctx.fillRect(RW / 2 - 14, 40, 2, 2); ctx.fillRect(RW / 2 + 8, 56, 2, 2); } // 거울 반짝
     const list = R.sprites.slice(); for (const b of others('inside', R)) list.push(b); list.push(player); drawActors(list, t);
     moodGrade(); nightTint(1, 0.3 + 0.3 * darkAmt(), 0.58); // 실내 = 늘 은은하게 어둡고 촛불 둘레만 밝게 (밤엔 조금 더)
-    if (player.y > (R.h - 4) * TILE) { ctx.font = `700 12px ${PFONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = 'rgba(43,35,64,0.75)'; ctx.fillRect(DX + TILE - 40, RH + 14, 80, 18); ctx.fillStyle = '#fff8e0'; ctx.fillText('▼ 나가기', DX + TILE, RH + 23); } // 문 앞 안내
+    if (player.y > (R.h - 3) * TILE) { ctx.font = `700 12px ${PFONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = 'rgba(43,35,64,0.75)'; ctx.fillRect(DX + TILE - 40, RH + 14, 80, 18); ctx.fillStyle = '#fff8e0'; ctx.fillText('▼ 나가기', DX + TILE, RH + 23); } // 문 앞 안내
   }
 
   // 하늘 소품
@@ -4020,7 +4023,7 @@
   let near = null, lastPKey = '';   // { kind: 'portal'|'altar'|'board', t, text }
   function updatePrompt() {
     let best = null;
-    if (player.scene === 'inside' && player.y >= (player.room.kind === 'pal' ? 11 : 9) * TILE) best = { kind: 'shopOut', text: '🚪 밖으로 나가기' };
+    if (player.scene === 'inside' && player.y >= (player.room.kind === 'pal' ? 11 : SHOP_IN.h - 2) * TILE) best = { kind: 'shopOut', text: '🚪 밖으로 나가기' }; // 꾸미기 가게 = 맨 아래 2줄 (22×19, 들어온 자리 바로 아래)
     if (player.scene === 'dungeon') best = dgPrompt();
     else if (player.scene !== 'ground') {
       for (const sp of player.room.sprites) {
