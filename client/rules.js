@@ -934,15 +934,64 @@
   function weatherOf(ms = Date.now()) { const blk = Math.floor(ms / 1800e3); return hash(blk, 991, 17) < NUM.rainChance ? 'rain' : 'clear'; } // 가끔 30분씩 비 (30분 칸마다 정함)
   // 머리 장식 가격 (개인 지갑으로 삼)
   // 직업 (오프라인 점심 전직 → 관리자가 정해 줌). w = 실시간 전투 무기
+  // ---- 직업 (12/10 새로, docs/JOBS.md). Lv10 견습(각성1, 바꾸기 OK) → Lv20 각성2(평생) → Lv40 각성3
+  // c2·c3 = 조건: [[또는 1], [또는 2]] · 각 칸 안은 "그리고". { k: 통계 이름, n: 몇 } = 셀 수 있음 · { t } 만 = 준비 중 (아직 그 시스템이 없음 → 지금은 Lv만 보고 통과)
+  // now = 지금 실제로 되는 효과 (단계별) · later = 시스템이 생기면 넣을 효과 · titles = 각성3에서 고르는 칭호 (실제 사람·회사·남의 캐릭터 이름은 뺌)
+  const JOB_LV = [10, 20, 40];
   const JOBS = {
-    knight: { name: '기사', icon: '⚔', w: 'sword', perk: '적 수정을 5번만 때려도 첩보 (보통 10번)' },
-    rogue: { name: '도적', icon: '🗡', w: 'dagger', perk: '저장소를 털면 2배' },
-    mage: { name: '마법사', icon: '🔥', w: 'magic', perk: '벽·기둥을 2배 빨리 부숨' },
-    mechanic: { name: '정비공', icon: '🔧', w: 'axe', perk: '우리 벽·기둥 고치기 (터렛은 나중에)' },
-    farmer: { name: '농사꾼', icon: '🌾', w: 'spear', perk: '심은 작물이 2배 빨리 자람' },
-    fisher: { name: '어부', icon: '🎣', w: 'bow', perk: '입질 2배 빠름 · 하루 2배 낚음' },
-    builder: { name: '건축업자', icon: '🧱', w: 'axe', perk: '놓는 벽·기둥 내구도 2배' },
+    mage: { name: '마법사', icon: '🔮', tool: 'j_mage', stage: ['마법사 견습', '마법사', '대마법사'], mpMul: [0.9, 0.7, 0.5],
+      now: ['마나 덜 씀 −10%', '마나 덜 씀 −30%', '마나 덜 씀 −50%'], later: '기초·중급·궁극 마법 트리 · 보스 마법 피해 · 우리 나라 모두 마나 −30%',
+      c2: [[{ k: 'magic', n: 10, t: '마법 10번 쓰기 (숙련도)' }]], c3: [[{ k: 'magic', n: 30, t: '마법 30번 쓰기 (숙련도)' }, { t: '속성 몬스터 아이템' }]],
+      titles: ['화마', '방화범', '인페르노', '지각', '지진', '세계수', '어머니', '대모', '실프', '태풍'] },
+    sword: { name: '검사', icon: '⚔️', tool: 'j_sword', stage: ['검사 견습', '기사', '소드마스터'],
+      now: ['칼 = 무기 (J)', '칼 = 무기 (J)', '칼 = 무기 (J)'], later: '넓은 근접 공격 · 몬스터 피해 · 차징 최대 피해 · 보스 레이드 팀 버프',
+      c2: [[{ t: '일반 몬스터 5종 전리품 각 10개' }], [{ t: '보스 3종 전리품 각 1개' }]], c3: [[{ t: '모든 보스 전리품 1개씩' }]],
+      titles: ['제일검', '제이검', '천마', '무림맹주', '변호사'] },
+    gardener: { name: '정원사', icon: '🌱', tool: 'j_gardener', stage: ['정원사 견습', '정원사', '대정원사'], grow: [1.2, 1.5, 2],
+      now: ['내가 심은 묘목·작물 +20% 빨리', '내가 심은 묘목·작물 +50% 빨리', '내가 심은 묘목·작물 2배 빨리'], later: '한 번에 여러 칸 수확·심기 · 황금 작물 · 우리 나라 작물 전체 수확',
+      c2: [[{ t: '식물 도감 30%' }]], c3: [[{ t: '식물 도감 65%' }, { t: '누적 수확 10,000' }]],
+      titles: ['식물인간', '농부', '트랙터'] },
+    fisher: { name: '낚시꾼', icon: '🎣', tool: 'j_fisher', stage: ['낚시꾼 견습', '낚시꾼', '강태공'], fishMul: 2,
+      now: ['하루 낚시 2배', '하루 낚시 2배', '하루 낚시 2배'], later: '모든 물에서 낚시 · 잘 낚이는 곳 보임 · 황금 물고기 · 미끼 · 수학 문제 건너뛰기',
+      c2: [[{ k: 'fishDex', n: 30, pct: 1, t: '낚시 도감 30%' }]], c3: [[{ k: 'fishDex', n: 65, pct: 1, t: '낚시 도감 65%' }]],
+      titles: ['해상신', '포세이돈', '상어', '해녀', '해남', '수륙양용'] },
+    mechanic: { name: '정비공', icon: '🔧', tool: 'j_mechanic', stage: ['정비공 견습', '대장장이', '명장'],
+      now: ['우리 벽·기둥 고치기', '우리 벽·기둥 고치기', '우리 벽·기둥 고치기'], later: '터렛 피해·체력 · 부서진 터렛 고치기 · 버프 터렛 · 터렛 공격 속도 스킬',
+      c2: [[{ t: '터렛으로 사람 1명 쓰러뜨리기' }], [{ t: '터렛 20개 만들기' }]], c3: [[{ t: '터렛으로 사람 10명' }], [{ t: '터렛 50개 만들기' }]],
+      titles: ['사이보그', '헤파이스토스', '제철'] },
+    archer: { name: '궁수', icon: '🏹', tool: 'j_archer', stage: ['궁수 견습', '활잡이', '명궁'],
+      now: ['활 = 무기 (J)', '활 = 무기 (J)', '활 = 무기 (J)'], later: '원거리 피해·공격 속도 · 가만히 있으면 사거리 +칸 · 우리 나라 이동 속도 +5%',
+      c2: [[{ t: '원거리로 몬스터 30마리' }]], c3: [[{ t: '최대 사거리에서 적 10번 맞히기' }]],
+      titles: ['엘프', '마탄의 사수', '서부의 지배자', '주몽'] },
+    alchemist: { name: '연금술사', icon: '⚗️', tool: 'j_alchemist', stage: ['연금술사 견습', '연금술사', '대연금술사'],
+      now: ['물약 주머니 = 무기 (J)', '물약 주머니 = 무기 (J)', '물약 주머니 = 무기 (J)'], later: '물약 효과·재료 줄이기 · 던지는 회복 물약 · 독 물약 · 전설 물약',
+      c2: [[{ t: '물약 100개 만들기' }], [{ t: '물약 도감 30%' }]], c3: [[{ t: '물약 500개 + 물약 도감 65% + 희귀 몬스터 재료' }]],
+      titles: ['약쟁이', '현자', '마녀', '마남', '중성마녀'] },
+    thief: { name: '도적', icon: '🗡️', tool: 'j_thief', stage: ['좀도둑', '도적', '괴도'], stealMul: 2, coinTake: [0.3, 0.4, 0.5],
+      now: ['저장소 털기 2배 · 사람을 쓰러뜨리면 그 사람 코인 30%', '털기 2배 · 코인 40%', '털기 2배 · 코인 50%'], later: '몬스터 잡으면 골드 · 뒤치기 · 은신 · 이동 속도 +5%',
+      c2: [[{ k: 'steals', n: 10, t: '저장소 털기 10번' }], [{ t: '몬스터 뒤치기 50마리' }]], c3: [[{ k: 'steals', n: 50, t: '저장소 털기 50번' }], [{ t: '현상금 5번 받기' }]],
+      titles: ['루팡', '의적', '홍길동', '헤르메스'] },
   };
+  const OLD_JOB = { knight: 'sword', rogue: 'thief', farmer: 'gardener', mage: 'mage', mechanic: 'mechanic', fisher: 'fisher' }; // 예전 직업 → 새 직업 (건축업자는 없어짐)
+  const jobKey = (j) => (JOBS[j] ? j : OLD_JOB[j] || null);
+  const jobStage = (acc) => (acc && jobKey(acc.job) ? Math.max(1, Math.min(3, acc.jobStage | 0 || 1)) : 0);
+  const jobLabel = (j, st) => (JOBS[j] ? `${JOBS[j].name} : 각성${st || 1}` : '직업 없음'); // "마법사 : 각성1"
+  const jobFirstTitle = (j) => '최초의 ' + JOBS[j].stage[2];
+  function jobTitles(acc) { // 지금 고를 수 있는 칭호
+    const j = jobKey(acc && acc.job), st = jobStage(acc); if (!j) return [];
+    const J = JOBS[j], out = J.stage.slice(0, st); if (st >= 3) out.push(...J.titles); if ((acc.firsts || []).includes(j)) out.push(jobFirstTitle(j)); return out;
+  }
+  function fishDexPct(acc) { const d = (acc && acc.dex) || {}, all = Object.keys(FISH); return all.length ? Math.floor((all.filter((k) => d['fi_' + k]).length / all.length) * 100) : 0; }
+  function jobStatOf(acc, k) { return k === 'fishDex' ? fishDexPct(acc) : ((acc && acc.stats) || {})[k] | 0; }
+  function jobCond(acc, j, st) { // st 단계로 가는 조건 (2 또는 3) → { ok, pending, alts:[{ ok, ready, items:[{ t, have, n, ok, ready }] }] }
+    const J = JOBS[j], C = st === 3 ? J.c3 : J.c2, out = { ok: false, pending: false, alts: [] }; if (!C) return out;
+    for (const alt of C) { const items = alt.map((c) => (c.k ? { t: c.t, have: jobStatOf(acc, c.k), n: c.n, pct: !!c.pct, ready: true, ok: jobStatOf(acc, c.k) >= c.n } : { t: c.t, ready: false, ok: true }));
+      out.alts.push({ items, ready: items.some((x) => x.ready), ok: items.every((x) => x.ok) }); }
+    const ready = out.alts.filter((a) => a.ready);
+    if (ready.length) out.ok = ready.some((a) => a.ok); else { out.ok = true; out.pending = true; } // 셀 수 있는 조건이 하나도 없으면 아직은 Lv만 봄
+    return out;
+  }
+  const jobMpMul = (acc) => { const j = jobKey(acc && acc.job); return j && JOBS[j].mpMul ? JOBS[j].mpMul[jobStage(acc) - 1] : 1; };
   // 실시간 전투 무기 (월드 픽셀, 캐릭터 키 48px). 꾹 눌렀다 떼면 차징(×1.8, 범위 ×1.3, 재사용 ×1.5)
   const WEAPONS = {
     fist: { name: '맨주먹', reach: 30, wide: 30, dmg: [4, 6], cd: 500 }, // price: 3일차부터 대장장이에게 내 코인으로 직접 사야 함 (안 사면 맨주먹)
@@ -1072,7 +1121,17 @@
     t_rod: { tool: 'rod', name: '낚싯대', dur: 20 }, t_rod2: { tool: 'rod', name: '철 낚싯대', dur: 40, lv: 2 },
     t_staff: { tool: 'staff', name: '지팡이', dur: 10 },
     t_can: { tool: 'can', name: '물뿌리개', dur: 40 }, // (예전 밭용, 밭 건물이 생기면 없앰)
+    // 직업 도구 = 무기 = 직업: 내구도 무한(inf) · 버리기·상자·거래 안 됨(job) · w = 들고 J를 누르면 나가는 공격
+    j_mage: { tool: 'staff', name: '마법사의 지팡이', dur: 1, inf: 1, job: 'mage', w: 'magic', wName: '마력탄' },
+    j_sword: { tool: 'sword', name: '검사의 칼', dur: 1, inf: 1, job: 'sword', w: 'sword' },
+    j_gardener: { tool: 'hoe', name: '정원사의 괭이', dur: 1, inf: 1, job: 'gardener', w: 'spear', wName: '괭이 찍기' },
+    j_fisher: { tool: 'rod', name: '낚시꾼의 낚싯대', dur: 1, inf: 1, job: 'fisher', w: 'bow' },
+    j_mechanic: { tool: 'hammer', name: '정비공의 망치', dur: 1, inf: 1, job: 'mechanic', w: 'axe' },
+    j_archer: { tool: 'bow', name: '궁수의 활', dur: 1, inf: 1, job: 'archer', w: 'bow', wName: '화살' },
+    j_alchemist: { tool: 'flask', name: '연금술사의 물약 주머니', dur: 1, inf: 1, job: 'alchemist', w: 'magic', wName: '폭발 물약' },
+    j_thief: { tool: 'dagger', name: '도적의 단검', dur: 1, inf: 1, job: 'thief', w: 'dagger' },
   };
+  const isBound = (id) => !!(TOOL_ITEMS[id] && TOOL_ITEMS[id].job); // 직업 도구: 못 버리고 못 넘김
   const OLD_TOOL = { axe: 't_axe', pick: 't_pick', shovel: 't_shovel', hoe: 't_hoe', rod: 't_rod', can: 't_can' }; // 예전 acc.tools → 새 도구 물건
   const isTool = (id) => !!TOOL_ITEMS[id];
   const stackMax = (id) => (isTool(id) ? 1 : INV.stack);
@@ -1123,5 +1182,5 @@
   // 예전 가방(개수)·도구(있음/없음) → 새 칸 가방. 넘치는 건 버림 (행사 전에 전체 초기화하니까)
   function invFromOld(bag, tools) { const inv = newInv(); for (const k of Object.keys(tools || {})) if (tools[k] && OLD_TOOL[k]) invAdd(inv, OLD_TOOL[k], 1); for (const [k, v] of Object.entries(bag || {})) if (v > 0) invAdd(inv, k, v); return inv; }
 
-  return { Z, isMonZone, ZONE_NAME, get MINE_ORE_MON() { return NUM.mineOreMon; }, get MINE_ORE() { return NUM.mineOre; }, get MINE_REST() { return NUM.mineRestSec * 1000; }, TUNE_NUM, pctText, LEVEL, xpTotal, levelOf, lvInfo, XP, XP_LIFE, XP_NAME, CONTRIB, CONTRIB_TEXT, BITS, BIT_MIN, groundBit, bitGone, INV, TOOL_ITEMS, OLD_TOOL, isTool, stackMax, newInv, normInv, invCount, invCounts, invRoom, invAdd, slotsAdd, invTake, invTakeMany, slotMove, slotSort, heldSlot, heldTool, invFromOld, MAGIC_COMBAT, MAGIC_PFX, MAGIC_PAL, GARDEN, LIGHT_OF, FISH_W0, applyTune, magicCost, fishOdds, applyRecipes, normGrid, lastRegen, stillPicked, SDK, GRID_KEY, BUILD_RECIPE, matchGrid, gridKey, STATS, statsOf, MANA, MAGIC, MAGIC_BASE, MAGIC_HIDDEN, MAGIC_EL, MAGIC_TIER, magicEl, stoneKey, stoneName, hiddenOpen, magicPre, canLearn, RECIPES, RECIPE_BY, MATS, MAT_NAME, costOf, costText, plantKind, STORY, WEAPONS, JOBS, HAT_PRICE, TOOLS, weatherOf, FISH, COLORS, CROPS, BUILD, BUILD_BY, THEMES, normItems, tileItem, World, NUM, RACES, FRONTS, notorietyTier, notorietyBadge, frontName, terrName, nameAll, genSudoku, checkSudoku, genSlide, checkSlide, slideNext, minPerFront, okMin, portalSpot, teamColor, emptyState, sameAnswer, hash, treeKind, roadCells, makeTerrace, TERRACE_BOX, storageSpot, mineSpot, T };
+  return { Z, isMonZone, ZONE_NAME, get MINE_ORE_MON() { return NUM.mineOreMon; }, get MINE_ORE() { return NUM.mineOre; }, get MINE_REST() { return NUM.mineRestSec * 1000; }, TUNE_NUM, pctText, LEVEL, xpTotal, levelOf, lvInfo, XP, XP_LIFE, XP_NAME, CONTRIB, CONTRIB_TEXT, BITS, BIT_MIN, groundBit, bitGone, INV, TOOL_ITEMS, OLD_TOOL, isTool, stackMax, newInv, normInv, invCount, invCounts, invRoom, invAdd, slotsAdd, invTake, invTakeMany, slotMove, slotSort, heldSlot, heldTool, invFromOld, MAGIC_COMBAT, MAGIC_PFX, MAGIC_PAL, GARDEN, LIGHT_OF, FISH_W0, applyTune, magicCost, fishOdds, applyRecipes, normGrid, lastRegen, stillPicked, SDK, GRID_KEY, BUILD_RECIPE, matchGrid, gridKey, STATS, statsOf, MANA, MAGIC, MAGIC_BASE, MAGIC_HIDDEN, MAGIC_EL, MAGIC_TIER, magicEl, stoneKey, stoneName, hiddenOpen, magicPre, canLearn, RECIPES, RECIPE_BY, MATS, MAT_NAME, costOf, costText, plantKind, STORY, WEAPONS, JOBS, JOB_LV, OLD_JOB, jobKey, jobStage, jobLabel, jobFirstTitle, jobTitles, jobCond, jobStatOf, fishDexPct, jobMpMul, isBound, HAT_PRICE, TOOLS, weatherOf, FISH, COLORS, CROPS, BUILD, BUILD_BY, THEMES, normItems, tileItem, World, NUM, RACES, FRONTS, notorietyTier, notorietyBadge, frontName, terrName, nameAll, genSudoku, checkSudoku, genSlide, checkSlide, slideNext, minPerFront, okMin, portalSpot, teamColor, emptyState, sameAnswer, hash, treeKind, roadCells, makeTerrace, TERRACE_BOX, storageSpot, mineSpot, T };
 });

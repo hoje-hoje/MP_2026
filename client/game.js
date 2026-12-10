@@ -1682,7 +1682,7 @@
   for (const [k, f] of [['axe', 'iron_axe'], ['pick', 'iron_pick'], ['shovel', 'iron_shovel'], ['hoe', 'iron_hoe']]) { const im = new Image(); im.onload = () => { const c = document.createElement('canvas'); c.width = im.width; c.height = im.height; c.getContext('2d').drawImage(im, 0, 0); Object.assign(TOOL[k], { cv: c, pv: [2, im.height - 2], diag: true }); }; im.src = `assets/tools/${f}.png`; }
   const ACT_TOOL = { chop: 'axe', hit: 'axe', mine: 'pick', dig: 'pick', fish: 'rod', farm: 'shovel', till: 'hoe', water: 'can' };
   function drawHeldOn(g, o) { // 손에 든 도구 (가방 그림 그대로 2배): 바꾸면 바로 보임
-    const id = o === player ? (heldQ() || {}).id : o.held, im = id && TOOL_IM[id]; if (!im) return;
+    const id = o === player ? (heldQ() || {}).id : o.held, im = id && (TOOL_IM[id] || jobToolCv(id)); if (!im) return;
     const face = o.face | 0, side = face === 2 ? -1 : 1, up = face === 1, down = face === 0;
     const hx = Math.round(o.x + (up ? -13 : down ? 13 : 11 * side)), hy = Math.round(o.y - (up ? 14 : 12)), w = im.width * 2, h = im.height * 2;
     const p = g.imageSmoothingEnabled; g.imageSmoothingEnabled = false; g.save(); g.translate(hx, hy); if (side < 0 || up) g.scale(-1, 1);
@@ -1796,7 +1796,7 @@
   const WPN_SPR = { sword: 'sword', dagger: 'dagger', axe: 'axe', spear: 'spear', bow: 'bow', magic: 'staff', fist: 'fist' };
   const WPN_FX = { sword: ['sword-slash', 'spin-slash'], axe: ['heavy-cleave', 'hammer-smash'], spear: ['thrust', 'thrust'], dagger: ['dagger-flurry', 'double-slash'], fist: ['blunt-hit', 'cartoon-pow'] };
   let MY_WEAPONS = {}, MY_WEAPON = null;
-  const myWeapon = () => (MY_WEAPON && MY_WEAPONS[MY_WEAPON] ? MY_WEAPON : 'fist'); // 무기는 상점에서 직접 사야 함
+  const myWeapon = () => { const hq = heldQ(), JT = hq && MPRules.TOOL_ITEMS[hq.id]; if (JT && JT.w) return JT.w; return MY_WEAPON && MY_WEAPONS[MY_WEAPON] ? MY_WEAPON : 'fist'; }; // 직업 도구 = 무기 // 무기는 상점에서 직접 사야 함
   const remWeapon = (r) => r.weapon || 'fist';
   const PV = { hp: 100, deadUntil: 0, invUntil: 0, lastAtk: 0, flash: 0 }; // 내 전투 상태
   const ATK = { down: false, t0: 0 };
@@ -2116,12 +2116,13 @@
     g.fillStyle = 'rgba(0,0,0,0.18)'; ell(g, x, y, w * 0.32, 3);
     const pv = g.imageSmoothingEnabled; g.imageSmoothingEnabled = false; g.save(); g.translate(Math.round(x), Math.round(y - bob)); if (dir > 0) g.scale(-1, 1); g.drawImage(im, -Math.round(w / 2), -h, w, h); g.restore(); g.imageSmoothingEnabled = pv; // 동물 그림은 왼쪽을 보고 있어서 오른쪽으로 갈 때 뒤집음
   }
-  let WEATHER = 'clear', lastAct = null, FISHPOP = null, MY_TOOLS = {}, MY_CAN = 10, MY_PCOIN = 0, MY_HATS = {}, MY_JOB = null, MY_XP = 0, MY_XPLIFE = 0;
+  let WEATHER = 'clear', lastAct = null, FISHPOP = null, MY_TOOLS = {}, MY_CAN = 10, MY_PCOIN = 0, MY_HATS = {}, MY_JOB = null, MY_JS = 0, MY_TITLE = null, MY_TITLES = [], JOBINFO = null, MY_XP = 0, MY_XPLIFE = 0;
   const myLv = () => MPRules.levelOf(MY_XP);
   function paintXp() { const I = MPRules.lvInfo(MY_XP); $('lvTxt').textContent = 'Lv ' + I.lv; $('xpFill').style.width = (I.max ? 100 : (I.cur / Math.max(1, I.need)) * 100).toFixed(1) + '%'; $('xpTxt').textContent = I.max ? 'MAX' : `${I.cur} / ${I.need}`;
-    $('xpRow').title = `레벨 · 직업 (L) · 경험치 ${I.xp} · 오늘 생활 경험치 ${MY_XPLIFE}/${MPRules.NUM.xpLifeCap}`; }
+    $('xpRow').classList.toggle('canJob', (!MY_JOB && I.lv >= MPRules.JOB_LV[0]) || (!!MY_JOB && MY_JS < 3 && I.lv >= MPRules.JOB_LV[MY_JS])); $('xpRow').title = `레벨 · 직업 (L) · 경험치 ${I.xp} · 오늘 생활 경험치 ${MY_XPLIFE}/${MPRules.NUM.xpLifeCap}`; }
   function levelUpFx(lv) { const el = $('lvUp'); $('lvUpN').textContent = 'Lv ' + lv; el.hidden = true; void el.offsetWidth; el.hidden = false; placeFloat(); clearTimeout(levelUpFx.tm); levelUpFx.tm = setTimeout(() => { el.hidden = true; }, 2400); SND.play('chargeFull'); }
-  const jobIcon = (j) => (j && MPRules.JOBS[j] ? MPRules.JOBS[j].icon + ' ' : '');
+  const jobIcon = (j) => { const k = MPRules.jobKey(j); return k ? MPRules.JOBS[k].icon + ' ' : ''; };
+  const tagTitle = (js, title, job) => (title && (js >= 2 || (MPRules.jobKey(job) && title !== MPRules.JOBS[MPRules.jobKey(job)].stage[0])) ? `[${title}] ` : ''); // 이름표 칭호: 각성2부터 (또는 직접 고른 칭호)
   const TOOL_HINT = (k) => `${MPRules.TOOLS[k].name} 필요 ➔ 가방 🔨 만들기 ➔ 손에 들기(F)`;
   // ------------------------------------------------------------ 동맹 계약서 (두 왕이 만나서 서명)
   const CONTRACT = { cid: null, me: null, signed: {}, drawing: false, dirty: false };
@@ -2293,9 +2294,45 @@
       g.drawImage(sheet, dir * 16, row * 16, 16, 16, 8, 4, 128, 128); if (look.hat) drawHat(g, 72, 4 + 8 * 3, look.hat, 8, dir === 2); }
     else { g.save(); g.translate(72, 128); g.scale(3, 3); drawSprite(g, 0, 0, Object.assign({}, look, { me: false }), t, true, 0, false); g.restore(); }
     PF.raf = requestAnimationFrame(pfLoop); }
+  // ---- 레벨 · 직업 창 (L · 경험치 줄 누르기) ----
+  const netSend = (o) => { if (netOn && ws && ws.readyState === 1) ws.send(JSON.stringify(o)); };
+  function openJob() { if (!ONLINE) { toast('직업은 온라인에서만'); return; } $('jobBox').hidden = false; JOBINFO = null; renderJob(); netSend({ t: 'jobInfo' }); SND.play('open'); }
+  function closeJob() { $('jobBox').hidden = true; }
+  function jobCondHtml(C, lvOk, need) {
+    let h = `<ul class="jbCond"><li class="${lvOk ? 'ok' : 'no'}">Lv${need}</li>`;
+    if (!C) return h + '<li class="wait">조건 불러오는 중…</li></ul>';
+    C.alts.forEach((a, i) => { if (i) h += '<li class="jbOr">또는</li>'; for (const x of a.items) h += x.ready ? `<li class="${x.ok ? 'ok' : 'no'}">${esc(x.t)} <small>${x.have}${x.pct ? '%' : ''} / ${x.n}${x.pct ? '%' : ''}</small></li>` : `<li class="wait">${esc(x.t)} <small>준비 중</small></li>`; });
+    if (C.pending) h += '<li class="jbNote">🔜 = 아직 없는 시스템 → 지금은 Lv만 보고 통과</li>'; else if (C.alts.some((a) => a.items.some((x) => !x.ready))) h += '<li class="jbNote">🔜 = 준비 중이라 빼고 봐요</li>';
+    return h + '</ul>';
+  }
+  function renderJob() {
+    const I = MPRules.lvInfo(MY_XP), lv = I.lv, J = MY_JOB && MPRules.JOBS[MY_JOB], st = MY_JS, L0 = MPRules.JOB_LV[0];
+    let h = `<div class="jbBig"><canvas id="jobBigCv" width="72" height="72"></canvas><div><b>${J ? esc(MPRules.jobLabel(MY_JOB, st)) : '직업 없음'}</b><small>${J ? `${esc(J.stage[st - 1])}${MY_TITLE && MY_TITLE !== J.stage[st - 1] ? ` · 칭호 「${esc(MY_TITLE)}」` : ''}` : lv < L0 ? `Lv${L0}이 되면 직업을 골라요` : '오른쪽에서 직업을 골라요 👉'}</small></div></div>`;
+    h += `<div class="jbLv"><span>Lv ${lv}</span><div class="jbBar"><i style="width:${I.max ? 100 : ((I.cur / Math.max(1, I.need)) * 100).toFixed(1)}%"></i></div><span>${I.max ? 'MAX' : `${I.cur} / ${I.need}`}</span></div>`;
+    h += `<div class="jbSteps">${[0, 1, 2].map((i) => `<div class="jbStep${st > i ? ' done' : ''}${st === i + 1 ? ' on' : ''}">각성${i + 1}<small>Lv${MPRules.JOB_LV[i]} · ${['견습 · 바꾸기 OK', '평생 직업', '칭호 고르기'][i]}</small></div>`).join('')}</div>`;
+    if (J) {
+      h += `<h3>지금 효과</h3><p class="setNote">✅ ${esc(J.now[st - 1])}<br>🛠 ${esc(MPRules.TOOL_ITEMS[J.tool].name)} = 무기 (들고 J) · 내구도 무한<br>🔜 나중에: ${esc(J.later)}</p>`;
+      if (st < 3) { const nx = st + 1, need = MPRules.JOB_LV[nx - 1], C = JOBINFO && JOBINFO.job === MY_JOB ? JOBINFO['c' + nx] : null, ok = lv >= need && C && C.ok;
+        h += `<h3>각성${nx} → ${esc(J.stage[nx - 1])}</h3>${jobCondHtml(C, lv >= need, need)}<div class="setBtns"><button type="button" id="jobUpBtn" ${ok ? '' : 'disabled'}>✨ 각성${nx} 하기</button></div>`; }
+      if (MY_TITLES.length > 1) h += `<h3>칭호 <small>이름표에 보여요</small></h3><div class="jbTitles">${MY_TITLES.map((t) => `<button type="button" data-jtitle="${esc(t)}" aria-pressed="${t === MY_TITLE}">${esc(t)}</button>`).join('')}</div>`;
+    }
+    const FL = Object.entries((JOBINFO && JOBINFO.first) || {}); if (FL.length) h += `<h3>🏆 서버 최초 각성3</h3><p class="setNote">${FL.map(([k, n]) => `${MPRules.JOBS[k].icon} 「${esc(MPRules.jobFirstTitle(k))}」 ${esc(n)}`).join('<br>')}</p>`;
+    $('jobMe').innerHTML = h;
+    $('jobGrid').innerHTML = Object.entries(MPRules.JOBS).map(([k, Jb]) => { const mine = k === MY_JOB, T = MPRules.TOOL_ITEMS[Jb.tool];
+      const btn = mine ? '<button type="button" disabled>✔ 지금 직업</button>' : lv < L0 ? `<button type="button" disabled>Lv${L0}부터</button>` : st >= 2 ? '<button type="button" disabled>각성2부터는 못 바꿈</button>' : `<button type="button" data-jpick="${k}">${MY_JOB ? '이걸로 바꾸기' : '고르기'}</button>`;
+      return `<div class="jbCard${mine ? ' mine' : ''}"><canvas data-jcv="${Jb.tool}" width="48" height="48"></canvas><b>${Jb.icon} ${esc(Jb.name)}</b><span class="jbPath">${Jb.stage.map(esc).join(' → ')}</span><p>🛠 ${esc(T.name)} · J ${esc(T.wName || MPRules.WEAPONS[T.w].name)}</p><p>✅ ${esc(Jb.now[0])}</p><p class="later">🔜 ${esc(Jb.later)}</p>${btn}</div>`; }).join('');
+    for (const c of document.querySelectorAll('#jobGrid [data-jcv]')) slotIcon(c, c.dataset.jcv);
+    { const c = $('jobBigCv'); if (J) slotIcon(c, J.tool); else { const g = c.getContext('2d'); g.clearRect(0, 0, 72, 72); g.font = '40px sans-serif'; g.textAlign = 'center'; g.fillText('❔', 36, 50); } }
+  }
+  $('jobClose').onclick = closeJob; $('xpRow').onclick = () => { if ($('jobBox').hidden) { if (!modalOpen()) openJob(); } else closeJob(); };
+  $('jobBox').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.jpick) { const J = MPRules.JOBS[b.dataset.jpick]; if (MY_JOB && !confirm(`${J.stage[0]}(으)로 바꿀까요?\n지금 직업 도구는 없어지고 ${MPRules.TOOL_ITEMS[J.tool].name}을(를) 받아요.`)) return; netSend({ t: 'jobPick', job: b.dataset.jpick }); }
+    else if (b.id === 'jobUpBtn') { const nx = MY_JS + 1, J = MPRules.JOBS[MY_JOB]; if (!confirm(nx === 2 ? `각성2 → ${J.stage[1]}\n이제 평생 ${J.name}이에요. 할까요?` : `각성3 → ${J.stage[2]}! 할까요?`)) return; netSend({ t: 'jobUp' }); }
+    else if (b.dataset.jtitle) netSend({ t: 'jobTitle', title: b.dataset.jtitle });
+  });
   function renderProfile() {
     for (const b of document.querySelectorAll('#pfTabs [data-pf]')) b.setAttribute('aria-pressed', String(b.dataset.pf === PF.tab));
-    const me = myView && myView.me; $('pfName').textContent = player.name; $('pfSub').textContent = `${me ? me.name + (me.isKing ? ' · 👑 왕' : ' · 국민') : '유랑민'}${MY_JOB ? ' · ' + jobIcon(MY_JOB) + MPRules.JOBS[MY_JOB].name : ''}`;
+    const me = myView && myView.me; $('pfName').textContent = player.name; $('pfSub').textContent = `${me ? me.name + (me.isKing ? ' · 👑 왕' : ' · 국민') : '유랑민'}${MY_JOB && MPRules.JOBS[MY_JOB] ? ' · ' + jobIcon(MY_JOB) + MPRules.jobLabel(MY_JOB, MY_JS) : ''}`;
     $('pfLine').innerHTML = `<span>내 코인 ${money(MY_PCOIN)}</span><span>배운 마법<b>${Object.keys(MY_SKILLS).filter((k) => MY_SKILLS[k] > 0).length}</b></span>`; pfRadar();
     const body = $('pfBody'); let h = '';
     if (PF.tab === 'bag') { const list = myTradables().filter((q) => !q.k.startsWith('hat:')); const tools = Object.keys(MY_TOOLS).filter((k) => MY_TOOLS[k]);
@@ -2408,7 +2445,7 @@
   }
   function openBag() {
     const list = myTradables();
-    $('bagCoin').innerHTML = `${MY_JOB ? `<span class="bagJob">${jobIcon(MY_JOB)}${MPRules.JOBS[MY_JOB].name} · ${MPRules.JOBS[MY_JOB].perk}</span>` : '<span class="bagJob">직업 없음 (오프라인 점심 전직)</span>'} 내 코인 ${money(MY_PCOIN)}`;
+    $('bagCoin').innerHTML = `${MY_JOB && MPRules.JOBS[MY_JOB] ? `<span class="bagJob">${jobIcon(MY_JOB)}${MPRules.jobLabel(MY_JOB, MY_JS)} · ${MPRules.JOBS[MY_JOB].now[Math.max(0, MY_JS - 1)]}</span>` : `<span class="bagJob">직업 없음 · Lv${MPRules.JOB_LV[0]}부터 고르기 (L)</span>`} 내 코인 ${money(MY_PCOIN)}`;
     $('bagBody').innerHTML = list.length ? list.map((q) => `<div class="stItem"><canvas data-pk="${q.k}" width="56" height="56"></canvas><span>${esc(persName(q.k))}</span>${q.n > 1 || !q.k.includes(':') ? `<i>${q.n}</i>` : ''}</div>`).join('') : '<p class="stEmpty">가방이 비었어요 · 🎣 낚시 · 🔨 만들기</p>';
     for (const c of $('bagBody').querySelectorAll('[data-pk]')) persIcon(c, c.dataset.pk);
     $('bagDonate').hidden = true; /* 나라 코인 없음 */ $('bagFrag').textContent = `📜 멸망 조각 ${MY_FRAGS.size}/${FRAG_N}${ONLINE && DAY >= SIDE_DAY && !MY_SIDE ? ' · ⚖ 편 고르기' : ''}`; $('bagFrag').hidden = !DOOM; $('bagBox').hidden = false;
@@ -3188,6 +3225,7 @@
     if (k === 'r' && !e.repeat) pressR();
     if (k === 'f' && !e.repeat && !TITLE.on && !OP.on && !modalOpen()) setHand(hand() + 1);
     if (k === 'c' && !e.repeat) pressC();
+    if (k === 'l' && !e.repeat && !TITLE.on && !OP.on) { if ($('jobBox').hidden) { if (!modalOpen()) openJob(); } else closeJob(); }
     if (k === 'k' && !TITLE.on) { if ($('skillBox').hidden) openSkills(); else closeSkills(); }
     if ((k === 'i' || k === 'tab') && !TITLE.on && !OP.on) { e.preventDefault(); if ($('invBox').hidden) { if (!modalOpen()) openInv(); } else closeInv(); }
     if (k === 'h' && !TITLE.on) { if ($('rulebook').hidden) openGuide(); else $('rulebook').hidden = true; }
@@ -3204,7 +3242,7 @@
     if (e.shiftKey && /^Digit[1-8]$/.test(e.code)) emote(+e.code.slice(5) - 1);
     if (k === 'enter' && ONLINE) { e.preventDefault(); $('chatIn').focus(); }
     if ((k === '[' || k === ']') && !ONLINE) { location.hash = 'day' + Math.max(1, Math.min(15, DAY + (k === ']' ? 1 : -1))); }
-    if (k === 'escape') { if (BP.open) { BP.closed = true; BP.open = false; $('boardPanel').hidden = true; } $('fragBook').hidden = true; $('pmenu').hidden = true; $('barracks').hidden = true; $('bagBox').hidden = true; if (!$('invBox').hidden) closeInv(); closeTalk(); $('rulebook').hidden = true; $('bigmap').hidden = true; $('closet').hidden = true; $('coupon').hidden = true; $('wanderBox').hidden = true; $('war').hidden = true; $('puzzle').hidden = true; $('reinBox').hidden = true; $('bailBox').hidden = true; $('warCast').hidden = true; $('storeBox').hidden = true; $('shopBox').hidden = true; if (build.on) setBuild(false); }
+    if (k === 'escape') { if (BP.open) { BP.closed = true; BP.open = false; $('boardPanel').hidden = true; } $('fragBook').hidden = true; $('pmenu').hidden = true; $('barracks').hidden = true; $('bagBox').hidden = true; if (!$('invBox').hidden) closeInv(); closeTalk(); $('rulebook').hidden = true; $('bigmap').hidden = true; $('closet').hidden = true; $('coupon').hidden = true; $('wanderBox').hidden = true; $('war').hidden = true; $('puzzle').hidden = true; $('reinBox').hidden = true; $('bailBox').hidden = true; $('warCast').hidden = true; $('storeBox').hidden = true; $('shopBox').hidden = true; $('jobBox').hidden = true; if (build.on) setBuild(false); }
   });
   addEventListener('keyup', (e) => { const k = e.key.toLowerCase(); keys.delete(k); if (k === 'e') releaseE(); if (k === 'r') releaseR(); if (k === 'j') atkUp(); });
   $('sk0').addEventListener('pointerdown', (e) => { e.preventDefault(); castSkill(0); }); $('sk1').addEventListener('pointerdown', (e) => { e.preventDefault(); castSkill(1); });
@@ -3334,10 +3372,21 @@
   for (const [id, f] of Object.entries(TOOL_IMG)) { const im = new Image(); im.onload = () => { TOOL_IM[id] = im; for (const b of document.querySelectorAll('#hotbar [data-hb]')) b.dataset.sig = ''; renderHotbar(); }; im.src = `assets/tools/${f}.png`; }
   const TOOL_USE = { axe: '나무 앞에서', pick: '산·바위 앞에서', shovel: '풀밭에서 땅 파기', hoe: '우리 땅 풀밭에서', rod: '물 앞에서', staff: '', can: '밭·묘목 앞에서' };
   const itemName = (id) => (MPRules.TOOL_ITEMS[id] || {}).name || persName(id);
+  // 직업 도구 그림: 바탕 도구 그림 + 금색 테두리 (내구도 무한 · 못 버림 표시)
+  const FLASK_CV = pxRows(['...KK...', '..KbbK..', '...KK...', '..KppK..', '.KpPPpK.', 'KpPWPPpK', 'KpPPPPpK', 'KppPPppK', '.KppppK.', '..KKKK..'], { K: '#2b2340', b: '#a8743a', p: '#6a3fa0', P: '#a070e0', W: '#f4e8ff' });
+  const JOB_BASE = { j_mage: () => TOOL_IM.t_staff, j_gardener: () => TOOL_IM.t_hoe2, j_fisher: () => TOOL_IM.t_rod2, j_sword: () => TOOL.sword && TOOL.sword.cv, j_thief: () => TOOL.dagger && TOOL.dagger.cv, j_mechanic: () => TOOL.axe && TOOL.axe.cv, j_archer: () => TOOL.bow && TOOL.bow.cv, j_alchemist: () => FLASK_CV };
+  const JOB_CV = new Map();
+  function jobToolCv(id) {
+    if (JOB_CV.has(id)) return JOB_CV.get(id); const base = JOB_BASE[id] && JOB_BASE[id](); if (!base || !base.width) return null;
+    const W3 = base.width, H3 = base.height, sil = document.createElement('canvas'); sil.width = W3; sil.height = H3; const sg = sil.getContext('2d'); sg.drawImage(base, 0, 0); sg.globalCompositeOperation = 'source-in'; sg.fillStyle = '#ffd34d'; sg.fillRect(0, 0, W3, H3);
+    const c = document.createElement('canvas'); c.width = W3 + 2; c.height = H3 + 2; const g = c.getContext('2d'); g.imageSmoothingEnabled = false;
+    for (const [dx, dy] of [[0, 1], [2, 1], [1, 0], [1, 2]]) g.drawImage(sil, dx, dy); g.drawImage(base, 1, 1);
+    JOB_CV.set(id, c); return c;
+  }
   function slotIcon(cv, id) {
     const T = MPRules.TOOL_ITEMS[id]; if (!T) { persIcon(cv, id); return; }
     const g = cv.getContext('2d'), W2 = cv.width, H2 = cv.height; g.clearRect(0, 0, W2, H2); g.imageSmoothingEnabled = false;
-    const im = TOOL_IM[id] || (TOOL[T.tool] && TOOL[T.tool].cv); if (!im) return;
+    const im = TOOL_IM[id] || jobToolCv(id) || (TOOL[T.tool] && TOOL[T.tool].cv); if (!im) return;
     const k = Math.max(1, Math.floor((Math.min(W2, H2) + 4) / Math.max(im.width, im.height))); // 정수배로 칸을 꽉 채움 (도트 안 깨짐)
     g.drawImage(im, Math.round((W2 - im.width * k) / 2), Math.round((H2 - im.height * k) / 2), im.width * k, im.height * k);
   }
@@ -3359,9 +3408,9 @@
     const cv = b.querySelector('canvas'); sig += '@' + sizeCv(cv);
     if (b.dataset.sig === sig) return; b.dataset.sig = sig; if (q) slotIcon(cv, q.id); else cv.getContext('2d').clearRect(0, 0, cv.width, cv.height);
     b.querySelector('i').textContent = q && q.n > 1 ? q.n : '';
-    const T = q && MPRules.TOOL_ITEMS[q.id], bar = b.querySelector('b'); bar.hidden = !T;
+    const T = q && MPRules.TOOL_ITEMS[q.id], bar = b.querySelector('b'); bar.hidden = !T || !!T.inf;
     if (T) { const p = Math.max(0, q.dur / T.dur); bar.style.setProperty('--d', (p * 100).toFixed(0) + '%'); bar.style.setProperty('--c', p > 0.5 ? '#5bd16a' : p > 0.2 ? '#ffd35a' : '#ff5d5d'); }
-    b.title = q ? `${itemName(q.id)}${q.n > 1 ? ` ×${q.n}` : ''}${T ? ` · 내구도 ${q.dur}/${T.dur}` : ''}` : '빈칸';
+    b.title = q ? `${itemName(q.id)}${q.n > 1 ? ` ×${q.n}` : ''}${T ? (T.inf ? ' · 직업 도구 (내구도 무한 · 못 버림)' : ` · 내구도 ${q.dur}/${T.dur}`) : ''}` : '빈칸';
   }
   const qSig = (q) => (q ? q.id + ':' + q.n + ':' + (q.dur ?? '') : '-');
   function renderHotbar() {
@@ -3390,11 +3439,14 @@
     const q = heldQ();
     if (near && (near.kind === 'loot' || near.kind === 'bundle')) { if (netOn) ws.send(JSON.stringify({ t: 'pickLoot', id: near.id })); return; }
     if (near && near.kind === 'bit') { if (netOn) ws.send(JSON.stringify({ t: 'bit', x: near.x, y: near.y })); SND.play('place'); return; }
-    if (q && q.id === 't_staff' && player.scene !== 'inside') { castSkill(0); return; }
+    const QT = q && MPRules.TOOL_ITEMS[q.id];
+    if (QT && QT.tool === 'staff' && !QT.job && player.scene !== 'inside') { castSkill(0); return; }
     if (near && R_KINDS.has(near.kind)) { rDown = true; pressE(); return; }
+    if (QT && QT.w && canAttack()) { rAtk = true; atkDown(); return; } // 직업 도구 = 무기: R로도 공격 (꾹 = 차징)
     if (q && MPRules.TOOL_ITEMS[q.id]) handTip(TOOL_USE[MPRules.TOOL_ITEMS[q.id].tool] || '');
   }
-  function releaseR() { if (rDown) { rDown = false; releaseE(); } }
+  let rAtk = false;
+  function releaseR() { if (rDown) { rDown = false; releaseE(); } if (rAtk) { rAtk = false; atkUp(); } }
   function pressM() {
     if (TITLE.on || OP.on || amDead()) return;
     if (!$('talk').hidden) { talkNext(); return; }
@@ -3479,7 +3531,7 @@
   }
   // 땅에 떨어진 물건 그림 (캐시)
   const LOOT_ART = new Map();
-  function lootArt(id) { if (LOOT_ART.has(id)) return LOOT_ART.get(id); const c = document.createElement('canvas'); c.width = c.height = 32; slotIcon(c, id); if (!MPRules.TOOL_ITEMS[id] || TOOL_IM[id]) LOOT_ART.set(id, c); return c; }
+  function lootArt(id) { if (LOOT_ART.has(id)) return LOOT_ART.get(id); const c = document.createElement('canvas'); c.width = c.height = 32; slotIcon(c, id); if (!MPRules.TOOL_ITEMS[id] || TOOL_IM[id] || JOB_CV.has(id)) LOOT_ART.set(id, c); return c; }
   const BUNDLE_CV = pxRows(['......KK......', '.....KppK.....', '....KpPPpK....', '...KKKppKKK...', '..KpppKKpppK..', '.KpPPppppPPpK.', 'KpPPPpppppPPpK', 'KppPppPPppPppK', 'KpppppPPpppppK', 'KppppppppppppK', '.KppppppppppK.', '..KKKKKKKKKK..'], { K: '#2b2340', p: '#c2486a', P: '#ff8fb0' });
   let near = null, lastPKey = '';   // { kind: 'portal'|'altar'|'board', t, text }
   function updatePrompt() {
@@ -4140,7 +4192,7 @@
         if (m.picked) { PICKED.clear(); const t0 = Date.now(); for (const i of m.picked) PICKED.set(i, t0); } // 뜯긴 풀·꽃
         if (m.bgm) { SND.setFiles(m.bgm.files); BGM_CUR = m.bgm.cur && m.bgm.cur.startsWith('f:') ? 'f:/bgm/' + m.bgm.cur.slice(2) : (m.bgm.cur || 'peace'); }
         if (m.name) { player.name = m.name; nameSet = !!m.nameSet; renamesLeft = m.renamesLeft; tagW.clear(); renderNameBox(); }
-        player.carry = m.carry || null; player.look.red = m.red | 0; jailUntil = m.jailUntil || 0; MY_TOOLS = m.tools || {}; if (m.inv) MY_INV = m.inv; setTimeout(onInv, 0); MY_CAN = m.can ?? MPRules.GARDEN.canMax; CHP.clear(); for (const [k, v] of Object.entries(m.chp || {})) CHP.set(+k, v); MY_JOB = m.job || null; PV.hp = m.hp ?? HPMAX; player.hp = PV.hp; loadPfxW(); /* 전투 이펙트 미리 불러 둠 (첫 공격부터 보이게) */ MY_FRAGS = new Set(m.myFrags || []); MY_SIDE = m.side || null; FRAGS = m.frags || []; LOOTS.clear(); for (const L of m.loot || []) LOOTS.set(L.id, L); MY_PCOIN = m.pcoin | 0; MY_HATS = m.hats || {}; MY_BAG = m.bag || {}; if (player.look.hat && !MY_HATS[player.look.hat]) player.look.hat = ''; renderInv();
+        player.carry = m.carry || null; player.look.red = m.red | 0; jailUntil = m.jailUntil || 0; MY_TOOLS = m.tools || {}; if (m.inv) MY_INV = m.inv; setTimeout(onInv, 0); MY_CAN = m.can ?? MPRules.GARDEN.canMax; CHP.clear(); for (const [k, v] of Object.entries(m.chp || {})) CHP.set(+k, v); MY_JOB = m.job || null; MY_JS = m.jobStage | 0; MY_TITLE = m.title || null; MY_TITLES = m.titles || []; PV.hp = m.hp ?? HPMAX; player.hp = PV.hp; loadPfxW(); /* 전투 이펙트 미리 불러 둠 (첫 공격부터 보이게) */ MY_FRAGS = new Set(m.myFrags || []); MY_SIDE = m.side || null; FRAGS = m.frags || []; LOOTS.clear(); for (const L of m.loot || []) LOOTS.set(L.id, L); MY_PCOIN = m.pcoin | 0; MY_HATS = m.hats || {}; MY_BAG = m.bag || {}; if (player.look.hat && !MY_HATS[player.look.hat]) player.look.hat = ''; renderInv();
         if (!store('mp2026.guideHint')) setTimeout(() => { store('mp2026.guideHint', 1); toast('📖 모르면 H ➔ 게임 방법'); }, 2500);
         setTimeout(() => { if ((MY_BAG.ms_root_0 | 0) > 0 && !(MY_SKILLS.root > 0)) toast('✨ 마법석 있음 ➔ K ➔ 가운데 칸에 끼우기'); }, 4000); // 첫 마법 안내
         if (m.roomEdits) for (const [id, e] of Object.entries(m.roomEdits)) applyRoomEdit(id, e);
@@ -4165,7 +4217,7 @@
         if (!r) { r = { x: null, y: null, tx: null, ty: null, dir: 1, moving: false, emote: null, emoteT: 0 }; remotes.set(q.id, r); }
         r.name = q.name; r.team = q.team; r.tag = teamColor(q.team);
         r.look = Object.assign({ seed: (q.id * 0.37) % 3 }, q.look, { red: q.red | 0 });
-        if (r.room !== q.room && r.x != null) r.snap = true; r.room = q.room || null; r.nid = q.nid; r.carry = q.carry; r.jailed = q.jailed; r.badge = q.badge || ''; r.king = !!q.king; r.job = q.job || null; r.weapon = q.weapon || null; r.side = q.side || null; r.teacher = !!q.teacher; r.held = q.held || null; r.lv = q.lv | 0;
+        if (r.room !== q.room && r.x != null) r.snap = true; r.room = q.room || null; r.nid = q.nid; r.carry = q.carry; r.jailed = q.jailed; r.badge = q.badge || ''; r.king = !!q.king; r.job = q.job || null; r.weapon = q.weapon || null; r.side = q.side || null; r.teacher = !!q.teacher; r.held = q.held || null; r.lv = q.lv | 0; r.js = q.js | 0; r.title = q.title || null;
         break;
       }
       case 'leave': remotes.delete(m.id); break;
@@ -4256,7 +4308,9 @@
       case 'tradeEnd': if (m.tid === TRADE.tid) { $('trade').hidden = true; TRADE.tid = null; toast(m.text); } break;
       case 'xp': { MY_XP = m.xp | 0; MY_XPLIFE = m.life | 0; paintXp(); const r0 = $('xpRow'); r0.classList.add('gain'); clearTimeout(paintXp.tm); paintXp.tm = setTimeout(() => r0.classList.remove('gain'), 260);
         if (m.up) { levelUpFx(m.up); toast(m.text || `⭐ 레벨 업! Lv${m.up}`); } break; }
-      case 'job': MY_JOB = m.job || null; toast(m.text); SND.play('war'); break;
+      case 'job': MY_JOB = m.job || null; MY_JS = m.stage | 0; MY_TITLE = m.title || null; MY_TITLES = m.titles || []; paintXp();
+        if (m.text) { toast(m.text); SND.play(/각성|🎓/.test(m.text) ? 'chargeFull' : 'ok'); } if (!$('jobBox').hidden) { renderJob(); netSend({ t: 'jobInfo' }); } break;
+      case 'jobInfo': JOBINFO = m; if (!$('jobBox').hidden) renderJob(); break;
       case 'contract': openContract(m); break;
       case 'contractSig': contractSig(m); break;
       case 'contractDone': contractDone(m); break;
@@ -5258,7 +5312,7 @@
         if (dl > 0) { const txt = `💫 기절 · 부활 중 ${Math.ceil(dl / 1000)}`; ctx.font = `700 13px ${PFONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; const w = ctx.measureText(txt).width + 14; ctx.fillStyle = 'rgba(43,35,64,0.85)'; ctx.fillRect(o.x - w / 2, o.y - 92, w, 20); ctx.fillStyle = '#ffd84d'; ctx.fillText(txt, o.x, o.y - 82);
           const k = 1 - dl / (MPRules.NUM.pvp.respawnSec * 1000); ctx.fillStyle = '#5a1a2a'; ctx.fillRect(o.x - w / 2, o.y - 72, w, 4); ctx.fillStyle = '#9fd3ff'; ctx.fillRect(o.x - w / 2, o.y - 72, w * Math.max(0, Math.min(1, k)), 4); } }
       if (o === player && DROWN.msg) { const deep = DROWN.msg[0] === '⚠'; ctx.font = `800 14px ${PFONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; const w = ctx.measureText(DROWN.msg).width + 18, yy = o.y - 84 + (deep ? Math.sin(performance.now() / 80) * 1.5 : 0); ctx.fillStyle = deep ? 'rgba(170,20,40,0.92)' : 'rgba(20,60,110,0.85)'; ctx.fillRect(o.x - w / 2, yy - 12, w, 24); ctx.fillStyle = '#fff'; ctx.fillText(DROWN.msg, o.x, yy + 1); } // 익사 경고
-      nameTag(ctx, o.x, o.y - 56, (ONLINE && (o === player || o.lv) ? `Lv${o === player ? myLv() : o.lv} ` : '') + (SIDE_ICON[o === player ? MY_SIDE : o.side] || '') + jobIcon(o === player ? MY_JOB : o.job) + (o === player ? player.name : o.name) + ((o === player ? player.teacher : o.teacher) ? ' 선생님' : '') + (o.badge ? ' ' + o.badge : ''), o === player ? player.tag : o.tag); // 이름 옆 악명 (💀 / 체포왕 👮)
+      nameTag(ctx, o.x, o.y - 56, (ONLINE && (o === player || o.lv) ? `Lv${o === player ? myLv() : o.lv} ` : '') + (SIDE_ICON[o === player ? MY_SIDE : o.side] || '') + jobIcon(o === player ? MY_JOB : o.job) + (o === player ? tagTitle(MY_JS, MY_TITLE, MY_JOB) : tagTitle(o.js, o.title, o.job)) + (o === player ? player.name : o.name) + ((o === player ? player.teacher : o.teacher) ? ' 선생님' : '') + (o.badge ? ' ' + o.badge : ''), o === player ? player.tag : o.tag); // 이름 옆 악명 (💀 / 체포왕 👮)
       if (o.carry) { // 훔친 가방: 머리 옆에 큰 자루
         const b = Math.sin(performance.now() / 150) * 2, bx = o.x + 24, by = o.y - 40 + b;
         ctx.fillStyle = '#2b2340'; ctx.fillRect(bx - 12, by - 14, 24, 22); ctx.fillStyle = '#9a6a35'; ctx.fillRect(bx - 10, by - 12, 20, 18); ctx.fillStyle = '#c98c4a'; ctx.fillRect(bx - 10, by - 12, 20, 5);

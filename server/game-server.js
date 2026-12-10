@@ -211,7 +211,7 @@ function invMsg(acc) { const inv = ensureInv(acc); return { t: 'bag', bag: MPRul
 function sendInv(s) { if (s && s.ws) send(s.ws, invMsg(s.acc)); }
 // 도구 쓰기: 성공한 작업 1번 = 내구도 1. 0이 되면 부서져 사라짐 (관리자 계정은 안 닳음)
 function wearTool(s, k) {
-  if (s.acc.admin) return; const q = toolSlot(s, k); if (!q) return; q.dur = (q.dur ?? 1) - 1; dirty = true;
+  if (s.acc.admin) return; const q = toolSlot(s, k); if (!q || MPRules.TOOL_ITEMS[q.id].inf) return; q.dur = (q.dur ?? 1) - 1; dirty = true;
   if (q.dur <= 0) { const inv = s.acc.inv; for (const arr of [inv.h, inv.s]) { const i = arr.indexOf(q); if (i >= 0) arr[i] = null; } send(s.ws, { t: 'ok', text: `💥 ${MPRules.TOOL_ITEMS[q.id].name}이(가) 부서졌어요` }); }
   sendInv(s);
 }
@@ -244,9 +244,37 @@ function give(s, id, n, dur) {
   sendInv(s); return n - left;
 }
 const takeItems = (s, need) => MPRules.invTakeMany(ensureInv(s.acc), need); // 모자라면 아무것도 안 빼고 false
-const jobOf = (s) => (s && s.acc && s.acc.job) || null; // 직업
+const jobOf = (s) => (s && s.acc && MPRules.jobKey(s.acc.job)) || null; // 직업 (예전 이름이면 새 이름으로)
+const jobSt = (s) => MPRules.jobStage(s && s.acc);
+const JOB_TOOL_OF = (j) => MPRules.JOBS[j] && MPRules.JOBS[j].tool;
+function jobToolTake(acc) { const inv = ensureInv(acc); let n = 0; for (const arr of [inv.h, inv.s]) for (let i = 0; i < arr.length; i++) if (arr[i] && MPRules.isBound(arr[i].id)) { arr[i] = null; n++; } return n; }
+const jobRoom = (acc) => { const inv = ensureInv(acc); return [...inv.h, ...inv.s].some((q) => !q || MPRules.isBound(q.id)); }; // 직업 도구 넣을 칸 (바꿀 때는 예전 도구 자리)
+function jobToolGive(acc) { // 직업 도구가 없으면 줌: 빈 도구칸 → 가방 빈칸 (꽉 찼으면 못 줌 → 다음 접속 때 다시)
+  const j = MPRules.jobKey(acc.job), id = JOB_TOOL_OF(j); if (!id) return false; const inv = ensureInv(acc);
+  if ([...inv.h, ...inv.s].some((q) => q && q.id === id)) return false;
+  for (const arr of [inv.h, inv.s]) { const i = arr.findIndex((q) => !q); if (i >= 0) { arr[i] = { id, n: 1, dur: 1 }; return true; } }
+  return false;
+}
+function jobFix(acc) { // 예전 직업 이름 → 새 이름 · 단계 · 칭호 정리 (접속할 때)
+  if (acc.job && !MPRules.JOBS[acc.job]) { acc.job = MPRules.OLD_JOB[acc.job] || null; dirty = true; }
+  if (!acc.job) { if (acc.jobStage || acc.title) { acc.jobStage = 0; acc.title = null; dirty = true; } return; }
+  if (!(acc.jobStage >= 1)) { acc.jobStage = 1; dirty = true; }
+  if (!acc.title || !MPRules.jobTitles(acc).includes(acc.title)) { acc.title = MPRules.JOBS[acc.job].stage[acc.jobStage - 1]; dirty = true; }
+}
+function jobSet(token, acc, job, stage, text, opt = {}) { // 직업·단계 정하기: 도구 바꾸기 · 단계 칭호 · 서버 최초 각성3
+  const prev = MPRules.jobKey(acc.job); if (prev !== job) jobToolTake(acc);
+  acc.job = job || null; acc.jobStage = job ? stage : 0; acc.title = job ? MPRules.JOBS[job].stage[stage - 1] : null;
+  let first = '';
+  if (job && stage >= 3 && opt.first !== false) { state.jobFirst = state.jobFirst || {}; if (!state.jobFirst[job]) { state.jobFirst[job] = { name: acc.name, at: Date.now() }; acc.firsts = [...new Set([...(acc.firsts || []), job])]; first = MPRules.jobFirstTitle(job); } }
+  if (job) jobToolGive(acc); dirty = true;
+  const o = [...online.values()].find((x) => x.token === token);
+  if (o) { send(o.ws, jobMsg(acc, text)); sendInv(o); sendMeta(o); }
+  if (first) { const msg = JSON.stringify({ t: 'ok', text: `🏆 ${acc.name}님이 서버 최초 ${MPRules.JOBS[job].stage[2]}! 칭호 「${first}」` }); for (const x of online.values()) if (x.ws.readyState === 1) x.ws.send(msg); }
+  return first;
+}
+const jobMsg = (acc, text) => ({ t: 'job', job: acc.job || null, stage: MPRules.jobStage(acc), title: acc.title || null, titles: MPRules.jobTitles(acc), text: text || '' });
 // ---- 실시간 전투 (땅 어디서나 · 같은 나라·동맹은 못 때림 · 쓰러지면 10초 뒤 수도에서 부활 + 물고기 일부 떨어뜨림)
-const weaponOf = (s) => { const a = s.acc; return a.weapon && a.weapons && a.weapons[a.weapon] ? a.weapon : 'fist'; }; // 무기는 직접 사야 함 (직업은 관리자가 주고 효과만) · 안 샀으면 맨주먹
+const weaponOf = (s) => { const a = s.acc, hq = MPRules.heldSlot(ensureInv(a)), JT = hq && MPRules.TOOL_ITEMS[hq.id]; if (JT && JT.w) return JT.w; return a.weapon && a.weapons && a.weapons[a.weapon] ? a.weapon : 'fist'; }; // 무기는 직접 사야 함 (직업은 관리자가 주고 효과만) · 안 샀으면 맨주먹
 const LOOT = new Map(); let lootSeq = 0;
 const BIT_AT = new Map(), ROCK_AT = new Map(); // 바닥 재료 주운 칸 · 캔 산 칸 → 시각 (10분·3분 뒤 다시, 메모리만)
 setInterval(() => { const t = Date.now(); for (const [i, v] of BIT_AT) if (!MPRules.bitGone(v, t)) BIT_AT.delete(i); for (const [i, v] of ROCK_AT) if (t - v >= MPRules.MINE_REST) ROCK_AT.delete(i); }, 60e3).unref();
@@ -268,13 +296,14 @@ function hurt(att, t, dmg, crit, howO) {
   const drops = []; { // 죽으면: 적 나라 땅에서만 가방 18칸이 보자기로 떨어짐 (도구칸·돈은 그대로) · 우리 땅·중립·몬스터 영역은 안 떨어짐
     const own = world.ownerOf(terrAtPx(t.x, t.y)), mine = world.nationOfPlayer(t.token), inv = ensureInv(t.acc);
     const enemy = own && !(mine && (own === mine.id || world.allyOf(mine.id).includes(own)));
-    if (enemy && inv.s.some(Boolean)) { const slots = inv.s.map((q) => q && Object.assign({}, q)); inv.s = inv.s.map(() => null); for (const q of slots) if (q) drops.push({ k: q.id, n: q.n }); dropLoot(t.x, t.y, { k: 'bundle', slots, who: t.acc.name }, 'ground'); sendInv(t); }
+    if (enemy && inv.s.some((q) => q && !MPRules.isBound(q.id))) { const slots = inv.s.map((q) => q && !MPRules.isBound(q.id) ? Object.assign({}, q) : null); inv.s = inv.s.map((q) => (q && MPRules.isBound(q.id) ? q : null)); for (const q of slots) if (q) drops.push({ k: q.id, n: q.n }); dropLoot(t.x, t.y, { k: 'bundle', slots, who: t.acc.name }, 'ground'); sendInv(t); }
   }
   const an = world.nationOfPlayer(att.token), wk = att.atkW || 'fist', W3 = MPRules.WEAPONS[wk];
+  if (att && att.acc && att !== t && jobOf(att) === 'thief') { const take = Math.floor((t.acc.pcoin | 0) * MPRules.JOBS.thief.coinTake[jobSt(att) - 1]); if (take > 0) { addPcoin(t, -take, `${att.acc.name}(도적)에게 뺏김`); addPcoin(att, take, '도적: 쓰러뜨린 사람 코인'); } }
   if (att && att.acc && att !== t) { stat(att.acc, 'kills'); const tn = world.nationOfPlayer(t.token); // 우리 땅에서 적(동맹 아님)을 쓰러뜨리면 기여도
     if (an && world.ownerOf(terrAtPx(t.x, t.y)) === an.id && !(tn && (tn.id === an.id || world.allyOf(an.id).includes(tn.id)))) { contrib(att.acc, an.id, MPRules.CONTRIB.defendKill); stat(att.acc, 'defendKills'); } }
-  const how = howO || `${W3.name}${att.atkLv ? ' 차징 공격' : ' 공격'}${crit ? ' (치명타!)' : ''}`;
-  send(t.ws, { t: 'dead', by: att.acc.name, byNation: an ? an.name : '', byJob: jobOf(att) ? MPRules.JOBS[jobOf(att)].name : '', how, dmg, sec: NUM.pvp.respawnSec, drops });
+  const how = howO || `${att.atkName || W3.name}${att.atkLv ? ' 차징 공격' : ' 공격'}${crit ? ' (치명타!)' : ''}`;
+  send(t.ws, { t: 'dead', by: att.acc.name, byNation: an ? an.name : '', byJob: jobOf(att) ? MPRules.jobLabel(jobOf(att), jobSt(att)) : '', how, dmg, sec: NUM.pvp.respawnSec, drops });
   areaSend(t, { t: 'ko', a: att.id, v: t.id, by: att.acc.name, who: t.acc.name, how, sec: NUM.pvp.respawnSec });
   return { id: t.id, dmg, hp: 0, crit, dead: true };
 }
@@ -321,7 +350,7 @@ function resetMap() { world.s.chopped = {}; world.s.picked = {}; world.s.tiles =
   const msg = JSON.stringify({ t: 'mapReset' }); for (const o of online.values()) if (o.ws.readyState === 1) o.ws.send(msg); }
 function addMat(s, k, v) { give(s, k, v); } // 채집 재료 → 내 가방 (넘치면 발밑에)
 function tradables(acc) { const out = []; for (const [k, v] of Object.entries(MPRules.invCounts(ensureInv(acc)))) out.push({ k, n: v }); for (const k of Object.keys(acc.hats || {})) out.push({ k: 'hat:' + k, n: 1 }); return out; }
-function okOffer(acc, items) { const need = {}; for (const q of items) need[q.k] = (need[q.k] || 0) + q.n; const inv = ensureInv(acc); return Object.entries(need).every(([k, n]) => k.startsWith('hat:') ? n === 1 && (acc.hats || {})[k.slice(4)] : n > 0 && MPRules.invCount(inv, k) >= n); }
+function okOffer(acc, items) { const need = {}; for (const q of items) need[q.k] = (need[q.k] || 0) + q.n; const inv = ensureInv(acc); return Object.entries(need).every(([k, n]) => !MPRules.isBound(k) && (k.startsWith('hat:') ? n === 1 && (acc.hats || {})[k.slice(4)] : n > 0 && MPRules.invCount(inv, k) >= n)); }
 function moveItems(from, to, items) { // 거래: 도구는 내구도째로 옮김. 받는 쪽 칸이 모자라면 남는 건 버리지 않도록 tradeFits로 먼저 확인
   for (const q of items) {
     if (q.k.startsWith('hat:')) { delete from.hats[q.k.slice(4)]; to.hats = to.hats || {}; to.hats[q.k.slice(4)] = 1; continue; }
@@ -496,7 +525,7 @@ function send(ws, obj) { if (ws.readyState === 1) ws.send(JSON.stringify(obj)); 
 function meta(s) {
   const n = world.nationOfPlayer(s.token);
   const inv0 = s.acc.inv, hq = inv0 && inv0.hand > 0 && inv0.h ? inv0.h[inv0.hand - 1] : null;
-  return { held: hq && MPRules.TOOL_ITEMS[hq.id] ? hq.id : null, id: s.id, name: s.acc.name, team: s.acc.team, look: s.acc.look, nid: n ? n.id : null, king: !!(n && n.king === s.token), job: s.acc.job || null, lv: MPRules.levelOf(s.acc.xp | 0), weapon: weaponOf(s), teacher: !!s.acc.teacher, room: s.scene === 'sky' ? s.room : null, side: s.acc.side || null, carry: !!s.acc.carry, red: s.acc.arrestStack | 0, jailed: jailed(s.acc), badge: MPRules.notorietyBadge(s.acc.notoriety | 0), bad: s.acc.notoriety | 0 };
+  return { held: hq && MPRules.TOOL_ITEMS[hq.id] ? hq.id : null, id: s.id, name: s.acc.name, team: s.acc.team, look: s.acc.look, nid: n ? n.id : null, king: !!(n && n.king === s.token), job: MPRules.jobKey(s.acc.job), js: MPRules.jobStage(s.acc), title: s.acc.title || null, lv: MPRules.levelOf(s.acc.xp | 0), weapon: weaponOf(s), teacher: !!s.acc.teacher, room: s.scene === 'sky' ? s.room : null, side: s.acc.side || null, carry: !!s.acc.carry, red: s.acc.arrestStack | 0, jailed: jailed(s.acc), badge: MPRules.notorietyBadge(s.acc.notoriety | 0), bad: s.acc.notoriety | 0 };
 }
 // 체포 횟수 (하루 단위), 감옥
 function arrestsToday(acc) { return acc.arrests && acc.arrests.day === gameDayKey() ? acc.arrests.n : 0; }
@@ -615,13 +644,13 @@ wss.on('connection', (ws) => {
       online.set(s.id, s);
       const nat = world.nationOfPlayer(token); // 나라는 건국 화면에서 세우거나 초대 코드로 들어간다
       if (nat) { world.refreshActions(nat, actionDayKey()); if (nat.memberNames) nat.memberNames[token] = acc.name; }
-      ensureInv(acc);
+      ensureInv(acc); jobFix(acc); if (jobToolGive(acc)) dirty = true;
       if (!acc.rootGiven) { acc.rootGiven = 1; acc.skills = acc.skills || {}; if (Object.keys(acc.skills).length) acc.skills.root = 1; else MPRules.invAdd(acc.inv, 'ms_root_0', 1); dirty = true; } // 처음 마법석 1개 (이미 마법을 배운 사람은 마력 깨우기를 배운 걸로)
       send(ws, {
         t: 'welcome', _d: markDay(acc), xp: acc.xp | 0, xpLife: acc.xpDay && acc.xpDay.day === gameDayKey() ? acc.xpDay.life : 0, admin: !!acc.admin, chp: Object.fromEntries(Object.entries(world.s.chp || {}).map(([k, v]) => [k, Math.round(v)])), tune: state.tune, recipes: state.recipes, texts: state.texts, bgm: bgmMsg(), id: s.id, token, name: acc.name, nameSet: !!acc.nameSet, renamesLeft: NAME_CHANGES - (acc.renames || 0), pos: jailed(acc) ? jailPos(acc, token) : acc.x == null ? null : { x: acc.x, y: acc.y, scene: s.scene, room: s.room }, carry: acc.carry || null, red: acc.arrestStack | 0, jailUntil: jailed(acc) ? acc.jailUntil : 0,
         chat: nat ? (state.chats['nation:' + nat.id] || []).slice(-30) : [], emotes: EMOTES, wander: state.wander.map(({ token, ...r }) => r), board: boardPub(),
         view: nat ? world.view(nat.id, token) : null, fog: nationFog(token), owners: world.s.owner, nations: pubNations(), testMode: testMode(), foundingOpen: foundingOpen(), notice: state.notice || null,
-        frags: fragList(), myFrags: myFrags(acc), side: acc.side || null, hp: acc.hp ?? NUM.pvp.hp, loot: [...LOOT.values()], picked: Object.entries(world.s.picked || {}).filter(([, t]) => MPRules.stillPicked(t, now())).map(([i]) => +i), bits: [...BIT_AT].filter(([, t]) => MPRules.bitGone(t, now())).map(([i, t]) => [i, now() - t]), rest: [...ROCK_AT].filter(([, t]) => now() - t < MPRules.MINE_REST).map(([i, t]) => [i, now() - t]), job: acc.job || null, tools: toolKinds(acc.inv), inv: acc.inv, can: acc.can ?? MPRules.GARDEN.canMax, skills: acc.skills || {}, slots: acc.slots || [null, null], mana: Math.min(MPRules.MANA.max, (acc.mana ?? MPRules.MANA.max) + (Date.now() - (acc.manaAt || 0)) / 1000 * MPRules.MANA.rate), pcoin: acc.pcoin || 0, hats: acc.hats || {}, bag: MPRules.invCounts(acc.inv), roomEdits: state.roomEdits, groundEdits: state.groundEdits, clock: clockMsg(), battles: world.publicBattles(), mines: world.s.mines, tiles: world.s.tiles, chopped: Object.keys(world.s.chopped).map(Number), dug: Object.keys(world.s.dug || {}).map(Number), weapons: acc.weapons || {}, weapon: acc.weapon || null, startDay: gameClock().day, traps: nat ? trapsOf(nat.id) : [], stun: Math.max(0, (acc.stunUntil || 0) - Date.now()),
+        frags: fragList(), myFrags: myFrags(acc), side: acc.side || null, hp: acc.hp ?? NUM.pvp.hp, loot: [...LOOT.values()], picked: Object.entries(world.s.picked || {}).filter(([, t]) => MPRules.stillPicked(t, now())).map(([i]) => +i), bits: [...BIT_AT].filter(([, t]) => MPRules.bitGone(t, now())).map(([i, t]) => [i, now() - t]), rest: [...ROCK_AT].filter(([, t]) => now() - t < MPRules.MINE_REST).map(([i, t]) => [i, now() - t]), job: acc.job || null, jobStage: MPRules.jobStage(acc), title: acc.title || null, titles: MPRules.jobTitles(acc), tools: toolKinds(acc.inv), inv: acc.inv, can: acc.can ?? MPRules.GARDEN.canMax, skills: acc.skills || {}, slots: acc.slots || [null, null], mana: Math.min(MPRules.MANA.max, (acc.mana ?? MPRules.MANA.max) + (Date.now() - (acc.manaAt || 0)) / 1000 * MPRules.MANA.rate), pcoin: acc.pcoin || 0, hats: acc.hats || {}, bag: MPRules.invCounts(acc.inv), roomEdits: state.roomEdits, groundEdits: state.groundEdits, clock: clockMsg(), battles: world.publicBattles(), mines: world.s.mines, tiles: world.s.tiles, chopped: Object.keys(world.s.chopped).map(Number), dug: Object.keys(world.s.dug || {}).map(Number), weapons: acc.weapons || {}, weapon: acc.weapon || null, startDay: gameClock().day, traps: nat ? trapsOf(nat.id) : [], stun: Math.max(0, (acc.stunUntil || 0) - Date.now()),
       });
       if (nat && nat.king === token && nat.kingName !== acc.name) { nat.kingName = acc.name; broadcastOwners(); } // 접속할 때마다 모두에게 나라 정보를 다시 보내지 않음 (전송량 절약)
       return;
@@ -931,7 +960,7 @@ wss.on('connection', (ws) => {
           if (!e || e.k !== 'hole') return send(ws, { t: 'err', text: '삽으로 땅을 먼저 파요' });
           if (!ADM && !takeItems(s, { m_sapling: 1 })) return send(ws, { t: 'err', text: '묘목이 없어요 · 나무를 베면 가끔 나와요' });
           if (!ADM) sendInv(s);
-          world.s.tiles[i] = { k: 'sapling', n: n ? n.id : null, tree: { at: Date.now(), d: Math.round(G.treeMin * 60e3 * (jobOf(s) === 'farmer' ? 0.5 : 1) / (+process.env.CROP_FAST || 1)) } };
+          world.s.tiles[i] = { k: 'sapling', n: n ? n.id : null, tree: { at: Date.now(), d: Math.round(G.treeMin * 60e3 * (jobOf(s) === 'gardener' ? 1 / MPRules.JOBS.gardener.grow[jobSt(s) - 1] : 1) / (+process.env.CROP_FAST || 1)) } };
           dirty = true; sendTile(i); stat(s.acc, 'plant'); return send(ws, { t: 'ok', text: `🌱 ${Math.round(world.s.tiles[i].tree.d / 60e3)}분 뒤 나무` });
         }
         if (!n && !(m.t === 'water' && e && e.k === 'sapling')) return send(ws, { t: 'err', text: '나라가 있어야 밭을 가꿀 수 있어요' });
@@ -1061,7 +1090,7 @@ wss.on('connection', (ws) => {
           if (mineFloor && k === 'floor') { const old = tileItem(cur); if (old === B.id) continue; n.items[old] = (n.items[old] || 0) + 1; } // 우리 바닥 위에 다른 디자인: 바꿔 깔기 (원래 바닥은 돌려받음)
           n.items[B.id]--; done++; stat(s.acc, 'builds'); if (k === 'trap') contrib(s.acc, n.id, MPRules.CONTRIB.trap, 'trap'); else if (k === 'deco') contrib(s.acc, n.id, MPRules.CONTRIB.deco, 'deco');
           if (k === 'trap') { world.s.traps[i] = n.id; sendTrap(n.id, i, true); }
-          else { world.s.tiles[i] = k === 'farm' || k === 'water' ? { k, n: n.id, id: B.id } : k === 'wall' ? (jobOf(s) === 'builder' ? { k, n: n.id, id: B.id, hp: NUM.buildHp * 2, max: NUM.buildHp * 2 } : { k, n: n.id, id: B.id, hp: NUM.buildHp }) : { k, n: n.id, id: B.id }; if (under) world.s.tiles[i].under = under; sendTile(i); }
+          else { world.s.tiles[i] = k === 'farm' || k === 'water' ? { k, n: n.id, id: B.id } : k === 'wall' ? { k, n: n.id, id: B.id, hp: NUM.buildHp } : { k, n: n.id, id: B.id }; if (under) world.s.tiles[i].under = under; sendTile(i); }
         }
         if (done || m.t === 'place') { dirty = true; sendViews([n.id]); }
         if (!done && why) send(ws, { t: 'err', text: why });
@@ -1074,7 +1103,7 @@ wss.on('connection', (ws) => {
         const x = m.x | 0, y = m.y | 0, e = world.s.tiles[tileIdx(x, y)];
         if (!nextTo(s, x, y, 1.8) || !(tileAt(x, y) === TT.WATER || (e && (e.k === 'water' || e.canal)))) return send(ws, { t: 'err', text: '물을 바라보고 던져요' });
         const day = gameDayKey(); s.acc.fished = s.acc.fished && s.acc.fished.day === day ? s.acc.fished : { day, n: 0 };
-        const fk = jobOf(s) === 'fisher' ? 2 : 1, perDay = NUM.fishPerDay * fk; // 어부: 2배
+        const fk = jobOf(s) === 'fisher' ? MPRules.JOBS.fisher.fishMul : 1, perDay = NUM.fishPerDay * fk; // 어부: 2배
         if (s.acc.fished.n >= perDay) return send(ws, { t: 'err', text: `오늘은 물고기를 ${perDay}마리 다 잡았어요 · 내일 또!` });
         const rain = curWeather() === 'rain', [a, b] = NUM.fishBite, wait = (a + Math.random() * (b - a)) * (rain ? NUM.fishRainK : 1) / fk * 1000;
         s.fishing = { at: now() + wait, rain }; send(ws, { t: 'fishBite', wait: Math.round(wait), rain });
@@ -1087,8 +1116,8 @@ wss.on('connection', (ws) => {
         if (m.grade !== 'perfect' && m.grade !== 'good') return send(ws, { t: 'fished', fish: null, text: '아깝다! 놓쳤어요' });
         const list = Object.entries(FISH).map(([k, f]) => [k, f.w * (f.rare ? (F.rain ? 1.5 : 1) * (m.grade === 'perfect' ? 1.6 : 1) : 1)]);
         let r = Math.random() * list.reduce((a, [, w]) => a + w, 0), pick = list[0][0]; for (const [k, w] of list) { if ((r -= w) <= 0) { pick = k; break; } }
-        give(s, 'fi_' + pick, 1); wearTool(s, 'rod'); s.acc.fished.n++; stat(s.acc, 'fish'); statMax(s.acc, 'bigFish', FISH[pick].sell || 0); dirty = true; // 물고기는 내 가방
-        send(ws, { t: 'fished', fish: pick, rare: !!FISH[pick].rare, text: `${FISH[pick].rare ? '✨ ' : ''}${FISH[pick].name}을(를) 낚았어요! (오늘 ${s.acc.fished.n}/${NUM.fishPerDay * (jobOf(s) === 'fisher' ? 2 : 1)}) → 내 가방` });
+        give(s, 'fi_' + pick, 1); wearTool(s, 'rod'); s.acc.fished.n++; s.acc.dex = s.acc.dex || {}; s.acc.dex['fi_' + pick] = (s.acc.dex['fi_' + pick] | 0) + 1; stat(s.acc, 'fish'); statMax(s.acc, 'bigFish', FISH[pick].sell || 0); dirty = true; // 물고기는 내 가방
+        send(ws, { t: 'fished', fish: pick, rare: !!FISH[pick].rare, text: `${FISH[pick].rare ? '✨ ' : ''}${FISH[pick].name}을(를) 낚았어요! (오늘 ${s.acc.fished.n}/${NUM.fishPerDay * (jobOf(s) === 'fisher' ? MPRules.JOBS.fisher.fishMul : 1)}) → 내 가방` });
         if (FISH[pick].gold) notifyNation(n.id, `🎣 ${s.acc.name}님이 ${FISH[pick].name}을(를) 낚았어요!`);
         break;
       }
@@ -1113,7 +1142,7 @@ wss.on('connection', (ws) => {
             if (e.crop) { why = '이미 심은 칸이 있어요'; continue; }
             if (!(n.items[B.id] > 0)) { why = '씨앗이 모자라요 (하늘 정원 천사에게서 사요)'; break; }
             let near = false; for (let dy = -NUM.canalRange; dy <= NUM.canalRange && !near; dy++) for (let dx = -NUM.canalRange; dx <= NUM.canalRange; dx++) { const w2 = world.s.tiles[tileIdx(x + dx, y + dy)]; if (w2 && (w2.k === 'water' || w2.canal)) { near = true; break; } }
-            n.items[B.id]--; e.crop = { c: B.crop, at: Date.now(), d: Math.round(CROPS[B.crop].min * 60e3 * (near ? NUM.canalBoost : 1) * (jobOf(s) === 'farmer' ? 0.5 : 1) / (+process.env.CROP_FAST || 1)), w: near ? 1 : 0 }; if ((e.wet || 0) > Date.now()) { e.crop.d = Math.round(e.crop.d * (1 - G.waterCut)); e.crop.wt = 1; } done++; sendTile(i);
+            n.items[B.id]--; e.crop = { c: B.crop, at: Date.now(), d: Math.round(CROPS[B.crop].min * 60e3 * (near ? NUM.canalBoost : 1) * (jobOf(s) === 'gardener' ? 1 / MPRules.JOBS.gardener.grow[jobSt(s) - 1] : 1) / (+process.env.CROP_FAST || 1)), w: near ? 1 : 0 }; if ((e.wet || 0) > Date.now()) { e.crop.d = Math.round(e.crop.d * (1 - G.waterCut)); e.crop.wt = 1; } done++; sendTile(i);
           } else if (m.t === 'fert') {
             if (!e.crop) { why = '심은 작물이 없어요'; continue; }
             if (e.crop.f) { why = '이미 비료를 준 작물이에요'; continue; }
@@ -1152,7 +1181,7 @@ wss.on('connection', (ws) => {
         const lv = (s.acc.skills || {})[key] | 0; if (!lv) return; const T = MPRules.magicCost(key); s.acc.cdAt = s.acc.cdAt || {};
         const manaNow = () => Math.min(MPRules.MANA.max, (s.acc.mana ?? MPRules.MANA.max) + (now() - (s.acc.manaAt || 0)) / 1000 * MPRules.MANA.rate);
         const ADM = !!s.acc.admin; // 관리자 계정: 마나·쿨타임·하루 1번 제한 없음
-        if (!ADM && manaNow() < T.mp) return send(ws, { t: 'err', text: `마나가 모자라요 (${T.mp} 필요)` });
+        const MP = Math.round(T.mp * MPRules.jobMpMul(s.acc)); if (!ADM && manaNow() < MP) return send(ws, { t: 'err', text: `마나가 모자라요 (${MP} 필요)` });
         if (ADM) { /* 제한 없음 */ } else if (T.cd) { if (now() - (s.acc.cdAt[key] || 0) < T.cd * 1000 - 300) return; s.acc.cdAt[key] = now(); }
         else { const day = gameDayKey(); s.acc.ultDay = s.acc.ultDay || {}; if (s.acc.ultDay[key] === day) return send(ws, { t: 'err', text: '궁극기는 하루에 1번만 써요' }); s.acc.ultDay[key] = day; }
         const face = m.face | 0, D = [[0, 1], [0, -1], [-1, 0], [1, 0]][face] || [0, 1], tx = Math.floor(s.x / 32), ty = Math.floor(s.y / 32);
@@ -1168,7 +1197,7 @@ wss.on('connection', (ws) => {
         else if (M.eff === 'heal') extra = { heal: 1 };
         { const tt = magicTrees(s, M, tx, ty, D); if (tt) text = text ? `${text} · ${tt}` : tt; } // 마법이 나무에 닿으면
         { const ff = magicFire(M, tx, ty, D); if (ff) text = text ? `${text} · ${ff}` : ff; }
-        s.acc.mana = ADM ? MPRules.MANA.max : manaNow() - T.mp; s.acc.manaAt = now(); stat(s.acc, 'magic'); dirty = true;
+        s.acc.mana = ADM ? MPRules.MANA.max : manaNow() - MP; s.acc.manaAt = now(); stat(s.acc, 'magic'); dirty = true;
         areaSend(s, Object.assign({ t: 'cast', id: s.id, key, x: s.x, y: s.y, face }, extra));
         send(ws, { t: 'castOk', key, slot: m.slot === 1 ? 1 : 0, cd: ADM ? 0 : T.cd, text, mana: s.acc.mana });
         break;
@@ -1311,7 +1340,7 @@ wss.on('connection', (ws) => {
         if (!NUM.pvp.on) return; // 플레이어끼리 싸우기 꺼 둠
         if (s.scene !== 'ground' || s.x == null || (s.deadUntil || 0) > now() || jailed(s.acc)) return;
         const W2 = MPRules.WEAPONS[weaponOf(s)], lv = m.lv ? 1 : 0, cd = W2.cd * (lv ? 1.5 : 1);
-        if (now() - (s.lastAtk || 0) < cd - 60) return; s.lastAtk = now(); s.invUntil = 0; s.atkW = weaponOf(s); s.atkLv = lv; // 때리면 무적 풀림
+        if (now() - (s.lastAtk || 0) < cd - 60) return; s.lastAtk = now(); s.invUntil = 0; s.atkW = weaponOf(s); s.atkLv = lv; { const hq = MPRules.heldSlot(ensureInv(s.acc)), JT = hq && MPRules.TOOL_ITEMS[hq.id]; s.atkName = JT && JT.w ? JT.wName || null : null; } // 때리면 무적 풀림
         const D = [[0, 1], [0, -1], [-1, 0], [1, 0]][m.dir | 0] || [0, 1], cx = s.x, cy = s.y - 20, k = lv ? 1.3 : 1, roll = () => { const c = Math.random() < NUM.pvp.crit; const v = (W2.dmg[0] + Math.random() * (W2.dmg[1] - W2.dmg[0])) * (lv ? 1.8 : 1) * (c ? 1.8 : 1); return [Math.round(v), c]; };
         const hits = [], targets = [...online.values()].filter((o) => canHurt(s, o));
         if (!W2.proj) {
@@ -1338,6 +1367,29 @@ wss.on('connection', (ws) => {
         s.acc.side = m.side; dirty = true; send(ws, { t: 'side', side: m.side }); sendMeta(s);
         break;
       }
+      case 'jobInfo': { const j = MPRules.jobKey(s.acc.job); send(ws, { t: 'jobInfo', job: j, c2: j ? MPRules.jobCond(s.acc, j, 2) : null, c3: j ? MPRules.jobCond(s.acc, j, 3) : null, first: Object.fromEntries(Object.entries(state.jobFirst || {}).map(([k, v]) => [k, v.name])) }); break; }
+      case 'jobPick': { // Lv10부터 견습 고르기 · 견습 동안은 바꾸기 OK
+        const j = String(m.job || ''), J = MPRules.JOBS[j]; if (!J) return;
+        const lv = MPRules.levelOf(s.acc.xp | 0), cur = MPRules.jobKey(s.acc.job), st = MPRules.jobStage(s.acc);
+        if (lv < MPRules.JOB_LV[0]) return send(ws, { t: 'err', text: `Lv${MPRules.JOB_LV[0]}부터 직업을 고를 수 있어요` });
+        if (cur === j) return send(ws, { t: 'err', text: '이미 그 직업이에요' });
+        if (cur && st >= 2) return send(ws, { t: 'err', text: '각성2부터는 직업을 바꿀 수 없어요' });
+        if (!jobRoom(s.acc)) return send(ws, { t: 'err', text: '도구칸이나 가방에 빈칸이 하나 있어야 해요 (직업 도구 자리)' });
+        stat(s.acc, 'jobPicks');
+        jobSet(s.token, s.acc, j, 1, cur ? `🔁 ${J.stage[0]}(으)로 바꿨어요 · ${MPRules.TOOL_ITEMS[MPRules.JOBS[cur].tool].name} → ${MPRules.TOOL_ITEMS[J.tool].name}` : `🎓 ${J.stage[0]}! ${MPRules.TOOL_ITEMS[J.tool].name}을(를) 받았어요 (내구도 무한)`);
+        break;
+      }
+      case 'jobUp': { // 각성2 (Lv20) · 각성3 (Lv40) + 직업 조건
+        const j = MPRules.jobKey(s.acc.job), st = MPRules.jobStage(s.acc); if (!j) return send(ws, { t: 'err', text: '먼저 직업을 골라요' });
+        if (st >= 3) return send(ws, { t: 'err', text: '이미 각성3이에요' });
+        const next = st + 1, lv = MPRules.levelOf(s.acc.xp | 0);
+        if (lv < MPRules.JOB_LV[next - 1]) return send(ws, { t: 'err', text: `각성${next}은 Lv${MPRules.JOB_LV[next - 1]}부터예요` });
+        if (!MPRules.jobCond(s.acc, j, next).ok) return send(ws, { t: 'err', text: '조건이 아직 모자라요 (L 창에서 확인)' });
+        const J = MPRules.JOBS[j]; stat(s.acc, 'jobUps');
+        jobSet(s.token, s.acc, j, next, `✨ 각성${next}! 이제 ${J.stage[next - 1]}${next === 2 ? ' · 이제 평생 이 직업이에요' : ' · 칭호를 고를 수 있어요 (L)'}`);
+        break;
+      }
+      case 'jobTitle': { const t = String(m.title || ''); if (!MPRules.jobTitles(s.acc).includes(t)) return; s.acc.title = t; dirty = true; send(ws, jobMsg(s.acc, `칭호: 「${t}」`)); sendMeta(s); break; }
       case 'hand': { const i = Math.max(0, Math.min(MPRules.INV.hot, m.i | 0)); ensureInv(s.acc).hand = i; dirty = true; sendMeta(s); break; } // 도구칸 고르기 (0 = 빈손) · 손에 든 도구를 주변에 보여 줌
       case 'invMove': { // 내 가방 안에서 칸 옮기기: s = 가방 18칸, h = 도구칸 6칸
         const inv = ensureInv(s.acc), A = inv[m.a && m.a.c === 'h' ? 'h' : 's'], B = inv[m.b && m.b.c === 'h' ? 'h' : 's'], ai = (m.a || {}).i | 0, bi = (m.b || {}).i | 0;
@@ -1348,6 +1400,7 @@ wss.on('connection', (ws) => {
       case 'drop': { // 버리기: 발밑에 떨어뜨림 (1시간 뒤 사라짐, 아무나 주움)
         if (s.scene !== 'ground' || s.x == null || (s.deadUntil || 0) > now()) return send(ws, { t: 'err', text: '땅에서만 버릴 수 있어요' });
         const inv = ensureInv(s.acc), A = inv[m.c === 'h' ? 'h' : 's'], i = m.i | 0, q = A[i]; if (!q) return;
+        if (MPRules.isBound(q.id)) return send(ws, { t: 'err', text: '직업 도구는 버릴 수 없어요' });
         const n = Math.max(1, Math.min(q.n, m.n == null ? q.n : m.n | 0));
         if (now() - (s.lastDrop || 0) < 250) return; s.lastDrop = now();
         const D = s.dir === -1 ? -1 : 1; dropLoot(s.x + D * 18, s.y + 10, { k: q.id, n, dur: q.dur, by: s.id }, 'ground');
@@ -1359,8 +1412,9 @@ wss.on('connection', (ws) => {
         const B = boxGet(m.id); if (!B || s.box !== B.id || !boxNear(s, B)) return send(ws, { t: 'boxClose', id: m.id });
         const inv = ensureInv(s.acc); let moved = 0;
         if (m.t === 'boxSort') MPRules.slotSort(B.slots);
-        else if (m.t === 'boxAll') { if (m.dir === 'in') { for (let i = 0; i < inv.s.length; i++) moved += slotTo(inv.s, i, [B.slots]); } else for (let i = 0; i < B.slots.length; i++) moved += slotTo(B.slots, i, [inv.s, inv.h]); } // 모두 넣기는 가방 18칸만 (도구칸은 그대로)
+        else if (m.t === 'boxAll') { if (m.dir === 'in') { for (let i = 0; i < inv.s.length; i++) if (!(inv.s[i] && MPRules.isBound(inv.s[i].id))) moved += slotTo(inv.s, i, [B.slots]); } else for (let i = 0; i < B.slots.length; i++) moved += slotTo(B.slots, i, [inv.s, inv.h]); } // 모두 넣기는 가방 18칸만 (도구칸은 그대로)
         else { const from = m.from === 'box' ? B.slots : m.from === 'h' ? inv.h : inv.s, fi = m.i | 0; if (fi < 0 || fi >= from.length) return;
+          if (from[fi] && MPRules.isBound(from[fi].id)) return send(ws, { t: 'err', text: '직업 도구는 상자에 못 넣어요' });
           moved = slotTo(from, fi, m.from === 'box' ? [inv.s, inv.h] : [B.slots], m.n == null ? null : m.n | 0); }
         if (m.t !== 'boxSort' && !moved) send(ws, { t: 'err', text: m.t === 'boxAll' && m.dir !== 'in' || m.from === 'box' ? '가방이 꽉 찼어요' : '상자가 꽉 찼어요' });
         sendInv(s); boxSend(B); break;
@@ -1392,7 +1446,7 @@ wss.on('connection', (ws) => {
         if (!e || e.k !== 'wall' || (n && n.id === e.n) || !nextTo(s, x, y)) return;
         if (now() - (s.lastHitB || 0) < NUM.hitCdMs) return; s.lastHitB = now();
         if (now() - (s.lastBreakAlert || 0) > 15000) { s.lastBreakAlert = now(); notifyNation(e.n, `🧱 ${(BUILD_BY[tileItem(e)] || {}).name || '벽'}이(가) 공격받고 있어요! (${(world.t[terrAtTile(x, y)] || {}).name} · ${n ? n.name + '의 ' : ''}${s.acc.name})`); }
-        e.hp = (e.hp ?? NUM.buildHp) - NUM.hitDmg * (jobOf(s) === 'mage' ? 2 : 1); dirty = true; // 마법사: 2배
+        e.hp = (e.hp ?? NUM.buildHp) - NUM.hitDmg; dirty = true;
         if (e.hp <= 0) { if (e.under) world.s.tiles[i] = { k: 'floor', n: e.n, id: e.under }; else delete world.s.tiles[i]; sendTile(i); notifyNation(e.n, `🧱 ${(world.t[terrAtTile(x, y)] || {}).name}의 ${(BUILD_BY[tileItem(e)] || {}).name || '벽'}이(가) 부서졌어요!`); send(ws, { t: 'ok', text: '부쉈어요!' }); }
         else sendTile(i);
         break;
@@ -1444,7 +1498,7 @@ wss.on('connection', (ws) => {
         }
         if (!s.stealing || s.stealing.nid !== V.id || now() - s.stealing.at < NUM.stealSec * 1000 - 300) return;
         s.stealing = null;
-        const rk = jobOf(s) === 'rogue' ? 2 : 1; // 도적: 2배
+        const rk = jobOf(s) === 'thief' ? MPRules.JOBS.thief.stealMul : 1; // 도적: 2배
         const c = { from: V.id }; for (const k of LOOT_K) { c[k] = Math.min(NUM.stealMax.wood * rk, Math.floor((V[k] || 0) * NUM.stealPct * rk)); V[k] = (V[k] || 0) - c[k]; }
         if (!LOOT_K.some((k) => c[k])) return send(ws, { t: 'err', text: '저장소가 텅 비었어요' });
         s.acc.carry = c; s.acc.stoleAt[V.id] = Date.now(); dirty = true;
@@ -1967,7 +2021,7 @@ async function adminOp(m) {
     case 'rosterBan': { const r = (state.roster || {})[String(m.sid)]; if (!r) return { ok: false, err: '명단에 없어요' }; r.banned = !!m.ban; dirty = true; if (r.banned) rosterKick(r, '이 계정은 쓸 수 없어요'); return { ok: true }; }
     case 'rosterWipe': { // 진행 초기화: 개인 물건·직업·조각·위치 (나라 소속은 그대로)
       const r = (state.roster || {})[String(m.sid)]; const a = r && r.token && state.accounts[r.token]; if (!a) return { ok: false, err: '아직 로그인한 적이 없어요' };
-      Object.assign(a, { pcoin: 0, inv: null, hats: {}, job: null, xp: 0, xpDay: null, frags: {}, side: null, hp: NUM.pvp.hp, notoriety: 0, arrestStack: 0, carry: null, jailUntil: 0, solved: [], x: null, y: null, scene: 'ground', room: null });
+      Object.assign(a, { pcoin: 0, inv: null, hats: {}, job: null, jobStage: 0, title: null, firsts: [], dex: {}, xp: 0, xpDay: null, frags: {}, side: null, hp: NUM.pvp.hp, notoriety: 0, arrestStack: 0, carry: null, jailUntil: 0, solved: [], x: null, y: null, scene: 'ground', room: null });
       dirty = true; rosterKick(r, '선생님이 진행 상황을 초기화했어요. 다시 로그인해 주세요'); r.lv = (r.lv | 0) + 1; return { ok: true };
     }
     case 'rosterDel': { const r = (state.roster || {})[String(m.sid)]; if (!r) return { ok: false }; rosterKick(r, '명단에서 빠졌어요'); delete state.roster[r.sid]; dirty = true; return { ok: true }; }
@@ -1975,7 +2029,7 @@ async function adminOp(m) {
     case 'boardList': return { ok: true, posts: (state.board || []).map(({ tok, ...r }) => ({ ...r, real: (state.accounts[tok] || {}).realName || '' })) };
     case 'boardDel': { state.board = (state.board || []).filter((q) => q.id !== (m.id | 0)); dirty = true; broadcastBoard(); return { ok: true }; }
     case 'players': { // 학생 목록 (직업 정하기용)
-      const list = Object.entries(state.accounts).filter(([, a]) => a.nameSet && a.name).map(([k, a]) => { const n = world.nationOfPlayer(k); return { name: a.name, real: a.realName || '', email: a.email || '', nation: n ? n.name : '', king: !!n && n.king === k, job: a.job || '', lv: MPRules.levelOf(a.xp | 0), xp: a.xp | 0, online: [...online.values()].some((o) => o.token === k), pcoin: a.pcoin || 0 }; }).sort((x, y) => (x.nation || '힣').localeCompare(y.nation || '힣') || x.name.localeCompare(y.name));
+      const list = Object.entries(state.accounts).filter(([, a]) => a.nameSet && a.name).map(([k, a]) => { const n = world.nationOfPlayer(k); return { name: a.name, real: a.realName || '', email: a.email || '', nation: n ? n.name : '', king: !!n && n.king === k, job: MPRules.jobKey(a.job) || '', js: MPRules.jobStage(a), title: a.title || '', lv: MPRules.levelOf(a.xp | 0), xp: a.xp | 0, online: [...online.values()].some((o) => o.token === k), pcoin: a.pcoin || 0 }; }).sort((x, y) => (x.nation || '힣').localeCompare(y.nation || '힣') || x.name.localeCompare(y.name));
       return { ok: true, players: list };
     }
     case 'renamePlayer': { // 12/10 선생님이 학생 닉네임 바꾸기 (나쁜 이름 고치기 · 바꾸기 횟수와 상관없음)
@@ -2041,10 +2095,9 @@ async function adminOp(m) {
     }
     case 'setJob': { // 전직 (관리자)
       const ent = Object.entries(state.accounts).find(([, a]) => a.name === String(m.name || '')); if (!ent) return { ok: false, err: '그 학생이 없어요' };
-      const job = MPRules.JOBS[m.job] ? m.job : null; ent[1].job = job; dirty = true;
-      const o = [...online.values()].find((x) => x.token === ent[0]);
-      if (o) { send(o.ws, { t: 'job', job, text: job ? `🎓 전직! 이제 ${MPRules.JOBS[job].name}${((MPRules.JOBS[job].name.charCodeAt(MPRules.JOBS[job].name.length - 1) - 0xac00) % 28) ? '이에요' : '예요'} · ${MPRules.JOBS[job].perk}` : '직업이 없어졌어요' }); sendMeta(o); }
-      return { ok: true };
+      const [jk, sk] = String(m.job || '').split(':'), job = MPRules.JOBS[jk] ? jk : null, st = job ? Math.max(1, Math.min(3, (sk | 0) || 1)) : 0;
+      jobSet(ent[0], ent[1], job, st, job ? `🎓 선생님이 정해 줌: ${MPRules.jobLabel(job, st)} (${MPRules.JOBS[job].stage[st - 1]})` : '직업이 없어졌어요', { first: false });
+      return { ok: true, job, stage: st };
     }
     case 'giveP': { // 학생에게 내 코인 주기 (이벤트 보상) — 닉네임으로 찾음
       const name = String(m.name || '').trim(), amt = Math.trunc(+m.n || 0);
@@ -2161,7 +2214,8 @@ async function adminOp(m) {
       state.chats = {}; state.wander = []; state.board = []; state.lastResolved = null; state.notice = null; state.lastClockKey = null;
       if (m.coupons) state.coupons = {};
       for (const a of Object.values(state.accounts)) { a.solved = []; a.carry = null; a.arrests = null; a.jailUntil = 0; a.stunUntil = 0; a.mined = null; a.stoleAt = null; if (m.positions) { a.x = null; a.y = null; a.scene = 'ground'; a.room = null; } }
-      for (const a of Object.values(state.accounts)) { a.hp = NUM.pvp.hp; a.frags = {}; a.side = null; a.notoriety = 0; a.arrestStack = 0; if (m.personal) { a.pcoin = 0; a.inv = MPRules.newInv(); INV_OK.add(a.inv); delete a.bag; delete a.tools; a.hats = {}; a.job = null; a.xp = 0; a.xpDay = null; } }
+      for (const a of Object.values(state.accounts)) { a.hp = NUM.pvp.hp; a.frags = {}; a.side = null; a.notoriety = 0; a.arrestStack = 0; if (m.personal) { a.pcoin = 0; a.inv = MPRules.newInv(); INV_OK.add(a.inv); delete a.bag; delete a.tools; a.hats = {}; a.job = null; a.jobStage = 0; a.title = null; a.firsts = []; a.dex = {}; a.xp = 0; a.xpDay = null; } }
+      if (m.personal) state.jobFirst = {};
       state.story = { frags: {} }; LOOT.clear(); trades.clear(); contracts.clear(); state.weather = null;
       state.terrLog = []; state.landDaily = {}; state.natNames = {}; OWN_SNAP = null; for (const a of Object.values(state.accounts)) { a.stats = {}; a.contrib = {}; a.daysSeen = {}; a.cday = null; delete a.fog; FOG_BUF.delete(a); a.chatBan = 0; } CHAT_LOG.length = 0; for (const o of online.values()) o.fogT = null; // 통계·기여도·영역 기록·지도 안개도 새로 (1일차부터)
       if (m.accounts) { for (const k of Object.keys(state.accounts)) delete state.accounts[k]; state.emails = {}; for (const r of Object.values(state.roster || {})) { r.token = null; r.code = null; r.lv = (r.lv | 0) + 1; } }

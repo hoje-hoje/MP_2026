@@ -581,7 +581,7 @@ body #vitals .vbar.mp i { background: linear-gradient(#5b8cc0 0 2px, transparent
 body #vitals .vbar b { font-size: 10px; text-shadow: 0 1px 0 #2a1810, 1px 0 0 #2a1810, -1px 0 0 #2a1810, 0 -1px 0 #2a1810; }
 #skillBox:not([hidden]) .skWrap { animation: skIn .35s cubic-bezier(.2,.8,.25,1); } @keyframes skIn { from { transform: scale(.9); opacity: 0; } to { transform: none; opacity: 1; } }
 /* ===== 제작대 (마크처럼 3×3 조합) — 설정과 같은 양피지 ===== */
-#craftBox .cfPanel, #storeBox .cfPanel { position: relative; width: min(980px, 94vw); height: min(640px, 90vh); border: solid; border-width: 27px 15px 27px 12px; border-image: url(assets/ui/scroll.png) 9 5 9 4 fill / 27px 15px 27px 12px round; image-rendering: pixelated; padding: 8px 14px 10px; color: #4a2610; display: flex; flex-direction: column; gap: 10px; animation: scrollIn .35s cubic-bezier(.2,.8,.25,1); transform-origin: top center; filter: drop-shadow(0 12px 20px rgba(0,0,0,.5)); }
+#craftBox .cfPanel, #storeBox .cfPanel, #jobBox .cfPanel { position: relative; width: min(980px, 94vw); height: min(640px, 90vh); border: solid; border-width: 27px 15px 27px 12px; border-image: url(assets/ui/scroll.png) 9 5 9 4 fill / 27px 15px 27px 12px round; image-rendering: pixelated; padding: 8px 14px 10px; color: #4a2610; display: flex; flex-direction: column; gap: 10px; animation: scrollIn .35s cubic-bezier(.2,.8,.25,1); transform-origin: top center; filter: drop-shadow(0 12px 20px rgba(0,0,0,.5)); }
 .cfCols { flex: 1; min-height: 0; display: grid; grid-template-columns: 300px 1fr; gap: 12px; } .cfCols[hidden] { display: none; }
 .cfBook { min-height: 0; } .cfList { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 4px; padding-right: 4px; scrollbar-width: thin; scrollbar-color: #c9a46a transparent; }
 .cfRec { all: unset; cursor: pointer; display: grid; grid-template-columns: 40px 1fr auto; align-items: center; gap: 8px; padding: 4px 6px; font-size: 13px; }
@@ -876,6 +876,28 @@ body.chatTuck #chat { transform: translate(-50%, calc(100% + 30px)) !important; 
 body.btnEdit .pb, body.btnEdit #stick { outline: 2px dashed rgba(255, 211, 77, 0.85); outline-offset: 3px; cursor: move; opacity: 1 !important; animation: none !important; }
 body.btnEdit .pb.beSel, body.btnEdit #stick.beSel { outline: 2px solid #fff; box-shadow: 0 0 18px rgba(255,255,255,0.6) !important; }
 body.btnEdit #chat, body.btnEdit #prompt { visibility: hidden; }
+/* 12/10 직업 창 (양피지) */
+#jobBox .cfPanel { width: min(1020px, 95vw); }
+#jobBox .jbKey { font: 400 12px var(--font-display); color: #9c5f2c; padding: 1px 6px; box-shadow: inset 0 0 0 2px rgba(143,82,38,.5); }
+#jobBox .jbCols { grid-template-columns: 330px 1fr; }
+.jbMe { overflow-y: auto; scrollbar-width: thin; scrollbar-color: #c9a46a transparent; }
+.jbBig { display: flex; gap: 10px; align-items: center; } .jbBig canvas { width: 72px; height: 72px; flex: none; image-rendering: pixelated; background: rgba(255,248,230,.55); box-shadow: inset 0 0 0 3px rgba(143,82,38,.45); }
+.jbBig b { display: block; font: 400 20px var(--font-display); color: #5a2a10; } .jbBig small { color: #8a5a30; font-size: 12px; }
+.jbLv { display: grid; grid-template-columns: auto 1fr auto; gap: 8px; align-items: center; font-size: 13px; font-variant-numeric: tabular-nums; }
+.jbBar { position: relative; height: 12px; background: #e9c590; box-shadow: inset 0 0 0 2px #5a2e14; } .jbBar i { position: absolute; left: 2px; top: 2px; bottom: 2px; max-width: calc(100% - 4px); background: repeating-linear-gradient(90deg, #e8b730 0 10px, #b8862b 10px 12px); }
+.jbSteps { display: flex; gap: 4px; } .jbStep { flex: 1; display: flex; flex-direction: column; align-items: center; padding: 4px 2px; font: 400 13px var(--font-display); background: #c9a46a; box-shadow: inset 3px 3px 0 #9c7440, inset -3px -3px 0 #e6c890; color: #6a3a18; opacity: .7; }
+.jbStep small { font: 400 10px var(--font-body, sans-serif); color: #7a4a26; text-align: center; } .jbStep.done { opacity: 1; } .jbStep.on { opacity: 1; background: #f0d68a; box-shadow: inset 0 0 0 3px #b8862b; }
+.jbCond { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 3px; font-size: 13px; } .jbCond small { color: #8a5a30; margin-left: 4px; font-variant-numeric: tabular-nums; }
+.jbCond li.ok::before { content: '✅ '; } .jbCond li.no::before { content: '⬜ '; } .jbCond li.wait { color: #8a6a48; } .jbCond li.wait::before { content: '🔜 '; }
+.jbCond .jbOr { font-size: 11px; color: #9c5f2c; padding-left: 22px; } .jbCond .jbNote { font-size: 11px; color: #8a6a48; margin-top: 2px; }
+.jbTitles { display: flex; flex-wrap: wrap; gap: 4px; } .jbTitles button { font-size: 12px; min-height: 28px; padding: 0 8px; } .jbTitles button[aria-pressed="true"] { filter: brightness(1.15); box-shadow: 0 0 0 2px #b8862b; }
+.jbList { min-height: 0; } .jbGrid { flex: 1; min-height: 0; overflow-y: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(196px, 1fr)); align-content: start; gap: 8px; padding-right: 4px; scrollbar-width: thin; scrollbar-color: #c9a46a transparent; }
+.jbCard { display: grid; grid-template-columns: 48px 1fr; gap: 2px 8px; align-content: start; padding: 8px; background: #c9a46a; box-shadow: inset 3px 3px 0 #9c7440, inset -3px -3px 0 #e6c890; font-size: 12px; color: #4a2610; }
+.jbCard canvas { grid-row: span 2; width: 48px; height: 48px; image-rendering: pixelated; } .jbCard b { font: 400 16px var(--font-display); color: #5a2a10; } .jbCard .jbPath { font-size: 11px; color: #7a4a26; }
+.jbCard p { grid-column: 1 / -1; margin: 0; line-height: 1.4; } .jbCard p.later { font-size: 11px; color: #8a6a48; } .jbCard button { grid-column: 1 / -1; margin-top: 4px; min-height: 32px; font-size: 13px; }
+#jobBox button:disabled { opacity: .55; filter: grayscale(.5); cursor: default; }
+.jbCard.mine { background: #f0d68a; box-shadow: inset 0 0 0 3px #b8862b, inset 5px 5px 0 #f8e6b0; }
+@media (max-width: 760px) { #jobBox .jbCols { grid-template-columns: 1fr; overflow-y: auto; } .jbGrid { overflow: visible; } }
 /* 12/10 레벨: 하트·마나 아래 경험치 줄 (누르면 레벨·직업 창) · 레벨업 글자 */
 #vitals .xprow { all: unset; display: flex; align-items: center; gap: 4px; cursor: pointer; margin-top: -1px; }
 #vitals .xprow[hidden] { display: none; }
@@ -1009,6 +1031,10 @@ body #vitals .vbar.xp b { font-size: 9px; }
       <div class="setBtns stBtns"><button id="storeCraft" type="button">제작대 열기</button><button id="storeBuild" type="button">설치 모드 (G)</button><button id="storeDeposit" type="button">가방의 목재·돌·철 넣기</button></div></section>
     <section class="setCard stMain"><div class="stGrid" id="storeBody"></div></section>
   </div>
+</div></div>
+<div id="jobBox" class="modalbox" hidden><div class="cfPanel jbPanel" role="dialog" aria-label="레벨 · 직업">
+  <div class="pfTop"><b>레벨 · 직업</b><small class="jbKey">L</small><button id="jobClose" class="scrX" type="button" aria-label="닫기"></button></div>
+  <div class="cfCols jbCols"><section class="setCard jbMe" id="jobMe"></section><section class="setCard jbList"><h3>직업 8개 <small>Lv10 견습 → Lv20 각성2 (평생) → Lv40 각성3</small></h3><div class="jbGrid" id="jobGrid"></div></section></div>
 </div></div>
 <div id="bailBox" class="modalbox" hidden><div class="panel card"><h2>🔓 면회실 · 보석금</h2><div id="bailBody"></div><div class="seg"><button id="bailClose" type="button">닫기</button></div></div></div>
 <div id="reinBox" class="modalbox" hidden><div class="panel card"><h2>🪖 전선 진지</h2><div id="reinBody"></div><div class="seg"><button id="reinAdd" type="button">충원</button><button id="reinSub" type="button">빼기</button><button id="reinClose" type="button">닫기</button></div></div></div>
