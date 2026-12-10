@@ -429,7 +429,7 @@ function nextTo(s, x, y, r = 1.6) { return s.scene === 'ground' && s.x != null &
 // 설치 금지: 제단·포털·저장소 둘레 1칸
 function reservedTile(x, y) {
   const t = world.t[terrAtTile(x, y)]; if (!t) return true;
-  if (palAt(x, y)) return true; // 왕궁 안
+  if (palAt(x, y) || palReserved(x, y)) return true; // 왕궁 안 · 왕궁 예약 땅 (Lv3 크기)
   const near = (p) => p && Math.abs(p[0] - x) <= 1 && Math.abs(p[1] - y) <= 1;
   if (near(t.altar) || near(t.portal)) return true;
   for (const n of world.alive()) if (near(portalOf(n))) return true; // 옮긴 하늘 포털 둘레
@@ -568,9 +568,12 @@ const palList = () => Object.entries(world.s.pal || {}).filter(([nid]) => palAli
 const palK = (room) => { const m = /^pal([a-z]{0,2}\d{1,5})$/.exec(room || ''); return m && palOf(m[1]) && palAlive(m[1]) ? m[1] : null; }; // 방 'pal<나라 id>' → 나라 id
 function palDoor(nid) { const p = palOf(nid), G = palG(p); return p ? { x: (p.x + G.door[0]) * 32 + 32, y: (p.y + G.door[1] + 1) * 32 + 16, scene: 'ground', room: null } : null; } // 본관 계단 위 (문 두 칸 사이)
 function palAt(x, y) { for (const [nid, p] of Object.entries(world.s.pal || {})) { const G = palG(p); if (x >= p.x && y >= p.y && x < p.x + G.w && y < p.y + G.h && palAlive(nid)) return p; } return null; } // 칸 좌표
+const palRectLv = (p, lv) => { const G = palG(p), H = PAL.of(lv); return { x: p.x - (H.w - G.w) / 2, y: p.y - (H.h - G.h), w: H.w, h: H.h }; }; // 12/10 왕궁은 가운데 아래(정문)를 기준으로 커짐
+function palReserved(x, y) { const ow = world.ownerOf(terrAtTile(x, y)); for (const [nid, p] of Object.entries(world.s.pal || {})) { if (!palAlive(nid) || (ow && ow !== nid)) continue; const r = palRectLv(p, 3); if (x >= r.x && y >= r.y && x < r.x + r.w && y < r.y + r.h) return nid; } return null; } // 왕궁 예약 땅 = Lv3 크기 (28×28) · 설치 ✋
+const PAL_RES = '🏰 왕궁 예약 땅 = 설치 ✋ (왕궁이 커질 자리)';
 function palMayEnter(s, nid) { if (s.acc.admin || s.acc.teacher) return true; const n = world.nationOfPlayer(s.token); return !!n && (n.id === nid || world.allyOf(n.id).includes(nid)); }
-function palFits(n, x, y, force, lv = 1) { // 놓을 수 있으면 '' · 아니면 까닭
-  const G = PAL.of(lv);
+function palFits(n, x, y, force, lv = 1, o = {}) { // 놓을 수 있으면 '' · 아니면 까닭 · o.res = Lv3 예약 칸 검사(땅 주인·설치물은 안 봄) · o.self = 키울 때 우리 왕궁은 겹쳐도 됨
+  const G = PAL.of(lv), own = !force && !o.res, tilesOk = force || o.res || o.self;
   if (!n || !world.t[n.capital]) return '수도가 없어요';
   if (x < 1 || y < 1 || x + G.w >= MAP.width - 1 || y + G.h >= MAP.height - 1) return '맵 밖이에요';
   const t = world.t[n.capital], keep = [[t.altar, 2], [portalOf(n), 1], [storageOf(n), 2]];
@@ -580,21 +583,30 @@ function palFits(n, x, y, force, lv = 1) { // 놓을 수 있으면 '' · 아니�
   for (const [q, r] of keep) if (q && q[0] + r >= x + G.gate[0] && q[0] - r <= x + G.gate[1] && q[1] + r >= y + G.h - 2 && q[1] - r <= y + G.h + 3) return '정문 앞을 막아요'; // 정문 통로·계단·문 앞 3칸은 비움
   for (const [q, r] of keep) if (q && q[0] + r >= x + G.door[0] - 3 && q[0] - r <= x + G.door[0] + 4 && q[1] + r >= y + G.door[1] - 1 && q[1] - r <= y + G.door[1] + 3) return '본관 계단을 막아요'; // 본관 문·계단 앞은 비움
   for (let yy = y + G.h; yy < y + G.h + 2; yy++) for (let xx = x + G.door[0] - 1; xx <= x + G.door[0] + 2; xx++) if (!walkableTerrain(tileAt(xx, yy))) return '정문 앞이 물·산이에요';
-  for (const [nid2, p2] of Object.entries(world.s.pal || {})) if (nid2 !== n.id && palAlive(nid2) && x < p2.x + palG(p2).w + 2 && x + G.w + 2 > p2.x && y < p2.y + palG(p2).h + 2 && y + G.h + 2 > p2.y) return '다른 왕궁과 겹쳐요';
+  for (const [nid2, p2] of Object.entries(world.s.pal || {})) { if (nid2 === n.id || !palAlive(nid2)) continue; const r2 = palRectLv(p2, 3); if (x < r2.x + r2.w + 1 && x + G.w + 1 > r2.x && y < r2.y + r2.h + 1 && y + G.h + 1 > r2.y) return '다른 왕궁(예약 땅)과 겹쳐요'; }
   for (let yy = y; yy < y + G.h; yy++) for (let xx = x; xx < x + G.w; xx++) {
-    if (!force && world.ownerOf(terrAtTile(xx, yy)) !== n.id) return '우리 나라 땅 안에만 지어요'; // (12/10) 수도 땅만으로는 20×20이 안 들어가는 수도가 많아서 우리 땅 전체
+    if (own) { const ow = world.ownerOf(terrAtTile(xx, yy)); // (12/10) 우리 땅 + 주인 없는 나라 땅(왕궁이 '먹음') · 남의 나라 땅·중립·몬스터 영역 ✋ — 수도 땅만으로는 20×20이 들어가는 수도가 없어서
+      if (ow !== n.id && (ow || zoneAt(xx, yy) !== 2)) return ow ? (o.self ? `${G.w}×${G.h} 안에 남의 나라 땅 → 그 땅을 먼저 가져와요` : '남의 나라 땅이 겹쳐요') : '중립·몬스터 영역이 겹쳐요'; }
     if (!walkableTerrain(tileAt(xx, yy))) return '물·산이 있어요';
-    if (!force && world.s.tiles[tileIdx(xx, yy)]) return '설치물이 있어요';
+    if (!tilesOk && world.s.tiles[tileIdx(xx, yy)]) return '설치물이 있어요';
   }
+  if (lv === 1 && !o.res && !o.nores) { const w3 = palFits(n, x - 4, y - 8, force, 3, { res: true }); if (w3) return 'Lv3 예약 땅(28×28): ' + w3; } // Lv1을 놓을 때 Lv3 크기가 비어 있어야 (물·산·비석 밑 ✋)
   return '';
 }
 function palAuto(n, force, lv = 1) { // 수도 비석 가까운 빈자리 (문 앞이 비석에 가까운 순)
-  const G = PAL.of(lv);
+  const G = PAL.of(lv); palAuto.small = false;
   const t = n && world.t[n.capital]; if (!t || !t.altar) return null; const [ax, ay] = t.altar, cand = [];
   for (let y = ay - G.h - 14; y <= ay + 14; y++) for (let x = ax - G.w - 10; x <= ax + 10; x++) cand.push([x, y, Math.hypot(x + G.door[0] + 1 - ax, y + G.door[1] + 2 - ay)]);
   cand.sort((a, b) => a[2] - b[2]);
   const why = {}; for (const [x, y] of cand) { const w = palFits(n, x, y, force, lv); if (!w) return [x, y]; why[w] = (why[w] || 0) + 1; }
+  if (lv === 1) for (const [x, y] of cand) if (!palFits(n, x, y, force, lv, { nores: true })) { palAuto.small = true; return [x, y]; } // 예약 땅(28×28)까지 비는 자리가 없으면 → 20×20만 들어가는 자리 (커지기는 나중에 막힐 수 있음)
   palAuto.why = why; return null;
+}
+function palPlace(n, x, y, lv) { // 왕궁 놓기·키우기 공통: 자리 저장 · 안에 있던 사람 문 앞으로 · 그 자리 설치물 치움 · 모두에게 알림
+  const G = PAL.of(lv); world.s.pal = world.s.pal || {}; world.s.pal[n.id] = { x, y, lv, at: now() };
+  for (const o of online.values()) if (o.scene === 'inside' && o.room === 'pal' + n.id) placeAt(o, palDoor(n.id)); // 크기가 바뀌면 안에 있던 사람은 문 앞으로
+  for (let yy = y; yy < y + G.h; yy++) for (let xx = x; xx < x + G.w; xx++) { const i = tileIdx(xx, yy); if (world.s.tiles[i]) { delete world.s.tiles[i]; sendTile(i); } if (world.s.traps[i]) delete world.s.traps[i]; }
+  dirty = true; palBroadcast();
 }
 function palBroadcast() { const msg = JSON.stringify({ t: 'pal', list: palList() }); for (const o of online.values()) if (o.ws.readyState === 1) o.ws.send(msg); }
 const roomOk = (room, x, y) => (shopK(room) >= 0 ? x >= 0 && y >= 0 && x <= SHOP_W && y <= SHOP_H : palK(room) != null ? x >= 0 && y >= 0 && x <= PAL_W && y <= PAL_H : false);
@@ -1003,7 +1015,7 @@ wss.on('connection', (ws) => {
         if (m.t === 'fillCan') { if (!needTool(s, 'can')) return; const wet = tileAt(x, y) === TT.WATER || (e && (e.k === 'water' || e.canal)); if (!wet) return send(ws, { t: 'err', text: '물가에서 채워요' }); s.acc.can = G.canMax; dirty = true; return send(ws, { t: 'can', n: s.acc.can, text: `💧 물뿌리개를 가득 채웠어요 (${G.canMax}번)` }); }
         const n = world.nationOfPlayer(s.token);
         if (m.t === 'hole') { // 삽: 빈 풀밭을 파서 구덩이 (묘목은 구덩이에만) · 구덩이에 다시 R = 메우기
-          if (palAt(x, y)) return send(ws, { t: 'err', text: '🏰 왕궁 안에서는 못 파요' });
+          if (palAt(x, y)) return send(ws, { t: 'err', text: '🏰 왕궁 안에서는 못 파요' }); if (palReserved(x, y)) return send(ws, { t: 'err', text: PAL_RES });
           if (!needTool(s, 'shovel')) return send(ws, { t: 'err', text: '삽을 손에 들어요' });
           if (zoneOf(s) === 1 || zoneAt(x, y) === 1) return send(ws, { t: 'err', text: NO_BUILD });
           if (now() - (s.lastTill || 0) < 450) return;
@@ -1022,7 +1034,7 @@ wss.on('connection', (ws) => {
         }
         if (!n && !(m.t === 'water' && e && e.k === 'sapling')) return send(ws, { t: 'err', text: '나라가 있어야 밭을 가꿀 수 있어요' });
         if (m.t === 'till') {
-          if (palAt(x, y)) return send(ws, { t: 'err', text: '🏰 왕궁 안에서는 못 일궈요' });
+          if (palAt(x, y)) return send(ws, { t: 'err', text: '🏰 왕궁 안에서는 못 일궈요' }); if (palReserved(x, y)) return send(ws, { t: 'err', text: PAL_RES });
           if (!needTool(s, 'hoe')) return send(ws, { t: 'err', text: '괭이가 있어야 해요 · 작업대에서 만들어요' });
           if (now() - (s.lastTill || 0) < G.tillSec * 800) return;
           if (world.ownerOf(terrAtTile(x, y)) !== n.id) return send(ws, { t: 'err', text: '우리 나라 땅에서만 일굴 수 있어요' });
@@ -1134,7 +1146,7 @@ wss.on('connection', (ws) => {
           if (!k) return;
           if (!(n.items[B.id] > 0)) { why = '저장소에 남은 게 없어요 (하늘 건축 상점에서 사요)'; break; }
           if (!walkableTerrain(tileAt(x, y)) || treeHere(x, y) && !world.s.chopped[i]) { why = '놓을 수 없는 칸이 있어요'; continue; }
-          if (reservedTile(x, y)) { why = '제단·포털·저장소 바로 옆엔 못 놓아요'; continue; }
+          if (reservedTile(x, y)) { why = palReserved(x, y) && !palAt(x, y) ? PAL_RES : '제단·포털·저장소 바로 옆엔 못 놓아요'; continue; }
           const cur = world.s.tiles[i], mineFloor = cur && cur.k === 'floor' && cur.n === n.id;
           if ((k === 'farm' || k === 'water') && cur) { why = '빈 땅에만 놓을 수 있어요'; continue; }
           if (world.s.traps[i] || (cur && !mineFloor)) { why = '이미 뭔가 놓인 칸이 있어요'; continue; } // 우리 바닥 위엔 벽·기둥·장식을 올릴 수 있음
@@ -1574,6 +1586,19 @@ wss.on('connection', (ws) => {
         else sendTile(i);
         break;
       }
+      case 'palBuild': { // 12/10 왕궁 짓기(Lv1) · 키우기(Lv2·3): 왕만 · 나라 저장소 재료 · 키울 땐 더 큰 크기가 다 우리 땅이어야 (옆 땅을 먹어야 커짐)
+        const n = world.nationOfPlayer(s.token); if (!n) return send(ws, { t: 'err', text: '나라가 있어야 해요' });
+        if (n.king !== s.token) return send(ws, { t: 'err', text: '왕궁은 왕만 짓고 키울 수 있어요' });
+        const cur = palOf(n.id), lv = cur ? (cur.lv || 1) + 1 : 1; if (lv > 3) return send(ws, { t: 'err', text: '왕궁이 이미 Lv3 (가장 커요)' });
+        const cost = NUM.pal.cost[lv], lack = Object.entries(cost).filter(([k, v]) => (n[k] || 0) < v).map(([k, v]) => `${MPRules.MAT_NAME[k] || k} ${v - (n[k] || 0)}`);
+        let x, y, small = false;
+        if (!cur) { const q = palAuto(n, false, 1); small = palAuto.small; if (!q) { const top = Object.entries(palAuto.why || {}).sort((a2, b2) => b2[1] - a2[1])[0]; return send(ws, { t: 'err', text: `수도 근처에 20×20 자리가 없어요${top ? ' (' + top[0] + ')' : ''} → 저장소·포털 옮기기(G) 또는 천도` }); } [x, y] = q; }
+        else { const r = palRectLv(cur, lv); x = r.x; y = r.y; const why = palFits(n, x, y, false, lv, { self: true }); if (why) return send(ws, { t: 'err', text: `Lv${lv}로 못 키워요: ${why}` }); }
+        if (lack.length) return send(ws, { t: 'err', text: `나라 저장소 재료가 모자라요: ${lack.join(' · ')}` });
+        for (const [k, v] of Object.entries(cost)) n[k] = (n[k] || 0) - v;
+        palPlace(n, x, y, lv); sendViews([n.id]); notifyNation(n.id, lv === 1 ? `🏰 ${s.acc.name} 왕이 왕궁을 지었어요! (Lv1 · 20×20)` : `🏰 왕궁이 Lv${lv}로 커졌어요! (${PAL.of(lv).w}×${PAL.of(lv).h})`);
+        return send(ws, { t: 'ok', text: lv === 1 ? `🏰 왕궁 Lv1 완성 · 둘레 28×28 = 예약 땅 (설치 ✋)${small ? ' · 둘레에 물·산이 있어 커지기는 어려울 수 있어요' : ''}` : `🏰 왕궁 Lv${lv} 완성` });
+      }
       case 'moveB': { // 설치 모드: 우리 저장소·우리 땅 금광 옮기기
         const n = world.nationOfPlayer(s.token); if (!n) return;
         const x = m.x | 0, y = m.y | 0, i = tileIdx(x, y), kind = m.kind === 'mine' ? 'mine' : m.kind === 'portal' ? 'portal' : 'store', tid = m.terr | 0;
@@ -1582,7 +1607,7 @@ wss.on('connection', (ws) => {
         if (!nextTo(s, x, y, 2.2)) return send(ws, { t: 'err', text: '바로 앞 칸에 놓아요' });
         if (world.ownerOf(terrAtTile(x, y)) !== n.id) return send(ws, { t: 'err', text: '우리 나라 땅에만 놓을 수 있어요' });
         if (!walkableTerrain(tileAt(x, y)) || (treeHere(x, y) && !world.s.chopped[i]) || world.s.tiles[i] && world.s.tiles[i].k === 'wall' || world.s.traps[i]) return send(ws, { t: 'err', text: '여기 ✋ (나무 · 방벽 · 덫 · 못 걷는 칸)' });
-        if (reservedTile(x, y)) return send(ws, { t: 'err', text: '제단·포털 바로 옆엔 못 놓아요' });
+        if (reservedTile(x, y) && !(kind === 'portal' && n.portalPos && Math.abs(n.portalPos[0] - x) <= 1 && Math.abs(n.portalPos[1] - y) <= 1)) return send(ws, { t: 'err', text: palReserved(x, y) && !palAt(x, y) ? PAL_RES : '제단·포털 바로 옆엔 못 놓아요' });
         if (buildingNear(x, y, kind === 'mine' ? 'mine:' + tid : 'store:' + n.id)) return send(ws, { t: 'err', text: '다른 저장소·금광과 2칸 넘게 떨어져야 해요' });
         if (kind === 'portal' && terrAtTile(x, y) !== n.capital) return send(ws, { t: 'err', text: '하늘 포털은 수도 영토 안에서만 옮길 수 있어요' });
         if (kind === 'portal') { if (world.s.tiles[i] || reservedTile(x, y) && !(n.portalPos && Math.abs(n.portalPos[0] - x) <= 1 && Math.abs(n.portalPos[1] - y) <= 1)) return send(ws, { t: 'err', text: '여기엔 포털을 놓을 수 없어요' }); n.portalPos = [x, y]; dirty = true; broadcastOwners(); return send(ws, { t: 'ok', text: '하늘 포털을 옮겼어요' }); }
@@ -2329,10 +2354,7 @@ async function adminOp(m) {
       let x = m.x, y = m.y; const lv = Math.max(1, Math.min(3, (m.lv | 0) || (palOf(n.id) || {}).lv || 1)), G = PAL.of(lv); // lv 1~3 (20·24·28칸)
       if (x == null || y == null) { const q = palAuto(n, !!m.force, lv); if (!q) return { ok: false, err: `우리 땅에 ${G.w}×${G.h} 빈자리가 없어요`, why: palAuto.why }; [x, y] = q; }
       else { x |= 0; y |= 0; const why = palFits(n, x, y, !!m.force, lv); if (why) return { ok: false, err: why }; }
-      world.s.pal = world.s.pal || {}; world.s.pal[n.id] = { x, y, lv, at: now() };
-      for (const o of online.values()) if (o.scene === 'inside' && o.room === 'pal' + n.id) placeAt(o, palDoor(n.id)); // 크기가 바뀌면 안에 있던 사람은 문 앞으로
-      for (let yy = y; yy < y + G.h; yy++) for (let xx = x; xx < x + G.w; xx++) { const i = tileIdx(xx, yy); if (world.s.tiles[i]) { delete world.s.tiles[i]; sendTile(i); } if (world.s.traps[i]) delete world.s.traps[i]; }
-      dirty = true; palBroadcast(); return { ok: true, nation: n.name, x, y, lv, door: palDoor(n.id) };
+      palPlace(n, x, y, lv); return { ok: true, nation: n.name, x, y, lv, door: palDoor(n.id) };
     }
     case 'palDel': { const n = world.alive().find((q) => q.id === String(m.nation) || q.name === String(m.nation || '')); if (!n || !palOf(n.id)) return { ok: false, err: '왕궁이 없어요' };
       for (const o of online.values()) if (o.scene === 'inside' && o.room === 'pal' + n.id) placeAt(o, palDoor(n.id));

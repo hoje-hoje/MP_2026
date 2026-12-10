@@ -208,6 +208,10 @@ button:focus-visible { outline: 3px solid var(--danger-fill); outline-offset: 2p
 .warbody .note { color: #8a4fc0; }
 .warbody .row { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 13px; flex-wrap: wrap; }
 .warbody .row button, .warbody .tgt { min-height: 36px; font-size: 13px; }
+.palSteps { display: flex; align-items: center; gap: 4px; font-size: 12px; color: var(--muted); flex-wrap: wrap; }
+.palSteps span { border: 2px solid #c9bfae; border-radius: 999px; padding: 1px 8px; background: #fffdf8; }
+.palSteps span.on { border-color: #b8860b; background: #ffe9a8; color: #2b2340; }
+.okC { color: #2f7d32; } .noC { color: #b3261e; }
 .targets { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px; }
 .tgt { display: flex; flex-direction: column; align-items: flex-start; text-align: left; padding: 4px 8px; color: #2b2340; text-shadow: none; border-image: none !important; border: 2px solid #2b2340 !important; background: #fffdf8 !important; }
 .tgt small { color: var(--muted); font-size: 11px; }
@@ -1337,7 +1341,7 @@ body.indg #mini { display: none !important; } /* 던전: 지도 없음 */
   <div class="panel card">
     <div class="head"><h2>나라 · 전쟁</h2><button id="btnWarClose" type="button">닫기</button></div>
     <div id="warHead" class="warhead"></div>
-    <div id="warTabs" class="seg bigtabs"><button type="button" data-tab="chat">💬 채팅</button><button type="button" data-tab="capital">🏰 천도</button><button type="button" data-tab="ally">🤝 동맹</button><button type="button" data-tab="nation">📋 정보</button><button type="button" data-tab="contrib">⭐ 기여도</button></div>
+    <div id="warTabs" class="seg bigtabs"><button type="button" data-tab="chat">💬 채팅</button><button type="button" data-tab="capital">🏰 왕궁</button><button type="button" data-tab="ally">🤝 동맹</button><button type="button" data-tab="nation">📋 정보</button><button type="button" data-tab="contrib">⭐ 기여도</button></div>
     <div id="warBody" class="warbody"></div>
   </div>
 </div>

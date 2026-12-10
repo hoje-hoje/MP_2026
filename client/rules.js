@@ -83,6 +83,7 @@
     price: { floor: 20, wall: 60, deco: 30, trap: 150 }, // 건축 상점 가격 (코인, 1개 · 종류별로 같음, 테마는 모양만 다름)
     cropSellMe: 0.2, // 작물 판 값: 나라 80% · 판 사람 20% (내 코인). 물고기는 내 가방 → 100% 내 코인
     tradeSlots: 6, tradeTiles: 2,
+    pal: { cost: { 1: { wood: 150, stone: 100 }, 2: { wood: 800, stone: 600, ore: 40 }, 3: { wood: 2000, stone: 1500, ore: 120 } } }, // 12/10 왕궁 짓기·키우기 (나라 저장소 재료) · 키울 땐 더 큰 크기가 전부 우리 땅이어야 함 (옆 땅을 먹어야 커짐)
     pvp: { on: false, hp: 100, /* on: false = 플레이어끼리 싸우기 꺼 둠 (나중에 싸움 방식 정하면 켬) */ respawnSec: 10, invMs: 3000, regenAfterMs: 6000, regen: 3, dropPct: 0.3, lootMin: 3, crit: 0.1 },
     dropMin: 60, // 땅에 떨어진 물건·보자기: 60분 뒤 사라짐 (12/8 대개편)
     weaponDay: 3, digCoin: 15, digPerDay: 40,

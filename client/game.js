@@ -3176,6 +3176,18 @@
     for (let y = 0; y < G.h; y++) for (let x = 0; x < G.w; x++) { const tx = p.x + x, ty = p.y + y; if (tx < 0 || ty < 0 || tx >= W || ty >= H) continue; const i = ty * W + tx; p.save.push([i, solid[i], noTree[i]]); if (G.grid[y * G.w + x] !== '0') solid[i] = 1; noTree[i] = 1; } } // 안뜰 칸은 원래대로 (비석·저장소가 안뜰에 있을 수 있음)
   function palUnset(p) { for (const [i, s0, n0] of p.save || []) { solid[i] = s0; noTree[i] = n0; } }
   const palAtTile = (tx, ty) => { for (const p of PALACES.values()) { const G = palGeo(p); if (tx >= p.x && ty >= p.y && tx < p.x + G.w && ty < p.y + G.h) return p; } return null; };
+  const palRes = (p) => { const G = palGeo(p), H = MPRules.PALACE.of(3); return { x: p.x - (H.w - G.w) / 2, y: p.y - (H.h - G.h), w: H.w, h: H.h }; }; // 12/10 왕궁 예약 땅 = Lv3 크기 (가운데 아래 기준)
+  const palResAt = (tx, ty) => { for (const p of PALACES.values()) { const r = palRes(p); if (tx >= r.x && ty >= r.y && tx < r.x + r.w && ty < r.y + r.h) return p; } return null; };
+  const PAL_RES_T = '🏰 왕궁 예약 땅 = 설치 ✋ (왕궁이 커질 자리)';
+  function drawPalaceRes(x0, x1, y0, y1) { // 예약 땅 테두리: 흐린 금색 점선 + 네 귀퉁이 '예약'
+    for (const p of PALACES.values()) { const r = palRes(p), X = r.x * TILE, Y = r.y * TILE, Wp = r.w * TILE, Hp = r.h * TILE; if (X > x1 || Y > y1 || X + Wp < x0 || Y + Hp < y0) continue;
+      const near = build.on || ((p.lv || 1) < 3 && Math.abs(player.x - (X + Wp / 2)) < Wp && Math.abs(player.y - (Y + Hp / 2)) < Hp); if (!near && (p.lv || 1) >= 3) continue;
+      ctx.save(); ctx.globalAlpha = build.on ? 0.9 : 0.5; ctx.setLineDash([10, 8]); ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(20,12,4,0.55)'; ctx.strokeRect(X + 2, Y + 3, Wp - 4, Hp - 4); ctx.strokeStyle = '#ffd98a'; ctx.lineWidth = 2; ctx.strokeRect(X + 2, Y + 2, Wp - 4, Hp - 4); ctx.setLineDash([]);
+      if (build.on) { ctx.fillStyle = 'rgba(255,200,90,0.08)'; ctx.fillRect(X, Y, Wp, Hp); }
+      ctx.font = '700 12px Galmuri11, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      for (const [cx, cy] of [[X + 34, Y + 14], [X + Wp - 34, Y + 14], [X + 34, Y + Hp - 14], [X + Wp - 34, Y + Hp - 14]]) { ctx.fillStyle = 'rgba(30,18,8,0.7)'; ctx.beginPath(); ctx.roundRect(cx - 24, cy - 9, 48, 18, 9); ctx.fill(); ctx.fillStyle = '#ffe6a8'; ctx.fillText('🏰 예약', cx, cy + 1); }
+      ctx.restore(); }
+  }
   const palDoorAt = (tx, ty) => { const p = palAtTile(tx, ty), G = p && palGeo(p); return p && G.grid[(ty - p.y) * G.w + (tx - p.x)] === '2' ? p : null; };
   const palMay = (nid) => MY_ADMIN || nid === MY_NID || !!(myView && (myView.allies || []).some((a) => a.id === nid));
   function palDark(c, k = 0.62) { const n = parseInt(c.slice(1), 16); return `rgb(${((n >> 16) & 255) * k | 0},${((n >> 8) & 255) * k | 0},${(n & 255) * k | 0})`; }
@@ -4149,6 +4161,7 @@
         if (f && f.k === 'farm' && f.n === MY_NID && f.crop && cropStage(f.crop) === 3) return { kind: 'harvest', tiles, text: `${CROPS[f.crop.c].name} 수확하기 (E)` };
         if (B.cat === 'farm') {
           if (f && f.k === 'farm' && f.n === MY_NID && !f.crop) return { kind: 'pickup', tiles, text: `${shape === '1' ? '발밑' : '앞'} 밭 거두기 (E)` };
+          if (tiles.some(([tx2, ty2]) => palResAt(tx2, ty2))) return { kind: 'info', text: PAL_RES_T };
           if (!have) return { kind: 'info', text: '밭이 없어요 · 하늘 정원 천사에게서 사요' };
           return { kind: 'place', tiles, text: `${where} 밭 ${SHAPE_NAME[shape]} 갈기 · 남은 ${have}개` };
         }
@@ -4161,6 +4174,7 @@
         const [mx, my] = shape === '1' ? [Math.floor(player.x / TILE), Math.floor(player.y / TILE)] : [fx, fy], me2 = TILES[my * W + mx];
         if (ownerOf(terrAt(mx, my)) !== MY_NID) return { kind: 'info', text: '설치 모드 · 우리 땅에서만 깔 수 있어요' };
         if (me2 && me2.n === MY_NID && me2.k === 'floor' && tileItem(me2) === B.id) return { kind: 'pickup', tiles, text: `${shape === '1' ? '발밑' : '앞'} ${SHAPE_NAME[shape]} 거두기 (E)` };
+        if (tiles.some(([tx2, ty2]) => palResAt(tx2, ty2))) return { kind: 'info', text: PAL_RES_T };
         const have = myView.me.items[B.id] || 0;
         if (!have) return { kind: 'info', text: `${B.name}이(가) 없어요 · 하늘 건축 상점에서 사요` };
         return { kind: 'place', tiles, text: `${shape === '1' ? '발밑에' : '앞에'} ${B.name} ${SHAPE_NAME[shape]} 깔기 · 남은 ${have}개` };
@@ -4168,6 +4182,7 @@
       if ((e && e.n === MY_NID && e.k !== 'floor') || MY_TRAPS.has(i)) return { kind: 'pickup', tiles, text: `${SHAPE_NAME[shape]} 거두기 (E) · 바로 앞: ${e ? (BUILD_BY[tileItem(e)] || {}).name : '덫'}` };
       if (B.cat === 'bridge') { const have = myView.me.items[B.id] || 0, f2 = TILES[fy * W + fx]; if (!(tileAt(fx, fy) === T.WATER && !f2) && !(f2 && f2.k === 'water' && f2.n === MY_NID)) return { kind: 'info', text: '다리는 물(강·호수·우리 수로) 위에 놓아요 · 물을 바라보고 E' }; if (!have) return { kind: 'info', text: `${B.name}가 없어요 · 하늘 건축 상점에서 사요` }; return { kind: 'place', tiles, text: `${B.name} ${SHAPE_NAME[shape]} 놓기 · 남은 ${have}개 (우리 땅·다리에 이어서)` }; }
       if (ownerOf(terrAt(fx, fy)) !== MY_NID) return { kind: 'info', text: '설치 모드 · 우리 땅에만 놓을 수 있어요' };
+      if (tiles.some(([tx2, ty2]) => palResAt(tx2, ty2))) return { kind: 'info', text: PAL_RES_T };
       const have = myView.me.items[B.id] || 0;
       if (!have) return { kind: 'info', text: `${B.name}이(가) 없어요 · 하늘 건축 상점에서 사요` };
       return { kind: 'place', tiles, text: `${B.name} ${SHAPE_NAME[shape]} 놓기 · 남은 ${have}개` };
@@ -5434,6 +5449,17 @@
       h += `<h3>나라 정보</h3><div class="msg">수도 ${esc(terrLabel(me.capital))} · 영토 ${me.territories}곳 · 병력 ${me.army} · 목재 ${me.wood || 0} · 돌 ${me.stone || 0} · 철 ${me.ore || 0} · 행동력 ${me.actions}</div>`;
     }
     if (warTab === 'capital') {
+      { // 🏰 왕궁: 왕이 나라 저장소 재료로 짓고(Lv1) 키움(Lv2·3) · 둘레 28×28 = 예약 땅(설치 ✋) · 커지려면 그 크기가 다 우리 땅 (옆 땅을 먹어야)
+        const pq = PALACES.get(me.id), lv = pq ? pq.lv || 1 : 0, nx = lv + 1, G = nx <= 3 ? MPRules.PALACE.of(nx) : null, cost = G ? MPRules.NUM.pal.cost[nx] : null;
+        const have = { wood: me.wood || 0, stone: me.stone || 0, ore: me.ore || 0 }, nm = { wood: '목재', stone: '돌', ore: '철' };
+        const need = cost ? Object.entries(cost).map(([k, v2]) => `<span class="${have[k] >= v2 ? 'okC' : 'noC'}">${nm[k]} ${have[k]}/${v2}</span>`).join(' · ') : '';
+        const okAll = cost && Object.entries(cost).every(([k, v2]) => have[k] >= v2);
+        h += `<div class="plan"><h3>🏰 왕궁 ${lv ? 'Lv' + lv + ' (' + MPRules.PALACE.of(lv).w + '×' + MPRules.PALACE.of(lv).h + ')' : '없음'}</h3>` +
+          `<div class="palSteps"><span${lv >= 1 ? ' class="on"' : ''}>Lv1 20×20</span>➔<span${lv >= 2 ? ' class="on"' : ''}>Lv2 24×24</span>➔<span${lv >= 3 ? ' class="on"' : ''}>Lv3 28×28</span></div>` +
+          `<p class="msg">${lv ? '둘레 28×28 = 예약 땅 → 설치 ✋ (점선)' : '[왕] 수도 근처 → 20×20 왕궁 · 둘레 28×28 = 예약 땅 (설치 ✋)'}<br>왕궁 = 우리 땅 + 주인 없는 옆 땅을 먹고 커져요 · <b>남의 나라 땅</b>이 걸리면 ✋ → 그 땅을 먼저 가져와요</p>` +
+          (G ? `<div class="row"><span>${lv ? `Lv${nx}로 키우기` : '왕궁 짓기'} · 나라 저장소 ${need}</span><button id="btnPal" ${king && okAll ? '' : 'disabled'}>${lv ? `Lv${nx} 키우기` : '짓기'}</button></div>` : '<p class="msg">✨ 가장 큰 왕궁이에요</p>') +
+          (king ? '' : '<p class="note">왕궁은 왕만 짓고 키울 수 있어요.</p>') + '</div>';
+      }
       // 천도: 왕이 코인을 내고 우리 영역 중 아무 곳으로 (전투 대기 중 불가, 하루에 한 번)
       const mineT = Object.keys(owners).filter((k) => owners[k] === me.id && +k !== me.capital).map(Number);
       h += `<div class="plan"><h3>🏰 천도</h3><p class="msg">[왕 · ${MPRules.costText(MPRules.NUM.capitalMoveCost)}] ➔ 수도를 우리 땅 다른 곳으로 · 하루 1번 · 수도 수정 0 ➔ 나라 멸망이니 안전한 곳에</p>` +
@@ -5486,6 +5512,7 @@
     // 이벤트
     for (const b of box.querySelectorAll('[data-king]')) b.onclick = () => warAction('kingTo', { idx: +b.dataset.king });
     for (const b of box.querySelectorAll('[data-kick]')) b.onclick = () => { if (confirm(`이 팀원을 내보낼까요? (그 사람 ➔ ${MPRules.NUM.joinBanH}시간 가입 ✋)`)) warAction('kick', { idx: +b.dataset.kick }); };
+    if ($('btnPal')) $('btnPal').onclick = () => { const pq = PALACES.get(me.id), nx = pq ? (pq.lv || 1) + 1 : 1; if (confirm(nx === 1 ? '나라 저장소 재료로 왕궁을 지을까요? (수도 근처 · 20×20)' : `왕궁을 Lv${nx}로 키울까요?`)) warAction('palBuild', {}); };
     if ($('btnLeave')) $('btnLeave').onclick = () => { if (confirm(me.members <= 1 ? '혼자 남은 나라예요. 나가면 ➔ 나라 해체 · 땅 = 빈 땅. 나갈까요?' : `나라를 나갈까요? ${MPRules.NUM.joinBanH}시간 동안 다른 나라에 가입할 수 없어요.`)) warAction('leave', {}); };
     for (const b of box.querySelectorAll('[data-tgt]')) b.onclick = () => { warTarget = +b.dataset.tgt; renderWar(); };
     for (const b of box.querySelectorAll('[data-intel]')) b.onclick = () => warAction('intel', { battle: +b.dataset.intel });
@@ -6116,7 +6143,7 @@
     });
     for (const t of terrs) { if (!t || gone[t.id] || !(t.capitalCandidate || ownerOf(t.id))) continue; const q = portalOf(t); if (!q || q[0] < tx0 || q[0] > tx1 || q[1] < ty0 || q[1] > ty1) continue; if (build.moving && build.moving.kind === 'portal' && t === home) continue; list.push({ x: q[0] * TILE + 16, y: q[1] * TILE + 20, draw: (g, X, Y) => drawPortal(g, X, Y, t === home && !!MY_NID) }); } // 하늘 포털 (나라 수도 · 주인 없는 수도 후보)
     if (build.on && player.scene === 'ground') { // 설치 모드: 앞 칸 표시
-      for (const [fx, fy] of build.moving ? [facingTile()] : shapeTiles()) { const ok = ownerOf(terrAt(fx, fy)) === MY_NID && !blocked(fx, fy); ctx.fillStyle = ok ? 'rgba(255,211,77,0.35)' : 'rgba(255,60,80,0.3)'; ctx.fillRect(fx * TILE, fy * TILE, TILE, TILE); ctx.strokeStyle = ok ? '#ffd34d' : '#ff3c50'; ctx.lineWidth = 2; ctx.strokeRect(fx * TILE + 1, fy * TILE + 1, TILE - 2, TILE - 2); }
+      for (const [fx, fy] of build.moving ? [facingTile()] : shapeTiles()) { const ok = ownerOf(terrAt(fx, fy)) === MY_NID && !blocked(fx, fy) && !palResAt(fx, fy); ctx.fillStyle = ok ? 'rgba(255,211,77,0.35)' : 'rgba(255,60,80,0.3)'; ctx.fillRect(fx * TILE, fy * TILE, TILE, TILE); ctx.strokeStyle = ok ? '#ffd34d' : '#ff3c50'; ctx.lineWidth = 2; ctx.strokeRect(fx * TILE + 1, fy * TILE + 1, TILE - 2, TILE - 2); }
     }
     for (const b of others('ground', null)) if (b.x > x0 && b.x < x1 && b.y > y0 && b.y < y1) list.push(b);
     for (const f of FRAGS) if (!MY_FRAGS.has(f.i) && f.x > x0 && f.x < x1 && f.y > y0 && f.y < y1) list.push({ x: f.x, y: f.y, draw: (g, X, Y) => drawFrag(g, X, Y, t, f.i) });
@@ -6143,6 +6170,7 @@
     if (EDIT.on) { groundEditOverlay(tx0, tx1, ty0, ty1); propGhost(); if (EDIT.lastScene !== 'ground') { EDIT.lastScene = 'ground'; editUI(); } }
     drawCloudShadows(camX, camY); // 흘러가는 구름 그림자
     moodGrade(); nightTint(); // 분위기 · 낮·밤
+    if (PALACES.size && ONLINE) drawPalaceRes(camX, camX + vw / zoom, camY, camY + vh / zoom); // 왕궁 예약 땅 테두리 (어둠 위에 · 밤에도 보이게)
     if (performance.now() < BUFF.light) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; const k = Math.min(1, (BUFF.light - performance.now()) / 2000), gr = ctx.createRadialGradient(player.x, player.y - 16, 10, player.x, player.y - 16, 150); gr.addColorStop(0, `rgba(255,190,90,${0.35 * k})`); gr.addColorStop(1, 'rgba(255,190,90,0)'); ctx.fillStyle = gr; ctx.fillRect(player.x - 150, player.y - 166, 300, 300); ctx.restore(); } // 불씨: 내 둘레 밝게
     if (WEATHER === 'rain' && ONLINE) drawRain(t); // 비
     { const k = 1 - (performance.now() - PV.flash) / 300; if (k > 0) { ctx.save(); ctx.setTransform(dpr, 0, 0, dpr, 0, 0); const gr = ctx.createRadialGradient(vw / 2, vh / 2, Math.min(vw, vh) * 0.3, vw / 2, vh / 2, Math.max(vw, vh) * 0.7); gr.addColorStop(0, 'rgba(232,40,60,0)'); gr.addColorStop(1, `rgba(232,40,60,${0.45 * k})`); ctx.fillStyle = gr; ctx.fillRect(0, 0, vw, vh); ctx.restore(); } } // 맞으면 화면 가장자리 빨갛게
