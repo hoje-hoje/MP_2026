@@ -1135,12 +1135,15 @@ wss.on('connection', (ws) => {
         if (!needTool(s, 'shovel')) return send(ws, { t: 'err', text: '삽 필요 ➔ 가방 🔨 만들기' });
         n.items = normItems(n.items);
         const GJ = MPRules.JOBS.gardener, gN = jobOf(s) === 'gardener' && m.t !== 'fert' ? (m.t === 'harvest' ? GJ.harvestN : GJ.plantN)[jobSt(s) - 1] || 3 : 3, reach = gN > 3 ? (Math.ceil((gN - 1) / 2) + 0.5) * Math.SQRT2 + 1 : 2.4; // 정원사 각성2·3: 10×10 · 15×15 수확 / 20×20 심기
-        const list = (Array.isArray(m.tiles) ? m.tiles.slice(0, gN * gN) : [[m.x, m.y]]).map((q) => [q[0] | 0, q[1] | 0]);
+        let list = (Array.isArray(m.tiles) ? m.tiles.slice(0, gN * gN) : [[m.x, m.y]]).map((q) => [q[0] | 0, q[1] | 0]);
+        const allFarm = m.t === 'harvest' && jobOf(s) === 'gardener' && !!(GJ.harvestAll || [])[jobSt(s) - 1]; // 정원사 각성3: 우리 나라 다 자란 작물 전부 (우리 밭 옆에 서서)
+        if (allFarm) { const a = list[0], e0 = a && world.s.tiles[tileIdx(a[0], a[1])]; if (!e0 || e0.k !== 'farm' || e0.n !== n.id || !nextTo(s, a[0], a[1], 2.4)) return send(ws, { t: 'err', text: '우리 밭 옆에서 해요' });
+          list = Object.keys(world.s.tiles).map(Number).filter((i) => { const e = world.s.tiles[i]; return e.k === 'farm' && e.n === n.id && e.crop; }).map((i) => [i % MAP.width, Math.floor(i / MAP.width)]); }
         const B = BUILD_BY[String(m.id || '')];
         let done = 0, why = '', got = {}, gold = 0;
         for (const [x, y] of list) {
           const i = tileIdx(x, y), e = world.s.tiles[i];
-          if (!nextTo(s, x, y, reach)) { why = '너무 멀어요'; continue; }
+          if (!allFarm && !nextTo(s, x, y, reach)) { why = '너무 멀어요'; continue; }
           if (!e || e.k !== 'farm' || e.n !== n.id) { why = '우리 밭에만 할 수 있어요'; continue; }
           if (m.t === 'plant') {
             if (!B || B.cat !== 'seed') return;
@@ -1164,7 +1167,7 @@ wss.on('connection', (ws) => {
           }
         }
         if (done) { dirty = true; sendViews([n.id]); stat(s.acc, m.t === 'harvest' ? 'harvest' : m.t === 'plant' ? 'plant' : 'fert', done); wearTool(s, 'shovel'); }
-        if (done && m.t === 'harvest') send(ws, { t: 'ok', text: '수확! ' + Object.entries(got).map(([c, v]) => `${CROPS[c].name} ${v}개`).join(', ') + (gold ? ` · ✨ 황금 작물 ${gold}칸 (5배)` : '') + ' → 우리 저장소' });
+        if (done && m.t === 'harvest') send(ws, { t: 'ok', text: '수확! ' + Object.entries(got).map(([c, v]) => `${CROPS[c].name} ${v}개`).join(', ') + (gold ? ` · ✨ 황금 작물 ${gold}칸 (5배)` : '') + (allFarm ? ` · 🌱 우리 나라 밭 전부 ${done}칸` : '') + ' → 우리 저장소' });
         else if (done && m.t === 'fert') send(ws, { t: 'ok', text: '비료를 줬어요 · 남은 시간이 절반으로!' });
         else if (!done && why) send(ws, { t: 'err', text: why });
         break;

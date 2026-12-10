@@ -3667,7 +3667,7 @@
         const [mx, my] = shape === '1' ? [Math.floor(player.x / TILE), Math.floor(player.y / TILE)] : [fx, fy], f = TILES[my * W + mx], have = myView.me.items[B.id] || 0, where = shape === '1' ? '발밑에' : '앞에';
         if (ownerOf(terrAt(mx, my)) !== MY_NID) return { kind: 'info', text: '농사는 우리 땅에서만 해요' };
         if (B.cat !== 'farm' && !MY_TOOLS.shovel) return { kind: 'info', text: TOOL_HINT('shovel') };
-        if (B.cat !== 'farm') { const wh = wideFarm('harvest'); if (wh.length > 1) return { kind: 'harvest', tiles: wh, text: `🌱 넓게 수확 ${wh.length}칸 (정원사 ${gardenN('harvest')}×${gardenN('harvest')}) (E)` }; }
+        if (B.cat !== 'farm') { const wh = wideFarm('harvest'); if (wh.length > 1) return { kind: 'harvest', tiles: wh, text: wideText(wh.length) }; }
         if (B.cat === 'seed' && have) { const wp = wideFarm('plant', have); if (wp.length > 1) return { kind: 'plant', tiles: wp, text: `🌱 ${B.name} 넓게 심기 ${wp.length}칸 (정원사 ${gardenN('plant')}×${gardenN('plant')}) · 남은 ${have}개` }; }
         if (f && f.k === 'farm' && f.n === MY_NID && f.crop && cropStage(f.crop) === 3) return { kind: 'harvest', tiles, text: `${CROPS[f.crop.c].name} 수확하기 (E)` };
         if (B.cat === 'farm') {
@@ -3722,7 +3722,7 @@
     }
     if (MY_NID) for (const [hx, hy] of [[Math.floor(ptx), Math.floor(pty)], [fx, fy]]) { // 발밑·앞의 우리 밭: 수확 / 남은 시간
       const f = TILES[hy * W + hx]; if (!f || f.k !== 'farm' || f.n !== MY_NID || !f.crop) continue;
-      if (cropStage(f.crop) === 3) return MY_TOOLS.shovel ? (() => { const wh = wideFarm('harvest'); return wh.length > 1 ? { kind: 'harvest', tiles: wh, text: `🌱 넓게 수확 ${wh.length}칸 (정원사 ${gardenN('harvest')}×${gardenN('harvest')}) (E)` } : { kind: 'harvest', tiles: [[hx, hy]], text: `${CROPS[f.crop.c].name} 수확하기 (E)` }; })() : { kind: 'info', text: `${CROPS[f.crop.c].name} 다 자람 · ${TOOL_HINT('shovel')}` };
+      if (cropStage(f.crop) === 3) return MY_TOOLS.shovel ? (() => { const wh = wideFarm('harvest'); return wh.length > 1 ? { kind: 'harvest', tiles: wh, text: wideText(wh.length) } : { kind: 'harvest', tiles: [[hx, hy]], text: `${CROPS[f.crop.c].name} 수확하기 (E)` }; })() : { kind: 'info', text: `${CROPS[f.crop.c].name} 다 자람 · ${TOOL_HINT('shovel')}` };
       if (hx === Math.floor(ptx) && hy === Math.floor(pty)) return { kind: 'info', text: `${CROPS[f.crop.c].name} 자라는 중 · ${fmtLeft(f.crop.d - (Date.now() - f.crop.at))} 남음${f.crop.w ? ' · 💧수로' : ''}${f.crop.f ? ' · 🌿비료' : ''}` };
     }
     { const fe = TILES[fy * W + fx], wet = (tileAt(fx, fy) === T.WATER && !(fe && fe.k === 'bridge')) || (fe && fe.k === 'water'); if (wet && ONLINE && !build.on && MY_TOOLS.can && MY_CAN < MPRules.GARDEN.canMax && !MY_ADMIN) return { kind: 'fillCan', x: fx, y: fy, text: `💧 물뿌리개 채우기 (E) · 지금 ${MY_CAN}/${MPRules.GARDEN.canMax}` }; }
@@ -3768,7 +3768,11 @@
   const SHAPE_NAME = { 1: '1칸', h3: '가로 3칸', v3: '세로 3칸', s3: '3×3' };
   // 설치 모양: 바라보는 방향으로는 앞으로 뻗고, 옆 방향은 가운데 맞춤
   function gardenN(kind) { const J = MPRules.JOBS.gardener; return MY_JOB === 'gardener' && MY_JS >= 2 ? (kind === 'harvest' ? J.harvestN : J.plantN)[MY_JS - 1] : 0; } // 정원사 각성2·3: 넓게 수확·심기
+  const gardenAll = () => MY_JOB === 'gardener' && !!(MPRules.JOBS.gardener.harvestAll || [])[MY_JS - 1]; // 각성3: 우리 나라 다 자란 작물 전부
+  const wideText = (n) => gardenAll() ? `🌱 우리 나라 다 자란 작물 전부 수확 ${n}칸 (E)` : `🌱 넓게 수확 ${n}칸 (정원사 ${gardenN('harvest')}×${gardenN('harvest')}) (E)`;
   function wideFarm(kind, max = 999) { const N = gardenN(kind), out = []; if (!N || !MY_NID) return out; const cx = Math.floor(player.x / TILE), cy = Math.floor(player.y / TILE), h0 = Math.floor((N - 1) / 2);
+    if (kind === 'harvest' && gardenAll()) { for (const k in TILES) { const f = TILES[k], i = +k; if (f && f.k === 'farm' && f.n === MY_NID && f.crop && cropStage(f.crop) === 3) out.push([i % W, Math.floor(i / W)]); } // 맨 앞 = 내 옆 칸 (서버가 여기서 하는지 봄)
+      return out.sort((p, q) => Math.hypot(p[0] - cx, p[1] - cy) - Math.hypot(q[0] - cx, q[1] - cy)); }
     for (let y = cy - h0; y < cy - h0 + N; y++) for (let x = cx - h0; x < cx - h0 + N; x++) { if (x < 0 || y < 0 || x >= W) continue; const f = TILES[y * W + x]; if (!f || f.k !== 'farm' || f.n !== MY_NID) continue;
       if (kind === 'harvest' ? f.crop && cropStage(f.crop) === 3 : !f.crop) { out.push([x, y]); if (out.length >= max) return out; } }
     return out; }
