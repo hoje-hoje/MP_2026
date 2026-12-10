@@ -3264,26 +3264,27 @@
         if (v === 4) { R('#3b2a10', X, Y + 13, TILE, 6); R('#c9a24a', X, Y + 14, TILE, 2); for (let k = 2; k < TILE; k += 8) R('#ffd76a', X + k, Y + 14, 3, 2); } // 문턱
       } else if (v === 3) { // 파란 모서리 (공격하는 나라가 들어오는 곳)
         R((x + y) % 2 ? '#283d68' : '#2f4878', X, Y, TILE, TILE); R('#4766a0', X, Y, TILE, 2); R('#4766a0', X, Y, 2, TILE); R('#17233f', X, Y + TILE - 2, TILE, 2); R('#17233f', X + TILE - 2, Y, 2, TILE);
-      } else { // 돌바닥: 엇갈린 판석 + 금 · 이끼 · 뼛조각
-        R(h < 0.5 ? '#393844' : h < 0.8 ? '#35343f' : '#3e3c49', X, Y, TILE, TILE);
-        R('#28272f', X, Y + 15, TILE, 2); R('#28272f', X + (y % 2 ? 9 : 21), Y, 2, 15); R('#28272f', X + (y % 2 ? 25 : 5), Y + 17, 2, 15); R('#46444f', X, Y, TILE, 1);
-        if (h > 0.9) { R('#2b4a3b', X + 4, Y + 21, 7, 3); R('#3f6a52', X + 5, Y + 21, 3, 1); }
-        else if (h < 0.07) { R('#24232b', X + 12, Y + 5, 2, 7); R('#24232b', X + 14, Y + 11, 6, 2); R('#24232b', X + 19, Y + 12, 2, 3); }
-        else if (h > 0.84) { R('#cfc6b4', X + 20, Y + 24, 4, 2); R('#cfc6b4', X + 23, Y + 23, 2, 1); R('#cfc6b4', X + 19, Y + 26, 2, 1); }
+      } else { // 12/10 "던전 이상": 바닥이 벽돌 무늬라 벽 앞면과 구분이 안 됨 → 둥근 자갈 바닥 (칸마다 자갈 2×2 · 위치·크기 흔들림 · 가끔 큰 돌 하나) + 이끼 · 뼛조각
+        R('#1d1815', X, Y, TILE, TILE); // 자갈 사이 틈
+        const big = h > 0.78 && h < 0.86, stones = big ? [[16, 16, 13, 12]] : [[8, 8], [24, 8], [8, 24], [24, 24]].map(([cx, cy], k) => { const j1 = hash(x * 4 + k, y, tid + 5), j2 = hash(x, y * 4 + k, tid + 6); return [cx + Math.round((j1 - 0.5) * 4) * 1, cy + Math.round((j2 - 0.5) * 4), 6 + (j1 > 0.5 ? 1 : 0), 5 + (j2 > 0.6 ? 1 : 0)]; });
+        for (const [k, [cx, cy, rx, ry]] of stones.entries()) { const tone = hash(x * 7 + k, y * 3, tid + 9), C0 = tone < 0.33 ? '#4b4139' : tone < 0.66 ? '#544840' : '#463d35';
+          for (let yy = -ry; yy < ry; yy += 2) { const f = 1 - ((yy + 1) / ry) ** 2, hw = Math.max(1, Math.round(rx * Math.sqrt(Math.max(0, f)) / 2) * 2); R(yy < -ry + 3 ? '#625549' : yy >= ry - 3 ? '#3a312b' : C0, X + cx - hw, Y + cy + yy, hw * 2, 2); } }
+        if (h > 0.92) { R('#2f4a35', X + 4, Y + 14, 6, 2); R('#456c4c', X + 5, Y + 14, 2, 2); }
+        else if (h < 0.05) { R('#d8ccb6', X + 14, Y + 15, 4, 2); R('#d8ccb6', X + 17, Y + 13, 2, 2); }
       }
       if (wall(x, y - 1)) { const gr = g.createLinearGradient(0, Y, 0, Y + 14); gr.addColorStop(0, 'rgba(6,4,12,0.6)'); gr.addColorStop(1, 'rgba(6,4,12,0)'); g.fillStyle = gr; g.fillRect(X, Y, TILE, 14); } // 벽 아래 그림자
       if (wall(x - 1, y)) R('rgba(6,4,12,0.32)', X, Y, 5, TILE);
     }
     for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { if (!wall(x, y)) continue;
       const X = x * TILE, Y = y * TILE, face = y < N - 1 && !wall(x, y + 1), top = face ? 14 : TILE;
-      R('#1c1a24', X, Y, TILE, top); // 벽 윗면 (어둡게)
-      if (hash(x, y, tid + 3) < 0.3) R('#23212c', X + 6 + ((hash(x, y, 9) * 14) | 0), Y + 4, 6, 4);
-      if (y > 0 && !wall(x, y - 1)) R('#57536a', X, Y, TILE, 2); // 바닥과 닿는 테두리
-      if (x > 0 && !wall(x - 1, y)) R('#4a4759', X, Y, 2, top);
-      if (x < N - 1 && !wall(x + 1, y)) R('#3a3848', X + TILE - 2, Y, 2, top);
+      R('#121019', X, Y, TILE, top); // 벽 윗면 (아주 어둡게 → 길과 또렷이 갈림)
+      if (hash(x, y, tid + 3) < 0.3) R('#1a1722', X + 6 + ((hash(x, y, 9) * 14) | 0), Y + 4, 6, 4);
+      if (y > 0 && !wall(x, y - 1)) { R('#0a0810', X, Y, TILE, 1); R('#8e86a8', X, Y + 1, TILE, 2); } // 바닥과 닿는 테두리 (밝은 돌 테)
+      if (x > 0 && !wall(x - 1, y)) { R('#0a0810', X, Y, 1, top); R('#625b78', X + 1, Y, 2, top); }
+      if (x < N - 1 && !wall(x + 1, y)) { R('#0a0810', X + TILE - 1, Y, 1, top); R('#4c4660', X + TILE - 3, Y, 2, top); }
       if (face) { // 앞면 벽돌
-        R('#0e0c14', X, Y + 14, TILE, 2); R('#4a4d5c', X, Y + 16, TILE, 16); R('#5f6274', X, Y + 16, TILE, 1);
-        R('#33353f', X, Y + 23, TILE, 1); R('#33353f', X + (x % 2 ? 9 : 22), Y + 16, 1, 7); R('#33353f', X + (x % 2 ? 25 : 4), Y + 24, 1, 7); R('#26272f', X, Y + 30, TILE, 2);
+        R('#0e0c14', X, Y + 14, TILE, 2); R('#545064', X, Y + 16, TILE, 16); R('#6c6880', X, Y + 16, TILE, 1);
+        R('#36333f', X, Y + 23, TILE, 1); R('#33353f', X + (x % 2 ? 9 : 22), Y + 16, 1, 7); R('#33353f', X + (x % 2 ? 25 : 4), Y + 24, 1, 7); R('#26272f', X, Y + 30, TILE, 2);
         if (hash(x, y, tid + 7) < 0.09) torches.push([X + 16, Y + 22]);
       }
     }
@@ -3356,7 +3357,7 @@
     for (const b of others('dungeon', R)) { list.push(b); if (b.x != null && inV(b.x, b.y)) addLight(ctx, b.x, b.y - 24, 'self', { r: 110, a: 0.6, c: '#ffd29a' }); }
     list.push(player); drawActors(list, t);
     addLight(ctx, player.x, player.y - 24, 'self', { r: 220, a: 0.98, c: '#ffd29a', flick: 0.04 }); // 손에 든 횃불
-    nightTint(1, 1, 0.9);
+    nightTint(1, 1, 0.84); // 12/10: 조금 덜 어둡게 (길이 보이게)
     moodGrade();
     dgFx();
   }
@@ -3439,8 +3440,9 @@
   //  부분: floor(벽·바닥·융단) + 가구마다 기준 줄(base)로 사람과 앞뒤 정렬 · 벽 선반·탁자·걸이 모자, 마네킹, 촛불은 게임에서 그림 · 0줄~2줄 = 벽 · 문 = 아래 가운데 2칸
   const SHOPIN_ART = {"w":23,"h":19,"door":[10,12],"enter":[11,16],"parts":[{"k":"floor","sy":0,"w":368,"h":304,"dx":0,"dy":0,"base":null},{"k":"counter","sy":305,"w":103,"h":26,"dx":133,"dy":61,"base":5},{"k":"wardrobe","sy":332,"w":45,"h":40,"dx":17,"dy":40,"base":5},{"k":"booth","sy":373,"w":46,"h":50,"dx":306,"dy":46,"base":6},{"k":"rackA","sy":424,"w":51,"h":31,"dx":15,"dy":97,"base":8},{"k":"rackB","sy":456,"w":51,"h":31,"dx":15,"dy":145,"base":11},{"k":"rackC","sy":488,"w":51,"h":31,"dx":15,"dy":193,"base":14},{"k":"mirror","sy":520,"w":17,"h":35,"dx":320,"dy":94,"base":8},{"k":"hattree","sy":556,"w":14,"h":40,"dx":322,"dy":137,"base":11},{"k":"rackD","sy":597,"w":51,"h":31,"dx":303,"dy":193,"base":14},{"k":"tableL","sy":629,"w":30,"h":31,"dx":81,"dy":166,"base":12},{"k":"tableR","sy":661,"w":30,"h":31,"dx":257,"dy":166,"base":12},{"k":"sidetable","sy":693,"w":16,"h":15,"dx":59,"dy":249,"base":17},{"k":"poufA","sy":709,"w":16,"h":15,"dx":32,"dy":264,"base":17},{"k":"poufB","sy":725,"w":16,"h":15,"dx":92,"dy":266,"base":18},{"k":"hatbox","sy":741,"w":22,"h":28,"dx":307,"dy":252,"base":18},{"k":"plantL","sy":770,"w":22,"h":32,"dx":13,"dy":258,"base":18},{"k":"plantR","sy":803,"w":22,"h":32,"dx":333,"dy":258,"base":18},{"k":"candL","sy":836,"w":16,"h":34,"dx":129,"dy":254,"base":18},{"k":"candR","sy":871,"w":16,"h":34,"dx":225,"dy":254,"base":18}],"shelves":[[103.5,20],[103.5,31],[263.5,20],[263.5,31]],"tableHats":[[95.5,168],[271.5,168]],"treeHats":[[322.0,145.0],[335.0,150.0],[322.0,155.0]],"mannequins":[[6.5,4.8],[16.5,4.8],[6.5,15.8],[16.5,15.8]],"silk":[11.5,4.05],"candles":[[67.5,10],[72.5,6],[77.5,10],[137.5,10],[142.5,6],[147.5,10],[221.5,10],[226.5,6],[231.5,10],[291.5,10],[296.5,6],[301.5,10]],"floorCandles":[[[136.5,254],[131.5,257],[142.5,257]],[[232.5,254],[227.5,257],[238.5,257]]],"grid":"1111111111111111111111111111111111111111111111111111111111111111111111111001011111110100111111110010111111101001111100000000000000000011111000000000000000000000111110000000000000000111100000000000000000000011000000000000000000000111110110000000001100111100001100000000011000011000000000000000000000111110000000000000001111100000100000000010000011001101000000000100000111111010000000000011111111000101000001000111111111111111DDD1111111111"};
   const SHOP_IN = { w: SHOPIN_ART.w, h: SHOPIN_ART.h, enter: SHOPIN_ART.enter }, INZ = 1.5; // 실내는 1.5배 크게
-  const shopFitZ = () => { const f = Math.min(zoom * INZ, vw / (SHOP_IN.w * TILE + 24), vh / (SHOP_IN.h * TILE + 70)) * dpr; const q = Math.floor(f * 2) / 2; return (q >= f * 0.85 ? q : f) / dpr; }; // 12/10 꾸미기 가게는 방 전체가 한 화면에 (위로 가도 화면이 안 밀림) · 배율은 화면 픽셀 0.5 단위로 딱 떨어지게 (1.13배처럼 어중간하면 걸을 때 픽셀이 들쭉날쭉 → 속도감 이상)
-  const camZ = () => (player.scene === 'inside' ? (player.room && player.room.kind !== 'pal' ? shopFitZ() : zoom * INZ) : player.scene === 'dungeon' ? zoom * 1.1 : zoom);
+  const shopFitZ = () => crispZ(Math.min(zoom * INZ, vw / (SHOP_IN.w * TILE + 24), vh / (SHOP_IN.h * TILE + 70))); // 12/10 꾸미기 가게는 방 전체가 한 화면에 (위로 가도 화면이 안 밀림) · 배율은 화면 픽셀 0.5 단위로 딱 떨어지게 (1.13배처럼 어중간하면 걸을 때 픽셀이 들쭉날쭉 → 속도감 이상)
+  const crispZ = (z0) => { const f = z0 * dpr, q = Math.floor(f * 2) / 2; return (q >= f * 0.85 ? q : f) / dpr; }; // 배율을 화면 픽셀 0.5 단위로 (어중간한 배율 = 걸을 때 픽셀 들쭉날쭉)
+  const camZ = () => (player.scene === 'inside' ? (player.room && player.room.kind !== 'pal' ? shopFitZ() : zoom * INZ) : player.scene === 'dungeon' ? crispZ(zoom * 1.1) : zoom);
   let SHOP_GRID = null;
   function shopGrid() {
     if (SHOP_GRID) return SHOP_GRID; const { w, h } = SHOP_IN, g = new Uint8Array(w * h);
