@@ -1188,31 +1188,38 @@
   function invFromOld(bag, tools) { const inv = newInv(); for (const k of Object.keys(tools || {})) if (tools[k] && OLD_TOOL[k]) invAdd(inv, OLD_TOOL[k], 1); for (const [k, v] of Object.entries(bag || {})) if (v > 0) invAdd(inv, k, v); return inv; }
 
   // ---------------------------------------------------------- 수식 던전 (12/10 · REDESIGN 3-2·3-3 · QUESTIONS 12/10 답)
-  // 비석마다 지하 33×33 미로(고정). 가운데 노란 구역(7×7 + 벽 + 네 변 문) · 네 모서리 파란 자리(3×3) · 조각 줍기(M) → 수식판 → 수정 공격
-  const DG = { N: 33, ring: [12, 20], door: 16, center: 16, day: 4, hp: 500, capHp: 1200, regenPerH: 30, quietMin: 10, quietPerMin: 6,
-    yellowSec: 30, yellowHurt: 0.1, banMin: 10, bag: 6, board: 9, pieces: 40, refillMin: 3, refillN: 10, fireCd: 15, targetMin: 2,
+  // 비석마다 지하 49×49 미로(고정 · 12/10 사용자: 길 2칸 이상 · 더 크게). 가운데 노란 구역(11×11 + 벽 + 네 변 3칸 문) · 네 모서리 파란 자리(3×3) · 조각 줍기(M) → 수식판 → 수정 공격
+  const DG = { N: 49, ring: [18, 30], door: 24, center: 24, day: 4, hp: 500, capHp: 1200, regenPerH: 30, quietMin: 10, quietPerMin: 6,
+    yellowSec: 30, yellowHurt: 0.1, banMin: 10, bag: 6, board: 9, pieces: 60, refillMin: 3, refillN: 14, fireCd: 15, targetMin: 2,
     target: [10, 99], capTarget: [100, 300], exact: 100, maxDmg: 50, rareX: 1.5, crowd: [0, 0.2, 0.6, 1], alertSec: 60 };
   const DG_RARE = ['²', '√', '!', 'Σ'], DG_OPS = ['+', '−', '×', '÷'];
   const DG_SYM_NAME = { '²': '제곱', '√': '루트', '!': '팩토리얼', 'Σ': '1부터 더하기', '(': '괄호', ')': '괄호' };
   const steleCount = (lands) => (lands >= 20 ? 4 : lands >= 15 ? 3 : lands >= 10 ? 2 : lands >= 1 ? 1 : 0); // 땅 수 → 비석 수
   const dgSeed = (tid) => ((tid | 0) * 2654435761 + 20261217) >>> 0; // 비석마다 미로 고정
   // 칸 값: 0 바닥 · 1 벽 · 2 노란 구역 · 3 파란 모서리 · 4 노란 구역 문
-  function dungeonMaze(seed) {
-    const N = DG.N, g = new Uint8Array(N * N).fill(1); let a = seed >>> 0;
+  function dungeonMaze(seed) { // 길 2칸 · 벽 1칸: 큰 칸 16×16 (큰 칸 i 의 바닥 = 3i+1 ~ 3i+2) → 49×49
+    const N = DG.N, C = (N - 1) / 3, g = new Uint8Array(N * N).fill(1); let a = seed >>> 0;
     const R = () => { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
-    const [r0, r1] = DG.ring, box = (x, y) => x >= r0 && x <= r1 && y >= r0 && y <= r1, set = (x, y, v) => { g[y * N + x] = v; }, at = (x, y) => (x < 0 || y < 0 || x >= N || y >= N ? 1 : g[y * N + x]);
-    const st = [[1, 1]]; set(1, 1, 0); const D = [[2, 0], [-2, 0], [0, 2], [0, -2]];
-    while (st.length) { const [x, y] = st[st.length - 1], nb = D.map(([dx, dy]) => [x + dx, y + dy, dx, dy]).filter(([nx, ny]) => nx > 0 && ny > 0 && nx < N - 1 && ny < N - 1 && !box(nx, ny) && at(nx, ny) === 1);
-      if (!nb.length) { st.pop(); continue; } const [nx, ny, dx, dy] = nb[(R() * nb.length) | 0]; set(x + dx / 2, y + dy / 2, 0); set(nx, ny, 0); st.push([nx, ny]); }
-    for (let y = 1; y < N - 1; y++) for (let x = 1; x < N - 1; x++) { // 고리 길: 벽 몇 개를 터서 돌아가는 길을 만듦 (몰래 돌아가기 · 막기)
-      if (at(x, y) !== 1 || box(x, y) || (x % 2) === (y % 2)) continue;
-      const h = at(x - 1, y) !== 1 && at(x + 1, y) !== 1, v = at(x, y - 1) !== 1 && at(x, y + 1) !== 1; if ((h || v) && R() < 0.12) set(x, y, 0); }
+    const [r0, r1] = DG.ring, b0 = r0 / 3, b1 = r1 / 3 - 1, inBox = (i, j) => i >= b0 && i <= b1 && j >= b0 && j <= b1;
+    const set = (x, y, v) => { if (x >= 0 && y >= 0 && x < N && y < N) g[y * N + x] = v; }, at = (x, y) => (x < 0 || y < 0 || x >= N || y >= N ? 1 : g[y * N + x]);
+    const open = (i, j) => { for (let dy = 1; dy <= 2; dy++) for (let dx = 1; dx <= 2; dx++) set(3 * i + dx, 3 * j + dy, 0); };
+    const link = (i, j, di, dj) => { if (di) { const x = 3 * Math.max(i, i + di); set(x, 3 * j + 1, 0); set(x, 3 * j + 2, 0); } else { const y = 3 * Math.max(j, j + dj); set(3 * i + 1, y, 0); set(3 * i + 2, y, 0); } }; // 두 큰 칸 사이 벽 2칸 터기
+    const D4 = [[1, 0], [-1, 0], [0, 1], [0, -1]], seen = new Uint8Array(C * C), st = [[0, 0]]; seen[0] = 1; open(0, 0);
+    while (st.length) { const [i, j] = st[st.length - 1], nb = D4.map(([di, dj]) => [i + di, j + dj, di, dj]).filter(([ni, nj]) => ni >= 0 && nj >= 0 && ni < C && nj < C && !inBox(ni, nj) && !seen[nj * C + ni]);
+      if (!nb.length) { st.pop(); continue; } const [ni, nj, di, dj] = nb[(R() * nb.length) | 0]; link(i, j, di, dj); open(ni, nj); seen[nj * C + ni] = 1; st.push([ni, nj]); }
+    for (let j = 0; j < C; j++) for (let i = 0; i < C; i++) { if (inBox(i, j)) continue; // 고리 길: 벽 몇 개를 더 터서 돌아가는 길 (몰래 돌아가기 · 막기)
+      for (const [di, dj] of [[1, 0], [0, 1]]) { const ni = i + di, nj = j + dj; if (ni >= C || nj >= C || inBox(ni, nj)) continue; const wx = di ? 3 * ni : 3 * i + 1, wy = di ? 3 * j + 1 : 3 * nj; if (at(wx, wy) === 1 && R() < 0.1) link(i, j, di, dj); } }
     for (let y = r0; y <= r1; y++) for (let x = r0; x <= r1; x++) set(x, y, x === r0 || x === r1 || y === r0 || y === r1 ? 1 : 2);
-    const d = DG.door; for (const [x, y, ox, oy] of [[d, r0, d, r0 - 1], [d, r1, d, r1 + 1], [r0, d, r0 - 1, d], [r1, d, r1 + 1, d]]) { set(x, y, 4); set(ox, oy, 0); }
+    const d = DG.door; // 문: 네 변 가운데 3칸 · 문 밖 2줄은 앞마당 (양옆 길과 이어짐)
+    for (let k = -1; k <= 1; k++) { set(d + k, r0, 4); set(d + k, r1, 4); set(r0, d + k, 4); set(r1, d + k, 4); }
+    for (let k = -2; k <= 2; k++) for (let q = 1; q <= 2; q++) { set(d + k, r0 - q, 0); set(d + k, r1 + q, 0); set(r0 - q, d + k, 0); set(r1 + q, d + k, 0); }
     const corners = [[2, 2], [N - 3, 2], [2, N - 3], [N - 3, N - 3]];
     for (const [cx, cy] of corners) for (let y = cy - 1; y <= cy + 1; y++) for (let x = cx - 1; x <= cx + 1; x++) set(x, y, 3);
     const dead = [], floor = [];
-    for (let y = 1; y < N - 1; y++) for (let x = 1; x < N - 1; x++) { if (at(x, y) !== 0) continue; floor.push([x, y]); if (x % 2 && y % 2 && [[1, 0], [-1, 0], [0, 1], [0, -1]].filter(([dx, dy]) => at(x + dx, y + dy) !== 1).length === 1) dead.push([x, y]); }
+    for (let y = 1; y < N - 1; y++) for (let x = 1; x < N - 1; x++) if (at(x, y) === 0) floor.push([x, y]);
+    for (let j = 0; j < C; j++) for (let i = 0; i < C; i++) { if (inBox(i, j)) continue; // 막다른 길 = 열린 쪽이 하나뿐인 큰 칸 (귀한 기호 자리)
+      const ex = D4.filter(([di, dj]) => at(di ? 3 * (di > 0 ? i + 1 : i) : 3 * i + 1, dj ? 3 * (dj > 0 ? j + 1 : j) : 3 * j + 1) !== 1).length;
+      if (ex === 1 && at(3 * i + 1, 3 * j + 1) === 0) dead.push([3 * i + 1 + ((i + j) & 1), 3 * j + 1 + (i & 1)]); }
     return { N, g, corners, dead, floor, center: [DG.center, DG.center], ladder: [r0 + 1, r0 + 1] };
   }
   const dgCell = (M, x, y) => (x < 0 || y < 0 || x >= M.N || y >= M.N ? 1 : M.g[y * M.N + x]);

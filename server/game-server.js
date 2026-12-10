@@ -316,7 +316,7 @@ function hurt(att, t, dmg, crit, howO) {
 setInterval(() => { // 부활 · 체력 회복 · 떨어진 물건 사라짐
   const t0 = now();
   for (const o of online.values()) {
-    if (o.deadUntil && o.deadUntil <= t0) { o.deadUntil = 0; o.acc.hp = NUM.pvp.hp; o.invUntil = t0 + NUM.pvp.invMs; placeAt(o, capitalPos(o.acc, o.token) || spawnPos(o.token)); send(o.ws, { t: 'hp', id: o.id, hp: o.acc.hp, respawn: true }); areaSend(o, { t: 'hp', id: o.id, hp: o.acc.hp }); }
+    if (o.deadUntil && o.deadUntil <= t0) { o.deadUntil = 0; if (o.scene === 'dungeon') { o.dgFrom = o.acc.dgFrom = null; o.fbag = []; o.dgInY = false; } o.acc.hp = NUM.pvp.hp; o.invUntil = t0 + NUM.pvp.invMs; placeAt(o, capitalPos(o.acc, o.token) || spawnPos(o.token)); send(o.ws, { t: 'hp', id: o.id, hp: o.acc.hp, respawn: true }); areaSend(o, { t: 'hp', id: o.id, hp: o.acc.hp }); }
     else if (!o.deadUntil && (o.acc.hp ?? NUM.pvp.hp) < NUM.pvp.hp && t0 - (o.lastHurt || 0) > NUM.pvp.regenAfterMs) { o.acc.hp = Math.min(NUM.pvp.hp, (o.acc.hp ?? NUM.pvp.hp) + NUM.pvp.regen); send(o.ws, { t: 'hp', id: o.id, hp: o.acc.hp }); }
   }
   for (const [id, L] of LOOT) if (L.exp < t0) { LOOT.delete(id); for (const o of online.values()) if (o.scene === 'ground') send(o.ws, { t: 'lootGone', id }); }
@@ -409,7 +409,7 @@ function portalOf(n) { return n && world.t[n.capital] ? (n.portalPos || MPRules.
 function storageOf(n) { return n && world.t[n.capital] ? (n.storePos || storageSpot(world.t[n.capital], tileAt)) : null; }
 // 저장소 입구 전부 (수도 옆 본 저장소 + 빼앗은 땅·옛 수도에 남은 입구). 재료는 하나로 통합
 function storesOf(n) { if (!n || n.dead) return []; const main = storageOf(n); return (main ? [main] : []).concat((n.extraStores || []).filter((p) => world.ownerOf(terrAtTile(p[0], p[1])) === n.id)); }
-const pubNations = () => { const o = world.publicNations(); for (const n of world.alive()) if (o[n.id]) o[n.id].stores = storesOf(n); return o; };
+const pubNations = () => { const o = world.publicNations(); for (const n of world.alive()) if (o[n.id]) { o[n.id].stores = storesOf(n); o[n.id].steles = stelesOf(n.id).map((t) => [t, Math.round(dgHp(t)), dgMax(t)]); } return o; }; // steles: 비석 [땅, 수정 체력, 최대] (밖에서 E 안내)
 const nearStore = (s, n, r = 2) => storesOf(n).some((p) => nextTo(s, p[0], p[1], r));
 // 금광 위치: 옮겼으면 그 자리, 아니면 기본 자리
 const MINE_DEF = {};
@@ -818,10 +818,9 @@ wss.on('connection', (ws) => {
         if (!n) return send(ws, { t: 'err', text: '나라가 있어야 퍼즐 보상을 받을 수 있어요' });
         const own = world.ownerOf(t.id);
         if (world.s.gone[t.id]) return send(ws, { t: 'err', text: '균열에 삼켜진 땅이에요' });
-        if (own === n.id && crystalHp(t.id) >= crystalMax(t.id)) return send(ws, { t: 'err', text: '우리 수정 꽉 참 · 깎였을 때 ➔ 문제 풀기 = 고치기' });
-        if (own && own !== n.id) { const C = NUM.crystal; // 다른 나라 수정 공격 (임시: 퍼즐 · 나중에 수식 던전)
-          if (gameClock().day < C.day) return send(ws, { t: 'err', text: `${C.day}일차부터 다른 나라 수정을 공격할 수 있어요` });
-          if (world.allyOf(n.id).includes(own)) return send(ws, { t: 'err', text: '동맹국 수정은 공격할 수 없어요' }); }
+        if (own && own !== n.id) return send(ws, { t: 'err', text: '다른 나라 땅 ➔ 비석 던전에서 수식으로 공격 (비석 가까이 E)' }); // 옛 퍼즐 공격은 던전으로 바뀜
+        if (own === n.id && !stelesOf(n.id).includes(t.id)) return send(ws, { t: 'err', text: '비석이 아닌 제단 ➔ 고칠 수정 없음' });
+        if (own === n.id && dgHp(t.id) >= dgMax(t.id)) return send(ws, { t: 'err', text: '우리 수정 꽉 참 · 깎였을 때 ➔ 문제 풀기 = 고치기' });
         if (!own && !world.touches(n.id, t.id)) return send(ws, { t: 'err', text: '우리 땅과 붙어 있어야 점령할 수 있어요' });
         world.refreshActions(n, actionDayKey());
         if (!own) { const blk = world.claimBlock(n, gameClock().day, actionDayKey()); if (blk) return send(ws, { t: 'err', text: blk }); }
@@ -848,8 +847,8 @@ wss.on('connection', (ws) => {
         stat(s.acc, 'puzzles');
         if (P.mode === 'repair') { const own3 = world.ownerOf(P.terr); if (own3 !== n.id) return send(ws, { t: 'answer', id: P.id, correct: true, done: true, text: '정답! 그런데 이미 우리 땅이 아니에요' }); // 우리 수정 고치기
           stat(s.acc, 'repairs'); contrib(s.acc, n.id, MPRules.CONTRIB.repair);
-          world.s.chp = world.s.chp || {}; const hp2 = Math.min(crystalMax(P.terr), crystalHp(P.terr) + NUM.crystal.repair); if (hp2 >= crystalMax(P.terr)) delete world.s.chp[P.terr]; else world.s.chp[P.terr] = hp2; dirty = true; sendChp(P.terr);
-          return send(ws, { t: 'answer', id: P.id, correct: true, done: true, text: `정답! 수정을 +${NUM.crystal.repair} 고쳤어요 · ${Math.round(hp2)}/${crystalMax(P.terr)}` }); }
+          world.s.dgh = world.s.dgh || {}; const mx = dgMax(P.terr), hp2 = Math.min(mx, dgHp(P.terr) + NUM.crystal.repair); if (hp2 >= mx) delete world.s.dgh[P.terr]; else world.s.dgh[P.terr] = hp2; dirty = true; dghAll(P.terr); dgSend(P.terr, { t: 'dgHp', hp: Math.round(hp2), max: mx }); // 비석 던전 수정을 고침
+          return send(ws, { t: 'answer', id: P.id, correct: true, done: true, text: `정답! 수정을 +${NUM.crystal.repair} 고쳤어요 · ${Math.round(hp2)}/${mx}` }); }
         if (P.mode === 'crystal') { const own2 = world.ownerOf(P.terr);
           if (!own2 || own2 === n.id) { n.actions += 1; sendViews([n.id]); return send(ws, { t: 'answer', id: P.id, correct: true, done: true, text: '정답! 그새 주인이 바뀜 ➔ 행동력 1 돌려받음' }); }
           return send(ws, { t: 'answer', id: P.id, correct: true, done: true, text: hitCrystal(P.terr, n, NUM.crystal.dmg[P.kind] || 40, s) }); }
@@ -1467,7 +1466,7 @@ wss.on('connection', (ws) => {
           const hp = dgHp(D.tid) - dm.dmg; stat(s.acc, 'crystalHits');
           for (const tk of who) { const o = [...online.values()].find((q) => q.token === tk), acc = state.accounts[tk]; if (!acc) continue; stat(acc, 'crystalDmg', Math.round(dm.dmg / who.length)); contrib(acc, n.id, (dm.dmg / who.length) * MPRules.CONTRIB.crystalDmg); if (dm.exact) stat(acc, 'dgExact'); if (o) send(o.ws, { t: 'dgBag', bag: o.fbag || [] }); }
           const shot = { t: 'dgShot', by: s.acc.name, nation: n.name, toks, v: r.v, dmg: dm.dmg, exact: dm.exact, people: who.length, crowd: dm.crowd, rare: !!r.rare };
-          if (hp > 0) { world.s.dgh[D.tid] = hp; if (dm.exact) dgTarget(D); dgSend(D.tid, Object.assign(shot, { hp: Math.round(hp), max: dgMax(D.tid), target: D.target, targetLeft: Math.round((D.targetAt + DG.targetMin * 60e3 - now()) / 1000) })); dirty = true;
+          if (hp > 0) { world.s.dgh[D.tid] = hp; dghAll(D.tid); if (dm.exact) dgTarget(D); dgSend(D.tid, Object.assign(shot, { hp: Math.round(hp), max: dgMax(D.tid), target: D.target, targetLeft: Math.round((D.targetAt + DG.targetMin * 60e3 - now()) / 1000) })); dirty = true;
             const own = world.ownerOf(D.tid); if (now() - (D.alert['hit' + n.id] || 0) > DG.alertSec * 1000) { D.alert['hit' + n.id] = now(); notifyNation(own, `⚠ ${n.name}이(가) ${world.t[D.tid].name} 비석 수정을 공격 중! ${Math.round(hp)}/${dgMax(D.tid)}`); } }
           else { dgSend(D.tid, Object.assign(shot, { hp: 0, max: dgMax(D.tid), broke: true })); const text = dgBreak(D, n, s); send(ws, { t: 'toast', text }); return; }
         }
@@ -1805,7 +1804,7 @@ function breakCrystal(tid, A) {
   dirty = true; broadcastOwners(); sendViews([A.id]); return text;
 }
 setInterval(() => { const c = world.s.chp; if (!c) return; for (const k of Object.keys(c)) { const max = crystalMax(+k); c[k] += NUM.crystal.regenPerH / 60; if (!world.ownerOf(+k) || c[k] >= max) { delete c[k]; sendChp(+k); } else if (Math.round(c[k]) % 5 === 0) sendChp(+k); } dirty = true; }, 60e3); // 수정은 1시간에 20씩 회복
-// ---- 수식 던전 (12/10): 비석마다 지하 33×33 미로 · 조각 줍기(M) → 노란 구역 수식판 → 수정 공격 (REDESIGN 3-2·3-3 · QUESTIONS 12/10)
+// ---- 수식 던전 (12/10): 비석마다 지하 49×49 미로(길 2칸 · 지도 없음) · 조각 줍기(M) → 노란 구역 수식판 → 수정 공격 (REDESIGN 3-2·3-3 · QUESTIONS 12/10)
 //  - 비석 = 수도 + 땅 10·15·20곳마다 1개 (수도에서 가장 먼 우리 땅 제단, 서로 멀리). 수도 비석은 다른 비석이 다 깨진 뒤에 열림
 //  - 수정이 깨지면: 가장 나중에 먹은 땅 5곳 → 공격한 나라 (수도 비석이면 남은 땅 전부 + 나라 무너짐)
 const DG = MPRules.DG, DGI = new Map(); // 비석 영토 번호 → { M 미로, pieces 조각, boards 나라별 수식판, target 목표 수 }
@@ -1818,6 +1817,7 @@ function stelesOf(nid) {
 }
 const dgMax = (tid) => { const N = world.nation(world.ownerOf(tid)); return N && N.capital === tid ? DG.capHp : DG.hp; };
 const dgHp = (tid) => { const h = (world.s.dgh = world.s.dgh || {}); return h[tid] ?? dgMax(tid); };
+function dghAll(tid) { const nid = world.ownerOf(tid); if (!nid) return; const msg = JSON.stringify({ t: 'dgh', nid, terr: tid, hp: Math.round(dgHp(tid)), max: dgMax(tid) }); for (const o of online.values()) if (o.ws.readyState === 1 && o.scene !== 'dungeon') o.ws.send(msg); } // 밖에 있는 사람: 비석 수정 체력
 const dgSide = (s, tid) => { const own = world.ownerOf(tid), n = world.nationOfPlayer(s.token); if (!n) return null; return n.id === own || world.allyOf(own).includes(n.id) ? 'def' : 'att'; };
 const DG_COMMON = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0', '1', '2', '3', '4', '5', '6', '7', '8', '9', '2', '3', '5', '+', '+', '+', '−', '−', '×', '×', '×', '÷', '(', ')'];
 function dgTarget(D) { const N = world.nation(world.ownerOf(D.tid)), [a, b] = N && N.capital === D.tid ? DG.capTarget : DG.target; D.target = a + Math.floor(Math.random() * (b - a + 1)); D.targetAt = now(); }
@@ -1889,7 +1889,7 @@ setInterval(() => { // 1초마다: 노란 구역 30초 (공격팀) · 목표 수
   for (const o of online.values()) {
     if (o.scene !== 'dungeon' || o.x == null || (o.deadUntil || 0) > t0) continue; const D = DGI.get(dgTid(o.room)); if (!D) continue;
     const inY = MPRules.dgYellow(D.M, o.x, o.y), side = dgSide(o, D.tid);
-    if (inY !== !!o.dgInY) { o.dgInY = inY; o.dgYAt = t0; if (!inY) dgReturnBoard(D, o); send(o.ws, { t: 'dgZone', in: inY, left: inY && side === 'att' ? DG.yellowSec : 0 }); }
+    if (inY !== !!o.dgInY) { o.dgInY = inY; o.dgYAt = t0; if (!inY) dgReturnBoard(D, o); send(o.ws, { t: 'dgZone', in: inY, left: inY && side === 'att' ? DG.yellowSec : 0 }); if (inY && side === 'att') { const an = world.nationOfPlayer(o.token); if (an) dgBoardSend(D, an.id); } }
     if (inY && side === 'att' && t0 - o.dgYAt > DG.yellowSec * 1000) { // 오래 있으면 파란 모서리로 튕김 · HP −10%
       dgReturnBoard(D, o); const c = D.M.corners[Math.floor(Math.random() * 4)]; o.acc.hp = Math.max(1, Math.round((o.acc.hp ?? NUM.pvp.hp) - NUM.pvp.hp * DG.yellowHurt)); o.lastHurt = t0;
       placeAt(o, { x: c[0] * 32 + 16, y: c[1] * 32 + 16, scene: 'dungeon', room: o.room }); o.dgInY = false; send(o.ws, { t: 'hp', id: o.id, hp: o.acc.hp });

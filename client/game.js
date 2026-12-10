@@ -1868,7 +1868,7 @@
     const pv = ctx.imageSmoothingEnabled; ctx.imageSmoothingEnabled = false; ctx.drawImage(P.off, ox, oy, fw * FXK, fh * FXK); ctx.imageSmoothingEnabled = pv;
   }
   const amDead = () => performance.now() < PV.deadUntil;
-  function canAttack() { return MPRules.NUM.pvp.on && ONLINE && netOn && player.scene === 'ground' && !amDead() && !(jailUntil > Date.now()) && !build.on && $('talk').hidden && !FISHING.on && !document.querySelector('.modalbox:not([hidden]), #closet:not([hidden])'); }
+  function canAttack() { return ((MPRules.NUM.pvp.on && player.scene === 'ground') || (player.scene === 'dungeon' && !dgInY())) && ONLINE && netOn && !amDead() && !(jailUntil > Date.now()) && !build.on && $('talk').hidden && !FISHING.on && !document.querySelector('.modalbox:not([hidden]), #closet:not([hidden])'); }
   let LAST_WEAPON = null;
   function swapWeapon() { // 주먹 ↔ 무기 (여러 개면 차례로)
     if (!ONLINE || !netOn) return; const owned = Object.keys(MY_WEAPONS || {}); if (!owned.length) { toast(`무기 없음 ➔ ${MPRules.NUM.weaponDay}일차~ 하늘 무기 상점`); return; }
@@ -1887,8 +1887,8 @@
   }
   const atkCharge = () => ATK.down ? Math.min(1, (performance.now() - ATK.t0) / 550) : -1;
   // 무기 그리기 (공격 순간 휘두름 · 차징 중엔 뒤로 젖힘)
-  function drawWeaponOn(g, o, w, t) { if (!MPRules.NUM.pvp.on) return; // 싸우기 꺼 두면 손에 무기 안 보임
-    const S = TOOL[WPN_SPR[w]]; if (!S || player.scene !== 'ground') return;
+  function drawWeaponOn(g, o, w, t) { if (!MPRules.NUM.pvp.on && player.scene !== 'dungeon') return; // 싸우기 꺼 두면 손에 무기 안 보임
+    const S = TOOL[WPN_SPR[w]]; if (!S || (player.scene !== 'ground' && player.scene !== 'dungeon')) return;
     const face = o.face | 0, side = face === 2 ? -1 : 1, up = face === 1, down = face === 0;
     const swing = o.swing ? (performance.now() - o.swing) / 1000 : 9, chg = o === player ? atkCharge() : -1;
     if (w === 'fist') { // 맨주먹: 평소엔 안 보이고, 칠 때 주먹이 앞으로 쭉 (차징이면 더 크게)
@@ -3105,11 +3105,198 @@
     moodGrade();
     if (player.y > 10 * TILE) { ctx.font = `700 12px ${PFONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = 'rgba(43,35,64,0.75)'; ctx.fillRect(9 * TILE - 40, RH + 14, 80, 18); ctx.fillStyle = '#fff8e0'; ctx.fillText('▼ 나가기', 9 * TILE, RH + 23); }
   }
+  // ------------------------------------------------------------ 수식 던전 (장면 'dungeon', 방 'dg<땅 번호>') · 서버가 넣고(dgEnter) 빼 줌(dgLeave)
+  // 미로 49×49 (길 2칸) = rules.js dungeonMaze (비석마다 고정): 0 바닥 · 1 벽 · 2 노란 구역 · 3 파란 모서리 · 4 노란 구역 문
+  // 지하는 어두움 (좀비고 느낌): 내 둘레 횃불 · 벽 횃불 · 노란 구역 · 파란 모서리 · 수정 · 조각만 빛남. 그림은 모두 코드 (닌자 어드벤처 돌 색)
+  const DGS = { tid: -1, name: '', nation: '', color: '#9b7cff', cap: false, hp: 0, max: 1, target: 0, tEnd: 0, pieces: new Map(), bag: [], bagMax: 6, side: null, ySec: 30, inY: false, yEnd: 0, board: null, fx: [], hitAt: 0, fireAt: 0, hudSig: '' };
+  const DGC = new Map(); // 땅 번호 → { M, cv, torches } (미로 그림은 한 번만)
+  function dgArt(tid) {
+    let A = DGC.get(tid); if (A) return A;
+    const M = MPRules.dungeonMaze(MPRules.dgSeed(tid)), N = M.N, cv = document.createElement('canvas'); cv.width = cv.height = N * TILE;
+    const g = cv.getContext('2d'), at = (x, y) => MPRules.dgCell(M, x, y), wall = (x, y) => at(x, y) === 1, R = (c, x, y, w, h) => { g.fillStyle = c; g.fillRect(x, y, w, h); }, torches = [];
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+      const v = at(x, y), X = x * TILE, Y = y * TILE, h = hash(x, y, tid);
+      if (v === 1) continue;
+      if (v === 2 || v === 4) { // 노란 구역: 금빛 돌판 (체크무늬)
+        R((x + y) % 2 ? '#7e6128' : '#937130', X, Y, TILE, TILE); R('#b08a3c', X, Y, TILE, 2); R('#b08a3c', X, Y, 2, TILE); R('#4f3a14', X, Y + TILE - 2, TILE, 2); R('#4f3a14', X + TILE - 2, Y, 2, TILE);
+        if (h < 0.25) R('#5e4618', X + 6 + (((h * 97) | 0) % 16), Y + 12, 6, 2);
+        if (v === 4) { R('#3b2a10', X, Y + 13, TILE, 6); R('#c9a24a', X, Y + 14, TILE, 2); for (let k = 2; k < TILE; k += 8) R('#ffd76a', X + k, Y + 14, 3, 2); } // 문턱
+      } else if (v === 3) { // 파란 모서리 (공격하는 나라가 들어오는 곳)
+        R((x + y) % 2 ? '#283d68' : '#2f4878', X, Y, TILE, TILE); R('#4766a0', X, Y, TILE, 2); R('#4766a0', X, Y, 2, TILE); R('#17233f', X, Y + TILE - 2, TILE, 2); R('#17233f', X + TILE - 2, Y, 2, TILE);
+      } else { // 돌바닥: 엇갈린 판석 + 금 · 이끼 · 뼛조각
+        R(h < 0.5 ? '#393844' : h < 0.8 ? '#35343f' : '#3e3c49', X, Y, TILE, TILE);
+        R('#28272f', X, Y + 15, TILE, 2); R('#28272f', X + (y % 2 ? 9 : 21), Y, 2, 15); R('#28272f', X + (y % 2 ? 25 : 5), Y + 17, 2, 15); R('#46444f', X, Y, TILE, 1);
+        if (h > 0.9) { R('#2b4a3b', X + 4, Y + 21, 7, 3); R('#3f6a52', X + 5, Y + 21, 3, 1); }
+        else if (h < 0.07) { R('#24232b', X + 12, Y + 5, 2, 7); R('#24232b', X + 14, Y + 11, 6, 2); R('#24232b', X + 19, Y + 12, 2, 3); }
+        else if (h > 0.84) { R('#cfc6b4', X + 20, Y + 24, 4, 2); R('#cfc6b4', X + 23, Y + 23, 2, 1); R('#cfc6b4', X + 19, Y + 26, 2, 1); }
+      }
+      if (wall(x, y - 1)) { const gr = g.createLinearGradient(0, Y, 0, Y + 14); gr.addColorStop(0, 'rgba(6,4,12,0.6)'); gr.addColorStop(1, 'rgba(6,4,12,0)'); g.fillStyle = gr; g.fillRect(X, Y, TILE, 14); } // 벽 아래 그림자
+      if (wall(x - 1, y)) R('rgba(6,4,12,0.32)', X, Y, 5, TILE);
+    }
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { if (!wall(x, y)) continue;
+      const X = x * TILE, Y = y * TILE, face = y < N - 1 && !wall(x, y + 1), top = face ? 14 : TILE;
+      R('#1c1a24', X, Y, TILE, top); // 벽 윗면 (어둡게)
+      if (hash(x, y, tid + 3) < 0.3) R('#23212c', X + 6 + ((hash(x, y, 9) * 14) | 0), Y + 4, 6, 4);
+      if (y > 0 && !wall(x, y - 1)) R('#57536a', X, Y, TILE, 2); // 바닥과 닿는 테두리
+      if (x > 0 && !wall(x - 1, y)) R('#4a4759', X, Y, 2, top);
+      if (x < N - 1 && !wall(x + 1, y)) R('#3a3848', X + TILE - 2, Y, 2, top);
+      if (face) { // 앞면 벽돌
+        R('#0e0c14', X, Y + 14, TILE, 2); R('#4a4d5c', X, Y + 16, TILE, 16); R('#5f6274', X, Y + 16, TILE, 1);
+        R('#33353f', X, Y + 23, TILE, 1); R('#33353f', X + (x % 2 ? 9 : 22), Y + 16, 1, 7); R('#33353f', X + (x % 2 ? 25 : 4), Y + 24, 1, 7); R('#26272f', X, Y + 30, TILE, 2);
+        if (hash(x, y, tid + 7) < 0.09) torches.push([X + 16, Y + 22]);
+      }
+    }
+    for (const [lx, ly] of [...M.corners, M.ladder]) { const X = lx * TILE + 8, Y = ly * TILE - 10; // 사다리 (밖으로 나가는 곳)
+      R('rgba(6,4,12,0.35)', X - 2, ly * TILE + 26, 20, 5);
+      R('#141b1b', X - 1, Y - 2, 4, 40); R('#141b1b', X + 13, Y - 2, 4, 40); R('#8a5a32', X, Y, 2, 36); R('#8a5a32', X + 14, Y, 2, 36); R('#c08a52', X, Y, 1, 36); R('#c08a52', X + 14, Y, 1, 36);
+      for (let k = 0; k < 5; k++) { R('#141b1b', X, Y + 3 + k * 7, 16, 4); R('#b07a46', X + 1, Y + 4 + k * 7, 14, 2); } }
+    A = { M, cv, torches }; DGC.set(tid, A); return A;
+  }
+  function dungeonRoom(tid) {
+    const A = dgArt(tid), M = A.M, grid = new Uint8Array(M.g); for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) grid[(M.center[1] + dy) * M.N + M.center[0] + dx] = 1; // 수정 제단 3×3은 못 지나감
+    return { id: 'dg' + tid, tid, kind: 'dg', inside: true, name: '비석 던전', w: M.N, h: M.N, grid, M, cv: A.cv, torches: A.torches, doors: [], sprites: [] };
+  }
+  const dgInY = () => !!(player.scene === 'dungeon' && player.room && player.room.M && MPRules.dgYellow(player.room.M, player.x, player.y));
+  const dgHex = (c) => (/^#[0-9a-f]{6}$/i.test(c || '') ? c : '#9b7cff');
+  function dgMix(c, k) { const n = parseInt(c.slice(1), 16), r = (n >> 16) & 255, gg = (n >> 8) & 255, b = n & 255; return `rgb(${(r + (255 - r) * k) | 0},${(gg + (255 - gg) * k) | 0},${(b + (255 - b) * k) | 0})`; }
+  function dgTorch(g, X, Y, t, i) { // 벽 횃불
+    g.fillStyle = '#141b1b'; g.fillRect(X - 3, Y - 2, 6, 9); g.fillStyle = '#6b4a2a'; g.fillRect(X - 2, Y - 1, 4, 7); g.fillStyle = '#9a6a3a'; g.fillRect(X - 2, Y - 1, 1, 7);
+    pxFire(g, X, Y - 1, 1.2, 4, 2, t, 80 + i); addLight(g, X, Y - 8, 'd_torch', { r: 130 });
+  }
+  function dgCrystal(g, X, Y, t) { // 노란 구역 가운데: 3×3 돌 제단 + 떠 있는 큰 수정 (나라 색) · X,Y = 제단 앞 아래
+    const col = dgHex(DGS.color), k = DGS.max ? Math.max(0, DGS.hp / DGS.max) : 1, hit = performance.now() - DGS.hitAt < 160, R = (c, x, y, w, h) => { g.fillStyle = c; g.fillRect(x, y, w, h); };
+    const x0 = X - 48, y0 = Y - 96; // 제단 3×3칸
+    g.fillStyle = 'rgba(6,4,12,0.5)'; g.fillRect(x0 - 4, Y - 6, 104, 10);
+    R('#141b1b', x0, y0 + 8, 96, 88); R('#5b586b', x0 + 2, y0 + 10, 92, 70); R('#77748a', x0 + 2, y0 + 10, 92, 2); // 윗면
+    for (let r = 0; r < 4; r++) for (let c2 = 0; c2 < 4; c2++) R((r + c2) % 2 ? '#625f74' : '#57546a', x0 + 6 + c2 * 21, y0 + 14 + r * 15, 20, 14); // 판석
+    R('#c9a24a', x0 + 4, y0 + 12, 88, 2); R('#c9a24a', x0 + 4, y0 + 76, 88, 2); R('#c9a24a', x0 + 4, y0 + 12, 2, 66); R('#c9a24a', x0 + 90, y0 + 12, 2, 66); // 금 테
+    R('#3f3d4c', x0 + 2, y0 + 80, 92, 14); R('#2f2d3a', x0 + 2, y0 + 92, 92, 2); for (let i = 0; i < 6; i++) R(i % 2 ? '#ffd76a' : '#a8823a', x0 + 10 + i * 14, y0 + 85, 6, 4); // 앞면 룬
+    const glow = 0.35 + Math.sin(t * 3) * 0.15; R(`rgba(255,215,106,${glow})`, X - 22, y0 + 38, 44, 2); R(`rgba(255,215,106,${glow})`, X - 1, y0 + 26, 2, 30); // 바닥 빛줄
+    const bob = Math.sin(t * 2), u = 3, H = 34, W = 12, by = Math.round(y0 - 72 + bob * 5), L = dgMix(col, 0.5), D = palDark(col, 0.55); // u = 수정 픽셀 크기 (12/10: 큰 방에 맞게 크게)
+    g.fillStyle = `rgba(6,4,12,${0.3 - bob * 0.05})`; ell(g, X, y0 + 46, 30 - bob * 3, 8); // 떠 있는 그림자
+    R('#141b1b', X - u, by - u, 2 * u, u);
+    for (let r = 0; r < H; r++) { const hw = r < 21 ? Math.round(1 + r * (W - 1) / 20) : Math.round(W - (r - 20) * W / 13); if (hw <= 0) continue; const yy = by + r * u;
+      R('#141b1b', X - hw * u - u, yy, hw * 2 * u + 2 * u, u); R(L, X - hw * u, yy, hw * u, u); R(D, X, yy, hw * u, u); if (hw > 3) { R(col, X - 2 * u, yy, 4 * u, u); R(dgMix(col, 0.25), X - hw * u + 2 * u, yy, u, u); }
+      if (hit) R('rgba(255,255,255,0.75)', X - hw * u, yy, hw * 2 * u, u); }
+    R('#141b1b', X - u, by + H * u - u, 2 * u, u);
+    R('rgba(255,255,255,0.9)', X - 18, by + 27, 3, 15); R('rgba(255,255,255,0.9)', X - 15, by + 21, 3, 6); R('rgba(255,255,255,0.6)', X + 12, by + 45, 3, 9); // 반짝
+    if (k < 0.67) { for (const [a, b2] of [[-9, 30], [-6, 36], [-9, 42], [-12, 48], [-9, 54]]) R('#141b1b', X + a, by + b2, 3, 6); } // 금 (체력 ⅔ 아래)
+    if (k < 0.34) { for (const [a, b2] of [[12, 45], [9, 51], [15, 57], [9, 63], [3, 69], [-18, 60], [-21, 66]]) R('#141b1b', X + a, by + b2, 3, 6); }
+    for (let i = 0; i < 6; i++) { const a = t * 1.4 + i * Math.PI / 3, rx = Math.cos(a) * 50, ry = Math.sin(a) * 14; R(i % 2 ? '#ffffff' : L, Math.round(X + rx), Math.round(by + 54 + ry), 3, 3); }
+    addLight(g, X, by + 51, 'candles', { c: col, r: 280, a: 1, flick: 0.03 });
+    if (DGS.max) { const w = 96, x = X - w / 2, y = by - 20; R('#141b1b', x - 2, y - 2, w + 4, 10); R('#3a1a24', x, y, w, 6); R(k > 0.5 ? '#7be08a' : k > 0.25 ? '#ffd34d' : '#ff5a5a', x, y, Math.round(w * k), 6); R('rgba(255,255,255,0.35)', x, y, Math.round(w * k), 1); }
+  }
+  function dgPiece(g, p, t) { // 바닥 수식 조각 (숫자 = 종이색 · 기호 = 하늘색 · 귀한 기호 = 금색)
+    const off = ((p.id * 7919) % 13) - 6, X = p.x * TILE + 16 + off, base = p.y * TILE + 26, Y = Math.round(base - 14 + Math.sin(t * 3 + p.id) * 2), s = p.s, rare = MPRules.DG_RARE.includes(s), op = !/^[0-9]$/.test(s);
+    g.fillStyle = 'rgba(6,4,12,0.4)'; ell(g, X, base, 9, 3);
+    g.fillStyle = '#141b1b'; g.fillRect(X - 11, Y - 11, 22, 22);
+    g.fillStyle = rare ? '#ffcf4a' : op ? '#a9b8e0' : '#e6dcc4'; g.fillRect(X - 9, Y - 9, 18, 18);
+    g.fillStyle = rare ? '#fff0a8' : op ? '#d4def6' : '#fff6e2'; g.fillRect(X - 9, Y - 9, 18, 2); g.fillStyle = rare ? '#c98a1e' : op ? '#7584ad' : '#b8a888'; g.fillRect(X - 9, Y + 7, 18, 2);
+    g.font = `800 15px ${PFONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = rare ? '#5a2a00' : '#2b2340'; g.fillText(s, X, Y + 1);
+    if (rare) { if (Math.sin(t * 4 + p.id) > 0.6) { g.fillStyle = '#ffffff'; g.fillRect(X + 7, Y - 13, 2, 2); g.fillRect(X - 12, Y + 6, 2, 2); } addLight(g, X, Y, 'candles', { r: 64, a: 0.85, c: '#ffd76a' }); }
+    else addLight(g, X, Y, 'candles', { r: 40, a: 0.6, c: op ? '#b8c8ff' : '#fff0d0' });
+  }
+  function drawDungeon(t) {
+    const R = player.room, M = R.M, RW = M.N * TILE;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.fillStyle = '#06050b'; ctx.fillRect(0, 0, vw, vh);
+    const z = camZ(), sw = vw / z, sh = vh / z;
+    const camX = Math.round(RW + 96 <= sw ? RW / 2 - sw / 2 : Math.max(-48, Math.min(RW + 48 - sw, player.x - sw / 2)));
+    const camY = Math.round(RW + 96 <= sh ? RW / 2 - sh / 2 : Math.max(-48, Math.min(RW + 48 - sh, player.y - 24 - sh / 2)));
+    ctx.setTransform(dpr * z, 0, 0, dpr * z, -camX * dpr * z, -camY * dpr * z); skyCam.x = camX; skyCam.y = camY;
+    const x0 = camX - 64, x1 = camX + sw + 64, y0 = camY - 64, y1 = camY + sh + 96, inV = (x, y) => x > x0 && x < x1 && y > y0 && y < y1;
+    const pv = ctx.imageSmoothingEnabled; ctx.imageSmoothingEnabled = false; ctx.drawImage(R.cv, 0, 0); ctx.imageSmoothingEnabled = pv;
+    const [r0, r1] = MPRules.DG.ring, c = (r0 + r1 + 1) / 2 * TILE;
+    addLight(ctx, c, c, 'candles', { r: 300, a: 0.85, c: '#ffcf6a', flick: 0.02 }); // 노란 구역
+    for (const [cx, cy] of M.corners) addLight(ctx, cx * TILE + 16, cy * TILE + 16, 'candles', { r: 130, a: 0.85, c: '#7fa8ff' }); // 파란 모서리
+    addLight(ctx, M.ladder[0] * TILE + 16, M.ladder[1] * TILE + 10, 'candles', { r: 70, a: 0.7, c: '#ffe0a0' });
+    for (const [i, [tx, ty]] of R.torches.entries()) if (inV(tx, ty)) dgTorch(ctx, tx, ty, t, i);
+    for (const p of DGS.pieces.values()) if (inV(p.x * TILE + 16, p.y * TILE + 16)) dgPiece(ctx, p, t);
+    const list = [{ x: M.center[0] * TILE + 16, y: (M.center[1] + 2) * TILE - 2, draw: (g, X, Y) => dgCrystal(g, X, Y, t) }];
+    for (const b of others('dungeon', R)) { list.push(b); if (b.x != null && inV(b.x, b.y)) addLight(ctx, b.x, b.y - 24, 'self', { r: 110, a: 0.6, c: '#ffd29a' }); }
+    list.push(player); drawActors(list, t);
+    addLight(ctx, player.x, player.y - 24, 'self', { r: 220, a: 0.98, c: '#ffd29a', flick: 0.04 }); // 손에 든 횃불
+    nightTint(1, 1, 0.9);
+    moodGrade();
+    dgFx();
+  }
+  function dgFx() { // 수정 맞을 때 숫자 · 고리 (어둠 위에 또렷하게)
+    const now = performance.now();
+    for (let i = DGS.fx.length - 1; i >= 0; i--) { const f = DGS.fx[i], k = (now - f.t0) / f.life; if (k >= 1) { DGS.fx.splice(i, 1); continue; }
+      if (f.ring) { ctx.strokeStyle = `rgba(255,230,150,${1 - k})`; ctx.lineWidth = 3; ctx.beginPath(); ctx.ellipse(f.x, f.y, 10 + k * 80, (10 + k * 80) * 0.45, 0, 0, Math.PI * 2); ctx.stroke(); continue; }
+      ctx.globalAlpha = Math.min(1, (1 - k) * 2); ctx.font = `800 ${f.big ? 24 : 17}px ${PFONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineWidth = 4; ctx.strokeStyle = '#141b1b';
+      const y = f.y - k * 44; ctx.strokeText(f.text, f.x, y); ctx.fillStyle = f.c; ctx.fillText(f.text, f.x, y); ctx.globalAlpha = 1; }
+  }
+  function dgCrystalXY() { const M = player.room && player.room.M; return M ? [M.center[0] * TILE + 16, M.center[1] * TILE - 140] : [0, 0]; }
+  function dgPrompt() { // 던전 안 안내: 조각 줍기 · 수식판 · 사다리
+    const M = player.room && player.room.M; if (!M || DGS.tid < 0) return null; const tx = player.x / TILE - 0.5, ty = player.y / TILE - 0.5;
+    let P = null, pd = 1.5; for (const p of DGS.pieces.values()) { const d = Math.hypot(p.x - tx, p.y - ty); if (d < pd) { pd = d; P = p; } }
+    if (P) return DGS.bag.length + dgOnBoard() >= DGS.bagMax ? { kind: 'info', text: `수식 주머니 꽉 참 (${DGS.bagMax}칸) · 수식판에 올리거나 버리기` } : { kind: 'dgPick', id: P.id, text: `조각 「${P.s}」 줍기` };
+    if (Math.hypot(M.center[0] - tx, M.center[1] - ty) < 2.7 && dgInY()) return DGS.side === 'att' ? { kind: 'dgBoard', text: '🧮 수식판 열기' } : { kind: 'info', text: `💎 우리 수정 ${DGS.hp}/${DGS.max} · 적을 막아요` };
+    if ([...M.corners, M.ladder].some(([x, y]) => Math.hypot(x - tx, y - ty) < 1.6)) return { kind: 'dgLeave', text: '🪜 밖으로 나가기' };
+    return null;
+  }
+  const dgOnBoard = () => (DGS.board && DGS.board.slots ? DGS.board.slots.filter((q) => q[2]).length : 0);
+  function dgReset() { DGS.tid = -1; DGS.pieces.clear(); DGS.board = null; DGS.bag = []; DGS.fx = []; DGS.inY = false; DGS.hudSig = ''; $('dgBox').hidden = true; $('dgHud').hidden = true; }
+  function dgOnState(m) { // 던전에 들어옴 (서버가 warp 다음에 보냄)
+    Object.assign(DGS, { tid: m.terr, name: m.name, nation: m.nation, color: dgHex(m.color), cap: !!m.cap, hp: m.hp, max: m.max, target: m.target, tEnd: Date.now() + (m.targetLeft || 0) * 1000, side: m.side, bag: m.bag || [], bagMax: m.bagMax || 6, ySec: m.yellowSec || 30, inY: false, board: null, fx: [], hudSig: '' });
+    DGS.pieces = new Map((m.pieces || []).map((p) => [p[0], { id: p[0], x: p[1], y: p[2], s: p[3] }]));
+    if (!(player.scene === 'dungeon' && player.room && player.room.tid === m.terr)) { player.scene = 'dungeon'; player.room = dungeonRoom(m.terr); }
+    if (build.on) setBuild(false);
+    toast(DGS.side === 'att' ? `⚔ ${m.nation} ${m.name} 비석 던전 · 조각 줍기(M) ➔ 가운데 노란 구역 수정 앞 = 수식판` : `🛡 우리 ${m.name} 비석 던전 · 조각 먼저 줍기 · 적 막기`);
+    lastPKey = ''; SND.play('open');
+  }
+  function dgOnShot(m) {
+    DGS.hp = m.hp; DGS.max = m.max; DGS.hitAt = performance.now(); if (m.target) { DGS.target = m.target; DGS.tEnd = Date.now() + (m.targetLeft || 0) * 1000; }
+    const [x, y] = dgCrystalXY(), now = performance.now();
+    DGS.fx.push({ t0: now, life: 1400, x, y: y - 10, text: `−${m.dmg}${m.exact ? ' 🎯' : ''}`, c: m.exact ? '#ffd34d' : '#ffffff', big: m.exact || m.broke }); DGS.fx.push({ t0: now, life: 700, x, y: y + 60, ring: true });
+    toast(m.broke ? `💥 ${m.nation} ${m.by}: 수정을 깼어요!` : `${m.by}: ${m.toks.join(' ')} = ${m.v}${m.exact ? ' 🎯' : ''} ➔ 💎 −${m.dmg}${m.people > 1 ? ` (${m.people}명)` : ' (혼자 ×0.2)'}`);
+    SND.play(m.broke ? 'boom' : 'hit'); dgRender();
+  }
+  function dgHud() { // 위 가운데: 비석 이름 · 수정 체력 · 목표 수 · 노란 구역 시간 · 내 주머니
+    const on = player.scene === 'dungeon' && DGS.tid >= 0 && !TITLE.on; if ($('dgHud').hidden === on) { $('dgHud').hidden = !on; document.body.classList.toggle('indg', on); } if (!on) return; // indg = 작은 지도 숨김 (12/10 사용자: 던전은 지도 없이)
+    const now = Date.now(), tl = Math.max(0, Math.ceil((DGS.tEnd - now) / 1000)), yl = DGS.inY && DGS.side === 'att' ? Math.max(0, Math.ceil((DGS.yEnd - now) / 1000)) : -1, ob = DGS.board && DGS.board.slots ? DGS.board.slots.filter((q) => q[2]).map((q) => q[0]) : [];
+    const sig = [DGS.name, DGS.hp, DGS.max, DGS.target, tl, yl, DGS.bag.join(','), ob.join(','), DGS.side, DGS.bagMax].join('|'); if (sig === DGS.hudSig) return; DGS.hudSig = sig;
+    $('dgName').textContent = `${DGS.nation ? DGS.nation + ' · ' : ''}${DGS.name} 비석${DGS.cap ? ' (수도)' : ''}`;
+    $('dgSide').textContent = DGS.side === 'att' ? '⚔ 공격' : '🛡 수비'; $('dgSide').className = DGS.side === 'att' ? 'att' : 'def';
+    $('dgHpBar').style.width = Math.round(100 * DGS.hp / Math.max(1, DGS.max)) + '%'; $('dgHpT').textContent = `💎 ${DGS.hp} / ${DGS.max}`;
+    $('dgTarget').textContent = `🎯 목표 ${DGS.target} · ${Math.floor(tl / 60)}:${String(tl % 60).padStart(2, '0')}`;
+    $('dgY').hidden = yl < 0; if (yl >= 0) { $('dgY').textContent = `⏱ ${yl}초`; $('dgY').classList.toggle('warn', yl <= 10); }
+    const b = $('dgBag'), cells = DGS.bag.map((s) => [s, '']).concat(ob.map((s) => [s, ' on'])); let h = '';
+    for (let i = 0; i < DGS.bagMax; i++) { const q = cells[i]; h += q ? `<i class="${dgCls(q[0])}${q[1]}">${dgEsc(q[0])}</i>` : '<i class="empty"></i>'; }
+    b.innerHTML = h;
+  }
+  const dgCls = (s) => (MPRules.DG_RARE.includes(s) ? 'rare' : /^[0-9]$/.test(s) ? 'num' : 'op');
+  const dgEsc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+  function openDgBoard() { if (DGS.side !== 'att') { toast('수식판은 공격하는 나라만'); return; } if (!dgInY()) { toast('노란 구역 안에서만'); return; } $('dgBox').hidden = false; dgRender(); }
+  function dgRender() { // 수식판 창
+    DGS.hudSig = ''; if ($('dgBox').hidden) return; const B = DGS.board || { slots: [], ok: false, err: '조각을 올려요', people: 0, dmg: 0 }, nm = MPRules.DG_SYM_NAME;
+    $('dgbTarget').textContent = `🎯 목표 ${DGS.target}`;
+    let h = ''; for (let i = 0; i < MPRules.DG.board; i++) { const q = B.slots[i]; h += q ? `<button type="button" class="${dgCls(q[0])}${q[2] ? ' mine' : ''}" data-k="${i}" title="${dgEsc(q[1])}${q[2] ? ' · 누르면 빼기' : ''}">${dgEsc(q[0])}</button>` : '<i></i>'; }
+    $('dgbSlots').innerHTML = h;
+    const cr = MPRules.DG.crowd[Math.min(3, B.people | 0)];
+    $('dgbRes').innerHTML = !B.slots.length ? '<span class="mut">아래 내 조각을 눌러 판에 올려요</span>' : B.ok ? `<b>= ${B.v}</b> ${B.exact ? '<em class="hit">🎯 목표!</em>' : `<span class="mut">(목표 ${DGS.target} 아님 ➔ ${Math.min(B.v, MPRules.DG.maxDmg)})</span>`}${B.rare ? ' <em class="rare">귀한 기호 ×1.5</em>' : ''} ➔ 💎 <b>−${B.dmg}</b>` : `<span class="bad">✋ ${dgEsc(B.err || '식이 이상해요')}</span>`;
+    $('dgbWho').textContent = B.people ? `올린 사람 ${B.people}명 ×${cr}${B.people < 3 ? ' · 3명이면 ×1' : ''}` : '혼자 ×0.2 · 2명 ×0.6 · 3명 ×1';
+    let bh = ''; for (const [i, s] of DGS.bag.entries()) bh += `<button type="button" class="${dgCls(s)}" data-i="${i}" title="${dgEsc(nm[s] || s)}">${dgEsc(s)}</button>`;
+    $('dgbBag').innerHTML = bh || '<span class="mut">주머니가 비었어요 · 미로에서 조각 줍기 (M)</span>';
+    dgFireBtn(); $('dgbClear').disabled = !B.slots.some((q) => q[2]);
+  }
+  function dgFireBtn() { const B = DGS.board, cd = Math.max(0, Math.ceil((DGS.fireAt + MPRules.DG.fireCd * 1000 - Date.now()) / 1000)), dis = !(B && B.ok) || cd > 0, tx = cd > 0 ? `🔥 발사 (${cd}초)` : '🔥 발사';
+    if ($('dgbFire').disabled !== dis) $('dgbFire').disabled = dis; if ($('dgbFire').textContent !== tx) $('dgbFire').textContent = tx; }
+  const dgSend = (o) => { if (netOn) ws.send(JSON.stringify(o)); };
+  $('dgbSlots').addEventListener('click', (e) => { const b = e.target.closest('button[data-k]'); if (b && b.classList.contains('mine')) dgSend({ t: 'dgTake', k: +b.dataset.k }); });
+  $('dgbBag').addEventListener('click', (e) => { const b = e.target.closest('button[data-i]'); if (b) { dgSend({ t: 'dgPut', i: +b.dataset.i }); SND.play('place'); } });
+  $('dgbFire').addEventListener('click', () => { dgSend({ t: 'dgFire' }); DGS.fireAt = Date.now(); setTimeout(dgRender, 50); });
+  $('dgbClear').addEventListener('click', () => dgSend({ t: 'dgClear' }));
+  $('dgbClose').addEventListener('click', () => { $('dgBox').hidden = true; });
+  $('dgBox').addEventListener('pointerdown', (e) => { if (e.target === $('dgBox')) $('dgBox').hidden = true; });
+  setInterval(() => { if (!$('dgBox').hidden) dgFireBtn(); }, 500); // 발사 쿨 숫자만 (창 전체를 다시 그리면 누르는 중인 칸이 사라짐)
+  if (/[?&]test=1/.test(location.search)) window.MP_DEBUG_DG = { tp: (tx, ty) => { if (player.scene !== 'dungeon') return false; player.x = tx * TILE + 16; player.y = ty * TILE + 16; netTp = true; step.on = false; return true; }, state: () => ({ tid: DGS.tid, side: DGS.side, hp: DGS.hp, bag: DGS.bag.slice(), pieces: DGS.pieces.size, board: DGS.board, inY: dgInY(), scene: player.scene, room: player.room && player.room.id, near: near && near.kind }), pieces: () => [...DGS.pieces.values()] };
+
   // ------------------------------------------------------------ 꾸미기 가게 실내 (장면 'inside', 방 'shop<광장 번호>')
   // 그림: assets/na/bld/shop_in.png (닌자 어드벤처 CC0 타일 + 벽면은 직접 그림, 16px → 2배). 14×11칸
   // 0줄 = 벽 위, 1~2줄 = 벽면(창문·모자 선반·거울), 3줄부터 바닥 · 문 = 아래 가운데 2칸(6·7)
   const SHOP_IN = { w: 14, h: 11, enter: [6.5, 8] }, INZ = 1.5; // 실내는 1.5배 크게
-  const camZ = () => (player.scene === 'inside' ? zoom * INZ : zoom);
+  const camZ = () => (player.scene === 'inside' ? zoom * INZ : player.scene === 'dungeon' ? zoom * 1.1 : zoom);
   let SHOP_GRID = null;
   function shopGrid() {
     if (SHOP_GRID) return SHOP_GRID; const { w, h } = SHOP_IN, g = new Uint8Array(w * h);
@@ -3402,7 +3589,7 @@
     if (k === 't') { if (player.carry) toast('훔친 걸 든 동안 ➔ 순간이동 ✋'); else goHome(); }
     if ((k === 'e' || k === ' ') && !$('talk').hidden) { e.preventDefault(); if (!e.repeat) talkNext(); return; }
     if ((k === 'e' || k === ' ') && FISHING.on) { e.preventDefault(); if (!e.repeat) fishPress(); return; } // 낚시 중: E(스페이스)로 당기기
-    if (k === 'e' && !e.repeat && !modalOpen()) { if (near && near.kind === 'altar') pressE(); else if (near && !R_KINDS.has(near.kind) && near.kind !== 'info') toast('말 걸기는 M'); } // E = 비석 (던전은 나중에)
+    if (k === 'e' && !e.repeat && !modalOpen()) { if (near && (near.kind === 'altar' || near.kind === 'dgEnter')) pressE(); else if (near && !R_KINDS.has(near.kind) && near.kind !== 'info') toast('말 걸기는 M'); } // E = 비석 (던전은 나중에)
     if (MQ.on && k >= '1' && k <= '4') { if (!e.repeat) answerQuiz(+k - 1); return; }
     if (k === 'j' && !e.repeat) atkDown();
     if (k === 'q' && !e.repeat) { if (!$('invBox').hidden) $('ivDrop').click(); else if (!modalOpen() && !TITLE.on && !OP.on && hand() > 0 && heldQ() && netOn) { const q = heldQ(); ws.send(JSON.stringify({ t: 'drop', c: 'h', i: hand() - 1, n: e.shiftKey || MPRules.TOOL_ITEMS[q.id] ? q.n : 1 })); SND.play('place'); } } // Q = 버리기 (Shift+Q = 한 칸 통째로)
@@ -3491,6 +3678,7 @@
   let lastTerr = null, whereDirty = false;
   const chip = (text, color, line) => { const s = document.createElement('span'); s.className = 'chip' + (line ? ' line' : ''); s.textContent = text; if (color) s.style.background = color; $('whereChips').appendChild(s); };
   function updateWhere() {
+    if (player.scene === 'dungeon') { if (lastTerr === 'dg') return; lastTerr = 'dg'; $('whereChips').textContent = ''; $('whereName').textContent = '⛏ 비석 던전'; $('whereSub').textContent = DGS.name || ''; return; }
     if (player.scene === 'inside' && player.room && player.room.kind === 'pal') { if (lastTerr === 'pal') return; lastTerr = 'pal'; $('whereChips').textContent = ''; const nid = player.room.nid; $('whereName').textContent = nid === MY_NID ? '🏰 우리 왕궁' : `🏰 ${natName(nid)} 왕궁`; $('whereSub').textContent = '🗺 전략 테이블 · 🗑 쓰레기통 · 아래 문 ➔ 밖으로'; chip('전투 불가', '#2b2340'); return; }
     if (player.scene === 'inside') { if (lastTerr === 'in') return; lastTerr = 'in'; $('whereChips').textContent = ''; $('whereName').textContent = '🎩 꾸미기 가게'; $('whereSub').textContent = '루나에게 M ➔ 모자 사기 · 아래 문 ➔ 밖으로'; chip('중립 · 전투 불가', '#2b2340'); return; }
     if (player.scene === 'sky') {
@@ -3599,7 +3787,7 @@
   function onInv() { MY_TOOLS = heldKinds(); renderHotbar(); if (!$('invBox').hidden) renderInvBox(); lastPKey = ''; }
   // ---- R · M
   const R_KINDS = new Set(['place', 'pickup', 'mine', 'chop', 'harvest', 'water', 'till', 'steal', 'sapling', 'repairB', 'plant', 'node', 'hitB', 'gather', 'fish', 'fillCan', 'fert', 'dig', 'arrest', 'loot', 'bit', 'hole']);
-  const keyOf = (n) => (!n ? '' : R_KINDS.has(n.kind) ? 'R' : 'M');
+  const keyOf = (n) => (!n ? '' : n.kind === 'dgEnter' ? 'E' : R_KINDS.has(n.kind) ? 'R' : 'M');
   const modalOpen = () => !!document.querySelector('.modalbox:not([hidden]), #closet:not([hidden]), #found:not([hidden]), #warCast:not([hidden]), #puzzle:not([hidden])');
   let rDown = false;
   function pressR() {
@@ -3643,6 +3831,7 @@
     if (!$('talk').hidden) { talkNext(); return; }
     if (modalOpen()) return;
     if (near && near.kind === 'bundle') { openBox('L' + near.id); return; }
+    if (near && near.kind === 'dgEnter' && near.repair) { openPuzzle(near.t); return; } // 우리 비석: M = 수정 고치기 문제
     if (near && !R_KINDS.has(near.kind) && near.kind !== 'info') { pressE(); return; }
   }
   function pressC() { // 거래: 바로 옆 사람
@@ -3710,7 +3899,7 @@
   for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) $('padR').addEventListener(ev, releaseR);
   $('padM').addEventListener('pointerdown', (e) => { e.preventDefault(); pressM(); });
   $('padC').addEventListener('pointerdown', (e) => { e.preventDefault(); pressC(); });
-  $('padE').addEventListener('pointerdown', (e) => { e.preventDefault(); toast('비석 던전은 4일차(12/17)부터 열려요'); });
+  $('padE').addEventListener('pointerdown', (e) => { e.preventDefault(); if (modalOpen()) return; if (near && (near.kind === 'dgEnter' || near.kind === 'altar')) pressE(); else toast('E = 비석 가까이에서 던전 들어가기'); });
   { const RAD = { on: false, tm: 0, sel: 0, x0: 0, y0: 0 };
     const showRadial = () => { RAD.on = true; RAD.sel = hand(); const el = $('radial'); el.innerHTML = Array.from({ length: 7 }, (_, i) => { const a = -Math.PI / 2 + i * Math.PI * 2 / 7; return `<div class="rs" data-r="${i}" style="left:${Math.cos(a) * 96}px;top:${Math.sin(a) * 96}px"><canvas width="32" height="32"></canvas></div>`; }).join('');
       el.querySelectorAll('.rs').forEach((d, i) => { const cv = d.querySelector('canvas'); if (!i) drawHandIcon(cv); else if (MY_INV.h[i - 1]) slotIcon(cv, MY_INV.h[i - 1].id); d.classList.toggle('on', i === RAD.sel); }); el.hidden = false; SND.play('ok'); };
@@ -3728,7 +3917,8 @@
   function updatePrompt() {
     let best = null;
     if (player.scene === 'inside' && player.y >= (player.room.kind === 'pal' ? 11 : 9) * TILE) best = { kind: 'shopOut', text: '🚪 밖으로 나가기' };
-    if (player.scene !== 'ground') {
+    if (player.scene === 'dungeon') best = dgPrompt();
+    else if (player.scene !== 'ground') {
       for (const sp of player.room.sprites) {
         if (sp.board && Math.hypot(sp.x - player.x, sp.y + 16 - player.y) < 90) best = sp.prop && sp.prop.desk === 'wander' ? { kind: 'desk', text: '등록 창구 이용하기' } : { kind: 'board', text: '게시판 읽기' };
         if (sp.prop && sp.prop.bail && ONLINE && MY_NID && Math.hypot(sp.x - player.x, sp.y + 20 - player.y) < 100) best = { kind: 'bail', text: '면회실 · 우리 팀원 보석금 내기' };
@@ -3749,9 +3939,15 @@
         else if (Math.hypot(t.altar[0] + 0.5 - tx, t.altar[1] + 0.5 - ty) < 2.4) {
           const own = ownerOf(t.id), mine = myView && own === myView.me.id;
           const canClaim = myView && !own && Object.keys(owners).some((k) => owners[k] === myView.me.id && terrs[k] && terrs[k].neighbors.includes(t.id));
-          if (ONLINE && own && !mine) { const C = MPRules.NUM.crystal, cap = nationsPub[own] && nationsPub[own].capital === t.id; // 다른 나라 수정 공격
-            best = DAY < C.day ? { kind: 'info', text: `💎 ${natName(own)}의 ${cap ? '수도 ' : ''}수정 · ${C.day}일차부터 공격할 수 있어요` } : { kind: 'altar', t, claim: false, solvable: true, text: `💎 ${natName(own)}의 ${cap ? '수도 ' : ''}수정 공격 (E) · 문제를 맞히면 피해 · 체력 ${Math.round(crystalHpC(t.id))}/${crystalMaxC(t.id)}${cap ? ' · 깨지면 그 나라가 무너져요' : ''}` }; }
-          else best = { kind: 'altar', t, claim: canClaim, solvable: canClaim || mine, text: canClaim ? `${t.name} · 문제 풀고 점령하기` : mine ? `💎 우리 수정 고치기 · ${t.type} 문제 (${crystalHpC(t.id)}/${crystalMaxC(t.id)})` : own ? `${natName(own)}의 제단` : `${t.name} 제단 · 우리 땅과 붙어야 점령 가능` };
+          const N = own && nationsPub[own], st = N && N.steles ? N.steles.find((a) => a[0] === t.id) : null, cap = !!(N && N.capital === t.id), DG = MPRules.DG;
+          const friend = own && (mine || !!(myView && (myView.allies || []).some((a) => a.id === own))), hpT = st ? ` · 💎 ${st[1]}/${st[2]}` : '';
+          if (ONLINE && own && st) { // 비석 → 던전 (E) · 우리 비석이 깎였으면 M = 고치기 문제
+            if (friend) best = { kind: 'dgEnter', t, repair: mine && st[1] < st[2], text: `⛏ ${mine ? '우리' : natName(own)} ${t.name} 비석 던전 · 지키러 들어가기${hpT}${mine && st[1] < st[2] ? ' · M = 고치기 문제' : ''}` };
+            else if (DAY < DG.day && !testMode) best = { kind: 'info', text: `⛏ ${natName(own)}의 ${t.name} 비석 · ${DG.day}일차부터 던전 공격` };
+            else if (cap && N.steles.length > 1) best = { kind: 'info', text: `⛏ ${natName(own)} 수도 비석 · 다른 비석 ${N.steles.length - 1}개를 먼저 깨요` };
+            else best = { kind: 'dgEnter', t, text: `⚔ ${natName(own)} ${t.name} 비석 던전 · 들어가서 수식으로 공격${hpT}` }; }
+          else if (ONLINE && own) best = { kind: 'info', text: mine ? `${t.name} 제단 · 비석 아님 (비석 = 수도 + 땅 10·15·20곳마다)` : `${natName(own)}의 ${t.name} 땅 · 비석을 깨면 뺏어요` };
+          else best = { kind: 'altar', t, claim: canClaim, solvable: canClaim, text: canClaim ? `${t.name} · 문제 풀고 점령하기` : `${t.name} 제단 · 우리 땅과 붙어야 점령 가능` };
         }
       }
     }
@@ -4018,6 +4214,10 @@
     if (near.kind === 'palIn') { enterPalace(near.p); return; }
     if (near.kind === 'palProp') { const nk = nationsPub[player.room.nid]; toast(near.p === 'table' ? '🗺 전략 테이블 ➔ 다른 건물 설계도 (곧 열려요)' : near.p === 'bin' ? '🗑 쓰레기통 ➔ 가방 정리 (곧 열려요)' : `👑 왕좌 · ${nk && nk.kingName ? '왕 ' + nk.kingName : '왕'}`); return; }
     if (near.kind === 'shopOut') { leaveShop(); return; }
+    if (near.kind === 'dgPick') { if (netOn) ws.send(JSON.stringify({ t: 'dgPick', id: near.id })); SND.play('place'); return; }
+    if (near.kind === 'dgBoard') { openDgBoard(); return; }
+    if (near.kind === 'dgLeave') { if (netOn) ws.send(JSON.stringify({ t: 'dgLeave' })); return; }
+    if (near.kind === 'dgEnter') { if (netOn) ws.send(JSON.stringify({ t: 'dgEnter', terr: near.t.id })); return; }
     if (near.kind === 'bench') { CRAFT.tab = 'build'; openCraft(); return; }
     if (near.kind === 'shop') { openShop(); return; }
     if (near.kind === 'npc') { openTalk(near.npc); return; }
@@ -4206,6 +4406,7 @@
   }
   function drawMini() {
     if (player.scene === 'sky') { drawSkyMini(); return; }
+    if (player.scene === 'dungeon') return; // 던전은 지도 없음 (작은 지도 칸도 숨김: body.indg)
     const s = mini.width;
     const span = 180; // 미니맵이 보여주는 타일 범위
     const inF = player.scene === 'inside' ? roomDoorFront(player.room) : null, tx = (inF ? inF.x : player.x) / TILE, ty = (inF ? inF.y : player.y) / TILE;
@@ -4260,6 +4461,7 @@
   }
   function toggleMap(force) {
     const el = $('bigmap');
+    if (player.scene === 'dungeon' && force !== false) { el.hidden = true; toast('🕯️ 지하 던전에서는 지도가 안 보여요 · 길을 기억해요'); return; }
     el.hidden = force !== undefined ? !force : !el.hidden;
     if (!el.hidden) drawBig();
   }
@@ -4482,6 +4684,16 @@
       case 'roomEdit': if (m.diff) applyRoomDiff(m.id, m.diff); else applyRoomEdit(m.id, m.edit); break;
       case 'groundEdit': applyGroundEdit(m); break;
       case 'rift': toast(m.text); break;
+      case 'dg': dgOnState(m); break;
+      case 'dgPieces': if (m.add) for (const q of m.add) DGS.pieces.set(q[0], { id: q[0], x: q[1], y: q[2], s: q[3] }); if (m.del) for (const id of m.del) DGS.pieces.delete(id); lastPKey = ''; break;
+      case 'dgBag': DGS.bag = m.bag || []; if (m.got) SND.play('coin'); lastPKey = ''; dgRender(); break;
+      case 'dgBoard': DGS.board = m; if (m.target) DGS.target = m.target; dgRender(); break;
+      case 'dgShot': dgOnShot(m); break;
+      case 'dgTarget': DGS.target = m.target; DGS.tEnd = Date.now() + (m.left || 0) * 1000; toast(`🎯 새 목표 수 ${m.target}`); dgRender(); break;
+      case 'dgHp': DGS.hp = m.hp; DGS.max = m.max; break;
+      case 'dgZone': DGS.inY = !!m.in; DGS.yEnd = Date.now() + (m.left || 0) * 1000; if (!m.in) $('dgBox').hidden = true; if (m.text) toast(m.text); else if (m.in && DGS.side === 'att') toast(`노란 구역 · ${m.left}초 · 수정 앞에서 M = 수식판`); lastPKey = ''; break;
+      case 'dgOut': dgReset(); break;
+      case 'dgh': { const N = nationsPub[m.nid], q = N && N.steles && N.steles.find((a) => a[0] === m.terr); if (q) { q[1] = m.hp; q[2] = m.max; } lastPKey = ''; break; }
       case 'chp': if (m.hp >= m.max) CHP.delete(m.terr); else CHP.set(m.terr, m.hp); HITFX.set(m.terr, performance.now() + 150); break; // 수정 체력
       case 'crystalBreak': { CHP.delete(m.terr); const t = terrs[m.terr]; if (t) { const X = (t.altar[0] + 0.5) * TILE, Y = (t.altar[1] + 1) * TILE; GFX.cast('fire.ult', { x: X - 150, y: Y, dir: [1, 0] }); } SND.play('boom'); shakeT = 0.6; break; }
       case 'nationLost': toast('💥 ' + m.text + ' · 이제 유랑민이에요'); break;
@@ -4544,7 +4756,7 @@
       case 'boxClose': onBoxClose(m.id); break;
       case 'lootGone': LOOTS.delete(m.id); break;
       case 'act': { const r = remotes.get(m.id); if (r) { r.act = m.a; r.fx = m.fx; r.fy = m.fy; } break; }
-      case 'warp': { const p = m.pos; if (p.scene === 'sky' && ROOMS[p.room]) { player.scene = 'sky'; player.room = ROOMS[p.room]; if (build.on) setBuild(false); } else if (p.scene === 'inside' && /^shop\d+$/.test(p.room || '')) { player.scene = 'inside'; player.room = shopRoom(+p.room.slice(4)); if (build.on) setBuild(false); } else if (p.scene === 'inside' && /^pal\w+$/.test(p.room || '')) { player.scene = 'inside'; player.room = palaceRoom(p.room.slice(3)); if (build.on) setBuild(false); } else { player.scene = 'ground'; player.room = null; } player.x = p.x; player.y = p.y; step.on = false; hold.on = false; fadeT = 0.35; lastTerr = null; break; }
+      case 'warp': { const p = m.pos; if (p.scene !== 'dungeon' && DGS.tid >= 0) dgReset(); const wasDg = player.scene === 'dungeon' && p.scene === 'dungeon'; if (p.scene === 'sky' && ROOMS[p.room]) { player.scene = 'sky'; player.room = ROOMS[p.room]; if (build.on) setBuild(false); } else if (p.scene === 'inside' && /^shop\d+$/.test(p.room || '')) { player.scene = 'inside'; player.room = shopRoom(+p.room.slice(4)); if (build.on) setBuild(false); } else if (p.scene === 'inside' && /^pal\w+$/.test(p.room || '')) { player.scene = 'inside'; player.room = palaceRoom(p.room.slice(3)); if (build.on) setBuild(false); } else if (p.scene === 'dungeon' && /^dg\d+$/.test(p.room || '')) { const tid = +p.room.slice(2); if (!(player.scene === 'dungeon' && player.room && player.room.tid === tid)) player.room = dungeonRoom(tid); player.scene = 'dungeon'; if (build.on) setBuild(false); } else { player.scene = 'ground'; player.room = null; } player.x = p.x; player.y = p.y; step.on = false; hold.on = false; if (!wasDg) fadeT = 0.35; lastTerr = null; break; }
       case 'carry': player.carry = m.carry; toast(m.text); SND.play(m.carry ? 'steal' : 'coin'); break;
       case 'arrested': player.carry = null; jailUntil = m.jailUntil || 0; toast(m.text); SND.play('arrest'); break;
       case 'released': jailUntil = 0; if (player.scene === 'sky' && player.room.id === 'jail') goHome(); toast(m.text); break;
@@ -5409,7 +5621,7 @@
       if (deep) DROWN.msg = `⚠ ${Math.max(1, Math.ceil(3 - DROWN.t))}!`; else if (dp >= 3.4 && !isLand(Math.floor(player.x / TILE), Math.floor(player.y / TILE))) DROWN.msg = '🌊 깊어요';
       if (DROWN.t > 3 && performance.now() - DROWN.sent > 4000) { DROWN.sent = performance.now(); if (netOn) ws.send(JSON.stringify({ t: 'drown' })); } }
     tickBoard(); tickQuiz(); tickWelcome(); tickWar3();
-    { const hbOn = ONLINE && netOn && !TITLE.on && !OP.on && $('loading').hidden; $('hotbar').hidden = true; const apOn = BE.on || (hbOn && !modalOpen() && $('talk').hidden && !FISHING.on); if ($('actPad').hidden === apOn) $('actPad').hidden = !apOn; if (apOn) { padRUpdate(); const tn = BE.on || !!tradeNearby(); if ($('padC').hidden === tn) $('padC').hidden = !tn; const kk = BE.on ? '' : keyOf(near); $('padR').classList.toggle('lit', kk === 'R'); $('padM').classList.toggle('lit', kk === 'M'); $('padM').classList.toggle('dim', !BE.on && kk !== 'M'); } } // 도구칸 · 패드 R/F/M/C 버튼
+    { const hbOn = ONLINE && netOn && !TITLE.on && !OP.on && $('loading').hidden; $('hotbar').hidden = true; const apOn = BE.on || (hbOn && !modalOpen() && $('talk').hidden && !FISHING.on); if ($('actPad').hidden === apOn) $('actPad').hidden = !apOn; if (apOn) { padRUpdate(); const tn = BE.on || !!tradeNearby(); if ($('padC').hidden === tn) $('padC').hidden = !tn; const kk = BE.on ? '' : keyOf(near); $('padR').classList.toggle('lit', kk === 'R'); $('padM').classList.toggle('lit', kk === 'M'); $('padM').classList.toggle('dim', !BE.on && kk !== 'M'); $('padE').classList.toggle('lit', kk === 'E'); } } // 도구칸 · 패드 R/F/M/C 버튼
     { const sp = false && (document.body.classList.contains('padEdit') || (ONLINE && netOn && player.scene === 'ground' && !TITLE.on && !OP.on && !document.querySelector('.modalbox:not([hidden])'))); if ($('skillPad').hidden === sp) $('skillPad').hidden = !sp; if (sp) for (const i of [0, 1]) { const left = SKCD[i] - performance.now(); $('sk' + i).querySelector('.cd').style.setProperty('--p', left > 0 ? (left / SKCDLEN[i] * 100).toFixed(1) + '%' : '0%'); } } // 마법 2칸 버튼 + 쿨타임
     { const showStick = BE.on || IS_TOUCH && !TITLE.on && !OP.on && !document.querySelector('.modalbox:not([hidden])') && $('talk').hidden; if (stickEl.hidden === showStick) { stickEl.hidden = !showStick; if (!showStick && stick.on) { stick.on = false; stick.vx = stick.vy = 0; } } } // 고정 조이스틱
     { const show = MPRules.NUM.pvp.on && ONLINE && player.scene === 'ground' && (matchMedia('(any-pointer: coarse)').matches || navigator.maxTouchPoints > 0) && !TITLE.on; if ($('atkBtn').hidden === show) { $('atkBtn').hidden = !show; $('swapBtn').hidden = !show; } if (show && swapIcon.w !== myWeapon()) { swapIcon.w = myWeapon(); swapIcon(); } } // 패드·폰: 동그라미 공격·무기 교체 버튼
@@ -5419,7 +5631,7 @@
     }
     for (const b of bots) updateBot(b, dt);
     netTick(dt);
-    if (TITLE.on) { TITLE.x += TITLE.vx * dt0(); TITLE.y += TITLE.vy * dt0(); drawGround(t); } else if (player.scene === 'sky') drawSky(t); else if (player.scene === 'inside') drawInside(t); else drawGround(t);
+    if (TITLE.on) { TITLE.x += TITLE.vx * dt0(); TITLE.y += TITLE.vy * dt0(); drawGround(t); } else if (player.scene === 'sky') drawSky(t); else if (player.scene === 'inside') drawInside(t); else if (player.scene === 'dungeon' && player.room && player.room.M) drawDungeon(t); else drawGround(t);
     if (fadeT > 0) { fadeT -= dt; ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.fillStyle = `rgba(255,255,255,${Math.max(0, fadeT / 0.35)})`; ctx.fillRect(0, 0, vw, vh); }
 
     hudT -= dt;
@@ -5431,7 +5643,7 @@
       if (sky && player.room.id === 'jail' && jailUntil > Date.now()) { const l = Math.max(0, Math.ceil((jailUntil - Date.now()) / 1000)); $('skyTimer').firstChild.textContent = '감옥 '; $('skyLeft').textContent = `${Math.floor(l / 60)}:${String(l % 60).padStart(2, '0')}`; $('skyTimer').classList.remove('warn'); }
       else if (sky) { $('skyTimer').firstChild.textContent = '하늘 체류 '; const l = Math.max(0, Math.ceil(player.skyLeft)); $('skyLeft').textContent = `${Math.floor(l / 60)}:${String(l % 60).padStart(2, '0')}`; $('skyTimer').classList.toggle('warn', l <= 60); }
       $('miniCapT').textContent = player.scene === 'sky' ? (canTp() ? 'Shift+클릭 순간이동' : '하늘 지도') : '누르면 큰 지도 (N)';
-      updateWhere(); updatePrompt(); drawMini(); if (!$('bigmap').hidden) drawBig();
+      updateWhere(); updatePrompt(); dgHud(); drawMini(); if (!$('bigmap').hidden) drawBig();
       { const hp = Math.max(0, PV.hp | 0), mp = manaNow(); $('hpFill').style.width = (hp / HPMAX * 100) + '%'; $('hpTxt').textContent = `${hp} / ${HPMAX}`; $('mpFill').style.width = (mp / MANA.max * 100) + '%'; $('mpTxt').textContent = `${Math.floor(mp)} / ${MANA.max}`; $('vitals').hidden = TITLE.on; } // 왼쪽 위 하트·마나
     }
     placeFloat();
@@ -5518,7 +5730,7 @@
     }
     for (const o of list) {
       if (o.draw) continue;
-      { const hp = o === player ? PV.hp : o.hp, dl = (o.downUntil || 0) - performance.now(); if (player.scene === 'ground' && hp != null && hp < HPMAX && dl <= 0) drawHpBar2(ctx, o.x, o.y - 76, hp);
+      { const hp = o === player ? PV.hp : o.hp, dl = (o.downUntil || 0) - performance.now(); if ((player.scene === 'ground' || player.scene === 'dungeon') && hp != null && hp < HPMAX && dl <= 0) drawHpBar2(ctx, o.x, o.y - 76, hp);
         if (dl > 0) { const txt = `💫 기절 · 부활 중 ${Math.ceil(dl / 1000)}`; ctx.font = `700 13px ${PFONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; const w = ctx.measureText(txt).width + 14; ctx.fillStyle = 'rgba(43,35,64,0.85)'; ctx.fillRect(o.x - w / 2, o.y - 92, w, 20); ctx.fillStyle = '#ffd84d'; ctx.fillText(txt, o.x, o.y - 82);
           const k = 1 - dl / (MPRules.NUM.pvp.respawnSec * 1000); ctx.fillStyle = '#5a1a2a'; ctx.fillRect(o.x - w / 2, o.y - 72, w, 4); ctx.fillStyle = '#9fd3ff'; ctx.fillRect(o.x - w / 2, o.y - 72, w * Math.max(0, Math.min(1, k)), 4); } }
       if (o === player && DROWN.msg) { const deep = DROWN.msg[0] === '⚠'; ctx.font = `800 14px ${PFONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; const w = ctx.measureText(DROWN.msg).width + 18, yy = o.y - 84 + (deep ? Math.sin(performance.now() / 80) * 1.5 : 0); ctx.fillStyle = deep ? 'rgba(170,20,40,0.92)' : 'rgba(20,60,110,0.85)'; ctx.fillRect(o.x - w / 2, yy - 12, w, 24); ctx.fillStyle = '#fff'; ctx.fillText(DROWN.msg, o.x, yy + 1); } // 익사 경고
@@ -5598,7 +5810,7 @@
     gr.addColorStop(0, 'rgba(14,10,26,0)'); gr.addColorStop(1, `rgba(14,10,26,${M.vig})`); ctx.fillStyle = gr; ctx.fillRect(0, 0, vw, vh); // 가장자리 어둡게
     ctx.restore();
   }
-  function nightTint(k = 1) {
+  function nightTint(k = 1, force = null, deep = 0.6) {
     const now = performance.now();
     for (let i = MLIGHT.length - 1; i >= 0; i--) { const L = MLIGHT[i], age = (now - L.t0) / 1000; if (age > L.life) { MLIGHT.splice(i, 1); continue; }
       const f = L.move ? (age < L.life - 0.25 ? 1 : (L.life - age) / 0.25) : Math.min(1, age * 8) * (1 - age / L.life) ** 0.7;
@@ -5608,13 +5820,13 @@
       addLight(ctx, px, py, 'self');
       if (BUFF.light > now) addLight(ctx, px, py, 'lightBuff');
       else if (MY_BAG && MY_BAG.f_torch > 0) addLight(ctx, px, py, 'torchBag'); }
-    const h = skyHour(), d = darkAmt() * k;
+    const h = skyHour(), d = force != null ? force : darkAmt() * k;
     ctx.save(); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     if (h >= 6 && h < 9.5) { ctx.fillStyle = `rgba(255,190,110,${0.08 * Math.sin((h - 6) / 3.5 * Math.PI)})`; ctx.fillRect(0, 0, vw, vh); } // 아침: 살짝 따뜻하게
     if (d > 0.01) {
       ctx.globalAlpha = Math.min(1, d); ctx.globalCompositeOperation = 'multiply'; ctx.fillStyle = '#9aa2d8'; ctx.fillRect(0, 0, vw, vh); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; // 푸른 밤빛
       const S = 0.5, W = Math.ceil(vw * S), H = Math.ceil(vh * S); if (LCV.width !== W || LCV.height !== H) { LCV.width = W; LCV.height = H; }
-      LG.globalCompositeOperation = 'source-over'; LG.clearRect(0, 0, W, H); LG.fillStyle = `rgba(8,10,34,${0.6 * d})`; LG.fillRect(0, 0, W, H);
+      LG.globalCompositeOperation = 'source-over'; LG.clearRect(0, 0, W, H); LG.fillStyle = `rgba(8,10,34,${deep * d})`; LG.fillRect(0, 0, W, H);
       LG.globalCompositeOperation = 'destination-out';
       for (const L of LIGHTS) { const x = L.x * S, y = L.y * S, r = L.r * S; if (x < -r || y < -r || x > W + r || y > H + r) continue;
         const gr = LG.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, `rgba(0,0,0,${L.a})`); gr.addColorStop(0.5, `rgba(0,0,0,${L.a * 0.88})`); gr.addColorStop(1, 'rgba(0,0,0,0)'); LG.fillStyle = gr; LG.fillRect(x - r, y - r, r * 2, r * 2); }

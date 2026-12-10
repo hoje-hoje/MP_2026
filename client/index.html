@@ -940,6 +940,32 @@ body #vitals .vbar.xp b { font-size: 9px; }
   #skyTimer { left: max(12px, env(safe-area-inset-left, 0px)); transform: none; top: calc(154px + env(safe-area-inset-top, 0px)); } /* 감옥 남은 시간: 코인 칸 아래 */
 }
 @media (max-width: 360px) and (orientation: portrait) { body #vitals .vbar { width: 118px; } body #vitals .vbar.xp { width: 98px; } #mini canvas { width: 96px !important; height: 96px !important; } #tools { top: calc(152px + env(safe-area-inset-top, 0px)) !important; } }
+/* 수식 던전: 위 가운데 HUD · 수식판 (양피지) */
+#dgHud { left: max(12px, env(safe-area-inset-left, 0px)); top: calc(150px + env(safe-area-inset-top, 0px)); width: 250px; padding: 8px 10px; display: flex; flex-direction: column; gap: 5px; background: rgba(20,16,30,.86); color: #f1e6cc; box-shadow: inset 0 0 0 2px #6a5a38, 0 4px 0 rgba(0,0,0,.35); font-size: 12px; pointer-events: none; }
+#dgHud[hidden] { display: none; }
+#dgHud .dgTop { display: flex; align-items: center; gap: 6px; } #dgHud .dgTop b { flex: 1; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#dgSide { padding: 1px 6px; font-weight: 700; } #dgSide.att { background: #8a2a2a; } #dgSide.def { background: #2a5a8a; }
+#dgHud .dgHp { position: relative; height: 16px; background: #3a1a24; box-shadow: inset 0 0 0 2px #141b1b; } #dgHpBar { position: absolute; left: 2px; top: 2px; bottom: 2px; background: linear-gradient(#c79bff, #7a52d8); max-width: calc(100% - 4px); }
+#dgHpT { position: absolute; inset: 0; display: grid; place-items: center; font-weight: 700; font-size: 11px; text-shadow: 0 1px 0 #000; }
+#dgHud .dgRow { display: flex; justify-content: space-between; font-weight: 700; } #dgY { color: #ffd34d; } #dgY.warn { color: #ff6a6a; animation: dgBlink .6s steps(2) infinite; } @keyframes dgBlink { 50% { opacity: .4; } }
+.dgBag { display: flex; gap: 3px; } .dgBag i, .dgbSlots > *, .dgbBag button { box-sizing: border-box; display: grid; place-items: center; font-style: normal; font-weight: 800; font-family: var(--font-display); color: #2b2340; box-shadow: inset 0 0 0 2px #141b1b, inset 0 -3px 0 rgba(0,0,0,.18); }
+.dgBag i { width: 26px; height: 26px; font-size: 14px; } .dgBag i.empty { background: rgba(255,255,255,.08); box-shadow: inset 0 0 0 2px #3a3446; } .dgBag i.on { opacity: .45; }
+.dgbSlots .num, .dgbBag .num { background: #e6dcc4; } .dgbSlots .op, .dgbBag .op { background: #a9b8e0; } .dgbSlots .rare, .dgbBag .rare { background: #ffcf4a; color: #5a2a00 !important; }
+.dgBag i.num { background: #e6dcc4; } .dgBag i.op { background: #a9b8e0; } .dgBag i.rare { background: #ffcf4a; }
+#dgBox .dgPanel { position: relative; width: min(560px, 94vw); max-height: 90vh; overflow: auto; border: solid; border-width: 27px 15px 27px 12px; border-image: url(assets/ui/scroll.png) 9 5 9 4 fill / 27px 15px 27px 12px round; image-rendering: pixelated; padding: 6px 14px 8px; color: #4a2610; display: flex; flex-direction: column; gap: 10px; animation: scrollIn .35s cubic-bezier(.2,.8,.25,1); filter: drop-shadow(0 12px 20px rgba(0,0,0,.5)); }
+.dgbT { font-weight: 800; font-size: 18px; color: #8a2a10; }
+.dgbSlots { display: grid; grid-template-columns: repeat(9, 1fr); gap: 4px; padding: 6px; background: #8a5a2e; box-shadow: inset 0 0 0 3px #4a2c16; }
+.dgbSlots > * { aspect-ratio: 1; font-size: clamp(16px, 4vw, 24px); } .dgbSlots > i { background: #c9a46a; box-shadow: inset 3px 3px 0 #9c7440, inset -3px -3px 0 #e6c890; }
+.dgbSlots button { all: unset; box-sizing: border-box; display: grid; place-items: center; aspect-ratio: 1; font-weight: 800; font-family: var(--font-display); font-size: clamp(16px, 4vw, 24px); color: #2b2340; box-shadow: inset 0 0 0 2px #141b1b; opacity: .8; }
+.dgbSlots button.mine { opacity: 1; cursor: pointer; box-shadow: inset 0 0 0 2px #141b1b, 0 0 0 2px #ffe08a; }
+.dgbRes { min-height: 26px; font-size: 16px; text-align: center; } .dgbRes b { font-size: 20px; } .dgbRes .mut, .dgbBag .mut { color: #8a5a30; font-size: 13px; } .dgbRes .bad { color: #a02020; font-weight: 700; } .dgbRes em { font-style: normal; font-weight: 800; } .dgbRes .hit { color: #b06a00; } .dgbRes .rare { background: none; color: #a06a00 !important; }
+.dgbMine small { color: #8a5a30; } .dgbBag { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; min-height: 44px; align-items: center; }
+.dgbBag button { all: unset; box-sizing: border-box; display: grid; place-items: center; width: 44px; height: 44px; font-size: 22px; font-weight: 800; font-family: var(--font-display); color: #2b2340; cursor: pointer; box-shadow: inset 0 0 0 2px #141b1b, inset 0 -4px 0 rgba(0,0,0,.18); } .dgbBag button:hover { filter: brightness(1.08); }
+.dgbWho { text-align: center; font-size: 13px; font-weight: 700; color: #6a3a18; }
+.dgbBtns { display: flex; gap: 8px; justify-content: center; } .dgbBtns button { min-width: 140px; } #dgbFire:not(:disabled) { background: #c8402a; color: #fff; }
+.dgbHelp { margin: 0; font-size: 11px; color: #8a5a30; line-height: 1.5; text-align: center; }
+
+body.indg #mini { display: none !important; } /* 던전: 지도 없음 */
 </style>
 
 <canvas id="game" aria-label="MP 2026 세계 지도"></canvas>
@@ -988,6 +1014,16 @@ body #vitals .vbar.xp b { font-size: 9px; }
 
 <div id="help" class="hud card">WASD 걷기 · <b>R</b> 쓰기·줍기 · <b>F</b> 도구 · <b>M</b> 말 걸기 · <b>I</b> 가방 · <b>N</b> 지도 · <b>H</b> 📖 게임 방법</div>
 
+<div id="dgHud" class="hud" hidden><div class="dgTop"><b id="dgName"></b><span id="dgSide"></span></div><div class="dgHp"><i id="dgHpBar"></i><span id="dgHpT"></span></div><div class="dgRow"><span id="dgTarget"></span><span id="dgY" hidden></span></div><div id="dgBag" class="dgBag" title="수식 주머니"></div></div>
+<div id="dgBox" class="modalbox" hidden><div class="dgPanel" role="dialog" aria-label="수식판">
+  <div class="pfTop"><b>🧮 수식판</b><span id="dgbTarget" class="dgbT"></span><button id="dgbClose" class="scrX" type="button" aria-label="닫기"></button></div>
+  <div id="dgbSlots" class="dgbSlots"></div>
+  <div id="dgbRes" class="dgbRes"></div>
+  <div class="dgbMine"><small>내 주머니 · 누르면 판에 올림 (판의 내 조각을 누르면 빼기)</small><div id="dgbBag" class="dgbBag"></div></div>
+  <div id="dgbWho" class="dgbWho"></div>
+  <div class="dgbBtns"><button id="dgbFire" type="button">🔥 발사</button><button id="dgbClear" type="button">내 조각 빼기</button></div>
+  <p class="dgbHelp">한 칸 = 숫자 한 자리 (9 9 ✋) · ² 제곱 · √ 루트 · ! 팩토리얼 (5!까지) · Σ 1부터 더하기 · 목표 수 = 100 · 아니면 만든 수 (최대 50)</p>
+</div></div>
 <div id="prompt" class="hud" hidden><kbd id="promptKey">R</kbd><span id="promptText"></span></div>
 <div id="handTip" class="hud" hidden></div><div id="lvUp" class="hud" hidden><b>LEVEL UP!</b><span id="lvUpN">Lv 2</span></div>
 <div id="hotbar" class="hud" hidden></div>
