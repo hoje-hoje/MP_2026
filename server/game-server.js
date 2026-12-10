@@ -336,6 +336,7 @@ function tradeFits(A, B, ia, ib) { // 둘이 맞바꾼 뒤 가방에 다 들어�
   return items(ib).every((q) => MPRules.invAdd(a.inv, q.k, q.n) === 0) && items(ia).every((q) => MPRules.invAdd(b.inv, q.k, q.n) === 0);
 }
 let tradeSeq = 0; const trades = new Map();
+const itemNameS = (k) => (MPRules.MATS[k] || MPRules.TOOL_ITEMS[k] || MPRules.FISH[String(k).replace(/^fi_/, '')] || {}).name || k; // 물건 이름 (쿠폰 알림용)
 function addPcoin(s, n, why) { n = Math.round(n); if (!s || !n) return; s.acc.pcoin = (s.acc.pcoin || 0) + n; statMax(s.acc, 'maxCoin', s.acc.pcoin); dirty = true; send(s.ws, { t: 'pcoin', v: s.acc.pcoin, add: n, why }); } // 개인 지갑
 const MPRulesPortal = (t) => MPRules.portalSpot(t, tileAt);
 { const NM = MPRules.nameAll(MAP.territories); for (const t of MAP.territories) world.t[t.id].name = NM[t.id]; } // 알림에 쓰는 영토 이름 (겹치지 않게)
@@ -845,12 +846,16 @@ wss.on('connection', (ws) => {
         const c = code && state.coupons[code];
         if (!c) return send(ws, { t: 'redeem', ok: false, text: '없는 코드예요. 다시 확인해 주세요' });
         if (c.used) return send(ws, { t: 'redeem', ok: false, text: '이미 사용된 코드예요' });
-        const n = world.nationOfPlayer(s.token);
-        if (!n) return send(ws, { t: 'redeem', ok: false, text: '나라에 들어간 뒤에 쓸 수 있어요' });
-        for (const [k, v] of Object.entries(c.r)) { if (k === 'coin' || k === 'army') n[k] += v; else if (k === 'intel') n.intelAny = (n.intelAny || 0) + v; }
+        const n = world.nationOfPlayer(s.token), r = c.r || {};
+        if (r.item) { // 12/10: 물건 쿠폰 → 내 가방
+          const left = MPRules.invAdd(ensureInv(s.acc), r.item, r.n | 0 || 1); if (left >= (r.n | 0 || 1)) return send(ws, { t: 'redeem', ok: false, text: '가방이 꽉 찼어요. 한 칸 비우고 다시 입력해 주세요' });
+          c.used = { name: s.acc.name, nation: n ? n.name : '', ts: Date.now() }; dirty = true; send(ws, invMsg(s.acc)); send(ws, { t: 'redeem', ok: true, text: `받았어요: ${itemNameS(r.item)} ×${(r.n | 0 || 1) - left} (내 가방)` }); break; }
+        if (r.pcoin || r.coin) { const v = (r.pcoin | 0) + (r.coin | 0); c.used = { name: s.acc.name, nation: n ? n.name : '', ts: Date.now() }; addPcoin(s, v, '쿠폰'); send(ws, { t: 'redeem', ok: true, text: `받았어요: 내 돈 +${v}` }); break; } // 개인 돈 (예전 '코인' 쿠폰도 개인 돈으로)
+        if (!n) return send(ws, { t: 'redeem', ok: false, text: '나라에 들어간 뒤에 쓸 수 있어요' }); // 옛 쿠폰(병력·첩보)만
+        for (const [k, v] of Object.entries(r)) { if (k === 'army') n.army += v; else if (k === 'intel') n.intelAny = (n.intelAny || 0) + v; }
         c.used = { name: s.acc.name, nation: n.name, ts: Date.now() }; dirty = true;
         sendViews([n.id]);
-        send(ws, { t: 'redeem', ok: true, text: `받았어요: ${Object.entries(c.r).map(([k, v]) => `${{ coin: '코인', army: '병력', intel: '첩보(아무 나라용)' }[k]} +${v}`).join(', ')} (우리 나라에 들어갔어요)` });
+        send(ws, { t: 'redeem', ok: true, text: `받았어요: ${Object.entries(r).map(([k, v]) => `${{ army: '병력', intel: '첩보' }[k] || k} +${v}`).join(', ')} (우리 나라)` });
         break;
       }
       case 'setName': { // 이름 정하기 (처음은 무료) / 바꾸기 (3번까지)
@@ -1892,6 +1897,16 @@ async function adminOp(m) {
       const ent = Object.entries(state.accounts).find(([, a]) => a && a.name === name); if (!ent) return { ok: false, err: '그 이름의 사람이 없어요' };
       const acc = ent[1], left = MPRules.invAdd(ensureInv(acc), k, n); dirty = true;
       for (const o of online.values()) if (o.token === ent[0]) send(o.ws, invMsg(acc)); return { ok: true, bag: MPRules.invCounts(acc.inv), left }; }
+    case 'fogSet': { // 12/10 지도 안개: name 이 비면 모두 · mode 'clear' = 다시 가리기, 'open' = 전부 밝히기
+      const name = String(m.name || '').trim(), open = m.mode === 'open'; let n = 0;
+      for (const [tok, a] of Object.entries(state.accounts)) { if (!a || (name && a.name !== name)) continue; n++;
+        if (open) { const b = Buffer.alloc(FOG_BYTES, 0xff); FOG_BUF.set(a, b); a.fog = b.toString('base64'); } else { delete a.fog; FOG_BUF.delete(a); } void tok; }
+      if (name && !n) return { ok: false, err: '그 이름의 사람이 없어요' };
+      dirty = true; for (const o of online.values()) if (o.token) send(o.ws, { t: 'fogAll', fog: nationFog(o.token) });
+      return { ok: true, n }; }
+    case 'fogStats': { // 사람마다 밝힌 비율 (위 20명)
+      const full = FOG_W * FOG_H, list = Object.values(state.accounts).filter((a) => a && a.name && typeof a.fog === 'string').map((a) => { const b = fogOf(a); let c = 0; for (let i = 0; i < FOG_BYTES; i++) { let v = b[i]; while (v) { c += v & 1; v >>= 1; } } return { name: a.name, pct: Math.round(Math.min(c, full) / full * 1000) / 10 }; }).sort((x, y) => y.pct - x.pct);
+      return { ok: true, top: list.slice(0, 20), count: list.length }; }
     case 'startPcoin': state.settings.startPcoin = Math.max(0, Math.min(100000, m.n | 0)); dirty = true; return { ok: true, n: state.settings.startPcoin };
     case 'rosterMode': state.settings.rosterLogin = !!m.on; dirty = true; return { ok: true, on: rosterOn() };
     case 'rosterImport': { // 명단 붙여 넣기: 한 줄에 학번 이름 메일 (탭·쉼표·띄어쓰기)
@@ -1946,23 +1961,24 @@ async function adminOp(m) {
     }
     case 'nationAdjust': { // 나라 병력·코인 더하기/빼기
       const n = world.nation(String(m.nid || '')); if (!n || n.dead) return { ok: false, err: '없는 나라예요' };
-      const da = Math.trunc(+m.army || 0), dc = Math.trunc(+m.coin || 0), dw = Math.trunc(+m.wood || 0);
-      if (Math.abs(da) > 100000 || Math.abs(dc) > 10000000 || Math.abs(dw) > 100000) return { ok: false, err: '숫자가 너무 커요' };
-      n.army = Math.max(0, n.army + da); n.coin = Math.max(0, n.coin + dc); n.wood = Math.max(0, (n.wood || 0) + dw); dirty = true;
+      const da = Math.trunc(+m.army || 0), dc = Math.trunc(+m.coin || 0), dw = Math.trunc(+m.wood || 0), ds = Math.trunc(+m.stone || 0), dor = Math.trunc(+m.ore || 0); // 12/10: 관리자 화면은 저장소 자재(목재·돌·철)만
+      if (Math.abs(da) > 100000 || Math.abs(dc) > 10000000 || [dw, ds, dor].some((v) => Math.abs(v) > 100000)) return { ok: false, err: '숫자가 너무 커요' };
+      n.army = Math.max(0, n.army + da); n.coin = Math.max(0, n.coin + dc); n.wood = Math.max(0, (n.wood || 0) + dw); n.stone = Math.max(0, (n.stone || 0) + ds); n.ore = Math.max(0, (n.ore || 0) + dor); dirty = true;
       sendViews([n.id]);
       const sg = (v) => (v > 0 ? '+' : '') + v;
-      if (m.say !== false && (da || dc || dw)) notifyNation(n.id, `✨ 신의 선물: ${[da && `병력 ${sg(da)}`, dc && `코인 ${sg(dc)}`, dw && `목재 ${sg(dw)}`].filter(Boolean).join(', ')}`);
-      console.log(`[관리자] ${n.name}: 병력 ${da}, 코인 ${dc}, 목재 ${dw}`);
-      return { ok: true, army: n.army, coin: n.coin, wood: n.wood };
+      if (m.say !== false && (da || dc || dw || ds || dor)) notifyNation(n.id, `✨ 신의 선물: ${[da && `병력 ${sg(da)}`, dc && `코인 ${sg(dc)}`, dw && `목재 ${sg(dw)}`, ds && `돌 ${sg(ds)}`, dor && `철 ${sg(dor)}`].filter(Boolean).join(', ')}`);
+      console.log(`[관리자] ${n.name}: 목재 ${dw}, 돌 ${ds}, 철 ${dor}${da || dc ? `, 병력 ${da}, 코인 ${dc}` : ''}`);
+      return { ok: true, wood: n.wood, stone: n.stone, ore: n.ore };
     }
     case 'couponCreate': {
       const count = Math.max(1, Math.min(300, m.count | 0));
-      const kind = ['army', 'intel'].includes(m.kind) ? m.kind : 'coin';
-      const amount = Math.max(1, Math.min(kind === 'army' ? 1000 : kind === 'intel' ? 5 : 100000, m.amount | 0));
+      const kind = m.kind === 'item' ? 'item' : 'pcoin', item = String(m.item || ''); // 12/10: 내 돈 · 물건 (나라 코인·병력·첩보 쿠폰은 없앰)
+      if (kind === 'item' && !/^(m_|ms_|fi_|f_|t_)\w+$/.test(item)) return { ok: false, err: '물건을 골라 주세요' };
+      const amount = Math.max(1, Math.min(kind === 'item' ? 99 : 100000, m.amount | 0));
       const memo = clean(m.memo, 30);
       const codes = [];
-      for (let i = 0; i < count; i++) { const c = newCouponCode(); state.coupons[c] = { r: { [kind]: amount }, memo, at: Date.now(), used: null }; codes.push(c); }
-      dirty = true; console.log(`[관리자] 쿠폰 ${count}장 (${kind} ${amount}, ${memo || '메모 없음'})`);
+      for (let i = 0; i < count; i++) { const c = newCouponCode(); state.coupons[c] = { r: kind === 'item' ? { item, n: amount } : { pcoin: amount }, memo, at: Date.now(), used: null }; codes.push(c); }
+      dirty = true; console.log(`[관리자] 쿠폰 ${count}장 (${kind === 'item' ? item : '내 돈'} ${amount}, ${memo || '메모 없음'})`);
       return { ok: true, codes };
     }
     case 'couponDelete': { // 아직 안 쓴 코드만 지운다

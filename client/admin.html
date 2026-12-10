@@ -6,6 +6,7 @@
 <meta name="robots" content="noindex">
 <title>MP 2026 · 신의 콘솔</title>
 <link rel="icon" href="/assets/favicon.png" type="image/png">
+<script src="/rules.js"></script>
 <style>
 @font-face { font-family: Galmuri11; src: url(/assets/fonts/Galmuri11.sub.woff2) format('woff2'); }
 @font-face { font-family: Galmuri11; font-weight: 700; src: url(/assets/fonts/Galmuri11-Bold.sub.woff2) format('woff2'); }
@@ -69,6 +70,21 @@ tr.editing td { background: #fff1b8; }
 #sheetTabs button.on { background: #fff; font-weight: 700; border-color: var(--line); color: #000; position: relative; top: -2px; }
 body.tabbed main { padding-bottom: 70px; }
 main > .tabHide { display: none !important; }
+/* 12/10 다시 정리: 글씨 크게 · 넓게 두 줄 · 위쪽 큰 탭 · 설명은 제목 아래 줄로 */
+body { font-size: 15px; }
+main { max-width: 1400px; grid-template-columns: repeat(auto-fit, minmax(540px, 1fr)); align-items: start; }
+main > .wide, main > .grid2, main > .danger-zone { grid-column: 1 / -1; }
+.card h2 { font-size: 18px; flex-wrap: wrap; row-gap: 2px; }
+.card h2 .hint { flex-basis: 100%; font-size: 13px; line-height: 1.45; }
+.stat b { font-size: 22px; }
+#topTabs { position: sticky; z-index: 3; display: flex; gap: 6px; padding: 8px 16px; background: var(--paper); border-bottom: 3px solid var(--ink); overflow-x: auto; }
+#topTabs button { font-size: 15px; padding: 8px 14px; white-space: nowrap; }
+#topTabs button.on { background: var(--ink); color: var(--paper); box-shadow: 2px 2px 0 var(--pink); }
+#tabDesc { max-width: 1400px; margin: 12px auto -4px; padding: 0 16px; color: var(--muted); }
+#tabDesc b { color: var(--ink); }
+#testBadge { background: var(--red); color: #fff; padding: 3px 10px; border: 2px solid #fff; font-weight: 700; cursor: pointer; }
+.ruleT { width: 100%; } .ruleT td, .ruleT th { white-space: normal; }
+@media (max-width: 620px) { main { grid-template-columns: 1fr; } }
 </style>
 </head>
 <body>
@@ -86,6 +102,7 @@ main > .tabHide { display: none !important; }
 <header>
   <h1>⚡ MP 2026 · 신의 콘솔</h1>
   <small id="updated"></small>
+  <span id="testBadge" hidden title="⚙ 설정 탭에서 끄기">⚠ 테스트 모드 켜짐 · 행사 전에 끄기</span>
   <span class="sp"></span>
   <button id="mapEdit" class="small" onclick="window.open('/?edit=1', '_blank')">🗺 맵 고치기</button>
   <button id="refresh" class="small">새로고침</button>
@@ -103,7 +120,7 @@ main > .tabHide { display: none !important; }
     <div id="clockNow" class="stats"></div>
     <div class="row">
       <label>일차 <select id="ckDay"></select></label>
-      <label>시간대 <select id="ckSlot"><option value="morning">아침 9시</option><option value="lunch">점심 1시 (전투)</option><option value="night">밤 10시 (전투)</option></select></label>
+      <label>시간대 <select id="ckSlot"><option value="morning">아침 9시</option><option value="lunch">점심 1시</option><option value="night">밤 10시</option></select></label>
       <button id="ckGo" class="primary">이 시간으로 이동</button>
       <button id="mapReset" type="button" title="베인 나무·풀꽃·설치물·덫을 처음으로">🌍 맵 초기화</button>
       <button id="ckNext">다음 시간대 ▶</button>
@@ -117,22 +134,31 @@ main > .tabHide { display: none !important; }
       <button id="skyOff" type="button">실제 시간으로</button>
       <span class="muted" id="skyNow"></span>
     </div>
-    <p class="muted" style="margin-top:-4px">하늘·밤 어둠·빛만 바뀌어요 (전투·일차는 그대로). 확인용이에요. 끝나면 꼭 '실제 시간으로'.</p>
-    <div class="row"><label>멸망 선포일 <select id="ckDoom"></select></label><span class="muted" id="ckWaves"></span></div>
-    <p class="muted">앞으로 이동하면 그 사이의 일이 차례대로 일어나요: 선포일 점심 → 멸망(마지막 날 레이드) 예고 공지. 뒤로 이동하면 아무 일도 다시 일어나지 않아요.</p>
+    <p class="muted" style="margin-top:-4px">하늘·밤 어둠·빛만 바뀌어요 (일차·날씨는 그대로). 확인용이에요. 끝나면 꼭 '실제 시간으로'.</p>
+    <div class="row"><label>레이드 예고일 <select id="ckDoom"></select></label><span class="muted" id="ckWaves"></span></div>
+    <p class="muted">앞으로 이동하면 그 사이의 일이 차례대로 일어나요 (예고일 점심 → 마지막 날 레이드 예고 공지). 뒤로 이동하면 다시 일어나지 않아요. <b>🌍 맵 초기화</b> = 베인 나무·뜯은 풀꽃·설치물·덫을 처음으로.</p>
   </section>
 
   <div class="grid2">
     <section class="card">
       <h2>📜 전체 공지 <span class="hint">접속한 모든 학생 화면 위에 떠요</span></h2>
       <div id="noticeNow" class="muted">지금 올라간 공지 없음</div>
-      <textarea id="noticeText" maxlength="200" placeholder="예: 오늘 13시 전투는 14시로 미뤄집니다"></textarea>
+      <textarea id="noticeText" maxlength="200" placeholder="예: 오늘 점심 퍼즐 이벤트는 13시에 시작해요"></textarea>
       <div class="row">
         <button id="noticeSend" class="primary">공지 올리기</button>
         <button id="noticeClear">공지 내리기</button>
       </div>
     </section>
 
+    <section class="card" data-tab="now">
+      <h2>📋 지금 규칙 한눈에 <span class="hint">학생 질문에 답할 때 보기 · 게임 안 📖 안내서와 같아요</span></h2>
+      <div class="tablewrap"><table class="ruleT"><thead><tr><th>영역</th><th>🪓 채집</th><th>🏗 설치</th><th>🔄 거래</th><th>특징</th></tr></thead><tbody>
+        <tr><td>중립 (광장·흙길)</td><td>✅</td><td>✋</td><td>✅</td><td>싸움 ✋ · 꾸미기 가게 · 밤엔 길 등불</td></tr>
+        <tr><td>나라</td><td>✅</td><td>우리 땅만</td><td>✋</td><td>제단 · 저장소 · 수정</td></tr>
+        <tr><td>몬스터</td><td>✅</td><td>🌱 구덩이·묘목</td><td>✋</td><td>산에서 철 30% (보통 15%) · 마물 제단·둥지</td></tr>
+      </tbody></table></div>
+      <p class="muted">🪓 나무 = 도끼를 <b>손에 들어야</b> 벰 (F·숫자키) · ⛏ 산 = 곡괭이 · 🧭 지도 안개 = 지나간 곳(둘레 12칸)만 밝아지고 같은 나라끼리 함께 봄 · 하늘 = 신전에서 모든 섬으로 걸어서 감</p>
+    </section>
   </div>
 
   <section class="card">
@@ -216,19 +242,37 @@ main > .tabHide { display: none !important; }
     <div class="row"><label>처음 시작할 때 내 코인 <input id="spN" type="number" min="0" value="0" style="width:100px"></label><button id="spGo" type="button">저장</button><span class="muted">새로 들어오는 학생 계정에만 줘요 (이미 있는 계정은 그대로)</span></div>
   </section>
 
-  <section class="card">
-    <h2>🏰 나라 <span class="hint">병력·코인 더하기(+)/빼기(−). 바꾸면 그 나라 학생들에게 알림이 가요</span></h2>
+  <section class="card" data-tab="people">
+    <h2>🎒 학생에게 물건 주기 <span class="hint">재료·도구·물고기를 그 학생 가방에 바로 넣어요 · 가방이 꽉 차면 남은 개수를 알려 줘요 · 땅에 있으면 발밑에 보자기로 떨어뜨릴 수도 있어요</span></h2>
+    <div class="row"><label>닉네임 <input id="gbName" placeholder="게임 닉네임" style="width:140px"></label><label>물건 <select id="gbItem"></select></label><label>개수 <input id="gbN" type="number" min="1" max="999" value="5" style="width:80px"></label>
+      <button id="gbGo" class="primary" type="button">가방에 넣기</button><button id="gbDrop" type="button">발밑에 보자기로</button><span class="muted" id="gbRes"></span></div>
+  </section>
+
+  <section class="card" data-tab="map">
+    <h2>🗺 지도 · 안개 <span class="hint">안개 = 학생이 지나간 곳(둘레 12칸)만 밝아짐 · 같은 나라끼리 함께 봄 · 우리 땅은 늘 보임 · 관리자 계정은 안개 없음</span></h2>
+    <div class="row"><button type="button" onclick="window.open('/?edit=1', '_blank')">🗺 맵 고치기 열기 (땅·하늘 타일·소품)</button><button type="button" id="mapReset2" title="베인 나무·풀꽃·설치물·덫을 처음으로">🌍 맵 초기화</button></div>
+    <h3 style="margin:12px 0 4px">🌫 안개</h3>
+    <div class="row"><label>닉네임 <input id="fgName" placeholder="비우면 모든 학생" style="width:160px"></label><button id="fgOpen" type="button">전부 밝히기</button><button id="fgClear" type="button" class="danger">다시 가리기</button><span class="muted" id="fgRes"></span></div>
+    <div class="row"><button id="fgLoad" type="button">많이 밝힌 학생 보기</button><span class="muted" id="fgInfo"></span></div>
+    <div class="tablewrap" style="max-height:260px"><table><thead><tr><th>#</th><th>닉네임</th><th class="num">밝힌 곳</th></tr></thead><tbody id="fgList"></tbody></table></div>
+    <h3 style="margin:12px 0 4px">🗺 지도 구성 (12/10)</h3>
+    <p class="muted" style="margin:0">중립 48% · 나라 29% · 몬스터 23% · 광장 6곳을 흙길로 이음(9걸음마다 등불) · 경주 들판 남쪽 돌 고원(1·2단, 남쪽 계단·옆 돌층계) · 보스 3곳 = 마물 제단 · 보스 없는 몬스터 숲 4곳 = 마물 둥지 · 산 = 바위 지대(못 지나감, 곡괭이로 캠)</p>
+  </section>
+
+  <section class="card wide" data-tab="nation">
+    <h2>🏰 나라 <span class="hint">공동 저장소 자재(목재·돌·철) 더하기(+)/빼기(−) · 바꾸면 그 나라 학생들에게 알림이 가요 · 나라 코인·병력은 없앰 (개인 돈만 있음)</span></h2>
     <div class="tablewrap"><table>
-      <thead><tr><th>나라</th><th>왕</th><th>국민 (접속)</th><th class="num">영토</th><th class="num">병력</th><th class="num">코인</th><th class="num">목재</th><th>초대 코드</th><th>조정</th></tr></thead>
+      <thead><tr><th>나라</th><th>왕</th><th>국민 (접속)</th><th class="num">영토</th><th class="num">목재</th><th class="num">돌</th><th class="num">철</th><th>초대 코드</th><th>조정</th></tr></thead>
       <tbody id="nations"></tbody>
     </table></div>
   </section>
 
-  <section class="card">
-    <h2>🎟 쿠폰 <span class="hint">점심 이벤트에서 나눠 줄 1회용 코드. 한 번 쓰면 사라지고, 쓴 학생의 나라에 들어가요</span></h2>
+  <section class="card wide" data-tab="nation">
+    <h2>🎟 쿠폰 <span class="hint">점심 이벤트에서 나눠 줄 1회용 코드 · 한 번 쓰면 사라져요 · 💰 내 돈 = 쓴 학생 지갑으로 · 🎒 물건 = 쓴 학생 가방으로 (나라 없어도 됨)</span></h2>
     <form id="couponForm" class="row">
       <label>장수 <input id="cCount" type="number" min="1" max="300" value="20" style="width:72px"></label>
-      <label>보상 <select id="cKind"><option value="coin">코인</option><option value="army">병력</option><option value="intel">첩보 (전선 하나 엿보기)</option></select></label>
+      <label>보상 <select id="cKind"><option value="pcoin">💰 내 돈</option><option value="item">🎒 물건</option></select></label>
+      <label id="cItemL" hidden>물건 <select id="cItem"></select></label>
       <label>양 <input id="cAmount" type="number" min="1" value="1000" style="width:90px"></label>
       <label style="flex:1">메모 <input id="cMemo" maxlength="30" placeholder="예: 12/16 점심 퍼즐" style="flex:1"></label>
       <button class="primary">만들기</button>
@@ -248,7 +292,7 @@ main > .tabHide { display: none !important; }
     </table></div>
   </section>
 
-  <section class="card" id="pzCard">
+  <section class="card wide" id="pzCard">
     <h2>📚 문제 <span class="hint">여기서 넣은 문제는 서버(MongoDB)에만 저장돼서 학생들이 GitHub에서 답을 볼 수 없어요</span></h2>
     <p id="pzSummary" class="muted"></p>
     <div class="grid2">
@@ -284,7 +328,7 @@ main > .tabHide { display: none !important; }
       <div class="row"><label>테스트 모드
         <select id="sTest"><option value="auto">자동 (Render 설정 따름)</option><option value="on">켜기</option><option value="off">끄기</option></select></label>
       </div>
-      <p class="muted">켜져 있으면 학생 화면에 '지금 전투 처리' 버튼이 보이고, 날짜와 상관없이 건국할 수 있어요. <b>행사 전에 꼭 끄세요.</b></p>
+      <p class="muted">켜져 있으면: 지도 순간이동·Shift 빨리 걷기 자유 · 날짜와 상관없이 건국 · 시험용 기능이 열려요. <b>행사 전에 꼭 끄세요.</b> (위쪽 빨간 표시가 켜짐 알림)</p>
       <div class="row"><label>건국
         <select id="sFound"><option value="auto">자동 (12/15까지)</option><option value="open">항상 열기</option><option value="closed">닫기</option></select></label>
       </div>
@@ -305,8 +349,8 @@ main > .tabHide { display: none !important; }
     </section>
   </div>
 
-  <section class="card" id="labCard">
-    <h2>🧪 전투 실험실 <span class="hint">예시일 뿐 게임에는 반영 안 됨 · 이 화면에서만 혼자 움직여 봐요</span></h2>
+  <section class="card wide" id="labCard">
+    <h2>🧪 마법·전투 실험실 <span class="hint">예시일 뿐 게임에는 반영 안 됨 · 이 화면에서만 혼자 움직여 봐요 · 게임의 실시간 전투(PvP)는 지금 꺼져 있어요</span></h2>
     <div class="row">
       <label>캐릭터 <select id="labChar"></select></label>
       <label>적 <select id="labFoe"></select></label>
@@ -325,14 +369,14 @@ main > .tabHide { display: none !important; }
 
   <section class="card danger-zone">
     <h2>🧨 전체 초기화</h2>
-    <p class="muted">나라·영토·전투·채팅·계정·개인 코인·가방·직업·멸망 조각까지 <b>전부</b> 지우고 처음 상태로 돌려요. 맵 고치기, 퍼즐 문제, 쿠폰, 배경음악 설정은 남아요. 지우기 직전 상태는 저장소에 백업돼요. 접속 중인 학생 화면은 자동으로 새로고침돼요.</p>
+    <p class="muted">나라·영토·채팅·계정·개인 돈·가방·직업·통계까지 <b>전부</b> 지우고 처음 상태로 돌려요. 맵 고치기, 퍼즐 문제, 쿠폰, 배경음악 설정은 남아요. 지우기 직전 상태는 저장소에 백업돼요. 접속 중인 학생 화면은 자동으로 새로고침돼요.</p>
     <div class="row">
       <input id="rAllConfirm" placeholder="'전체 초기화'라고 입력">
       <button id="resetAll" class="danger">🧨 전체 초기화</button>
     </div>
     <details>
       <summary>⚙ 골라서 초기화</summary>
-      <p class="muted">나라·영토·전투·채팅·유랑민 기록과 학생들이 푼 문제 기록이 지워져요. 지우기 직전 상태는 저장소에 따로 백업돼요.</p>
+      <p class="muted">나라·영토·채팅·통계·영역 기록과 학생들이 푼 문제 기록이 지워져요. 지우기 직전 상태는 저장소에 따로 백업돼요.</p>
       <div class="row"><label><input type="checkbox" id="rPos" checked> 캐릭터 위치도 처음으로</label></div>
       <div class="row"><label><input type="checkbox" id="rCoupons"> 쿠폰도 모두 삭제</label></div>
       <div class="row"><label><input type="checkbox" id="rPersonal"> 개인 물건도 (내 코인·가방·모자·도구·직업)</label></div>
@@ -358,7 +402,7 @@ main > .tabHide { display: none !important; }
   let S = null, timer = null, msgTimer = null;
 
   function say(text) { const el = $('msg'); el.textContent = text; el.hidden = false; clearTimeout(msgTimer); msgTimer = setTimeout(() => { el.hidden = true; }, 3500); }
-  const JOBS = { '': '— 없음 —', knight: '⚔ 기사 · 수정 5번에 첩보', rogue: '🗡 도적 · 털기 2배', mage: '🔥 마법사 · 벽 2배 빨리 부숨', mechanic: '🔧 정비공 · 우리 벽 고치기', farmer: '🌾 농사꾼 · 작물 2배 빨리', fisher: '🎣 어부 · 낚시 2배', builder: '🧱 건축업자 · 벽 내구도 2배' };
+  const JOBS = Object.assign({ '': '— 없음 —' }, Object.fromEntries(Object.entries(MPRules.JOBS).map(([k, j]) => [k, `${j.icon} ${j.name} · ${j.perk}`]))); // 직업 설명은 rules.js 하나에서
   let jobPlayers = [];
   const drawJobs = () => { const q = ($('jobFind').value || '').trim(); $('jobList').innerHTML = jobPlayers.filter((p) => !q || p.name.includes(q) || (p.real || '').includes(q) || (p.email || '').includes(q)).map((p) => `<tr><td>${p.name}${p.real || p.email ? `<br><small class="muted">${p.real || ''} ${p.email ? '· ' + p.email.split('@')[0] : ''}</small>` : ''}</td><td>${p.nation || '<span class="muted">유랑민</span>'}</td><td>${p.online ? '🟢' : ''}</td><td><select data-job="${p.name}">${Object.entries(JOBS).map(([k, v]) => `<option value="${k}" ${k === p.job ? 'selected' : ''}>${v}</option>`).join('')}</select></td></tr>`).join(''); $('jobInfo').textContent = `${jobPlayers.length}명 · 직업 있음 ${jobPlayers.filter((p) => p.job).length}명`; };
   let rsRows = [];
@@ -453,6 +497,21 @@ main > .tabHide { display: none !important; }
   };
   function start() { $('login').hidden = true; $('app').hidden = false; clearInterval(timer); timer = setInterval(() => load().catch(() => {}), 10000); loadPz().catch(() => {}); }
 
+  // 12/10: 물건 목록 (rules.js) · 물건 주기 · 안개 · 맵 초기화 두 번째 버튼
+  const R0 = window.MPRules || {}, ITEMS = [].concat(Object.entries(R0.MATS || {}).map(([k, v]) => ['재료', k, v.name]), Object.entries(R0.TOOL_ITEMS || {}).map(([k, v]) => ['도구', k, v.name]), Object.entries(R0.FISH || {}).map(([k, v]) => ['물고기', 'fi_' + k, v.name]));
+  const itemName = (k) => (ITEMS.find((q) => q[1] === k) || [0, 0, k])[2];
+  const itemOpts = () => ['재료', '도구', '물고기'].map((g) => `<optgroup label="${g}">${ITEMS.filter((q) => q[0] === g).map((q) => `<option value="${q[1]}">${esc(q[2])}</option>`).join('')}</optgroup>`).join('');
+  if ($('gbItem')) $('gbItem').innerHTML = itemOpts(); if ($('cItem')) $('cItem').innerHTML = itemOpts();
+  if ($('gbGo')) $('gbGo').onclick = async () => { const name = $('gbName').value.trim(), k = $('gbItem').value, n = +$('gbN').value || 1; if (!name) return say('닉네임을 적어 주세요');
+    const r = await api('giveBag', { name, k, n }); $('gbRes').textContent = r.left ? `넣음 (가방이 꽉 차서 ${r.left}개는 못 넣음)` : `${name} 가방에 ${itemName(k)} ×${n} 넣었어요`; };
+  if ($('gbDrop')) $('gbDrop').onclick = async () => { const name = $('gbName').value.trim(), k = $('gbItem').value, n = +$('gbN').value || 1; if (!name) return say('닉네임을 적어 주세요');
+    await api('bundleAt', { name, items: [{ k, n }] }); $('gbRes').textContent = `${name} 발밑에 보자기를 떨어뜨렸어요`; };
+  if ($('mapReset2')) $('mapReset2').onclick = () => $('mapReset').click();
+  const fogDo = async (mode) => { const name = $('fgName').value.trim(); if (!confirm(`${name ? `'${name}'` : '모든 학생'}의 안개를 ${mode === 'open' ? '전부 밝힐까요' : '다시 가릴까요 (탐험 기록이 지워져요)'}?`)) return;
+    const r = await api('fogSet', { name, mode }); $('fgRes').textContent = `${r.n}명 ${mode === 'open' ? '밝힘' : '다시 가림'} · 접속 중인 화면은 바로 바뀜`; };
+  if ($('fgOpen')) $('fgOpen').onclick = () => fogDo('open'); if ($('fgClear')) $('fgClear').onclick = () => fogDo('clear');
+  if ($('fgLoad')) $('fgLoad').onclick = async () => { const r = await api('fogStats'); $('fgInfo').textContent = `안개 기록 있는 학생 ${r.count}명`; $('fgList').innerHTML = r.top.map((q, i) => `<tr><td>${i + 1}</td><td>${esc(q.name)}</td><td class="num">${q.pct}%</td></tr>`).join('') || '<tr><td colspan="3" class="muted">아직 없음</td></tr>'; };
+  if ($('testBadge')) $('testBadge').onclick = () => window.MP_ADMIN_TAB && window.MP_ADMIN_TAB('sys');
   async function load() { S = await api('status'); render(); }
   $('refresh').onclick = () => load().then(() => say('새로고침했어요')).catch(() => {});
 
@@ -466,11 +525,12 @@ main > .tabHide { display: none !important; }
     const stat = (v, l) => `<div class="stat"><b>${v}</b><span>${l}</span></div>`;
     $('stats').innerHTML = [
       stat(fmt(S.online), '지금 접속'), stat(fmt(S.accounts), '전체 계정'), stat(fmt(alive.length), '살아 있는 나라'),
-      stat(fmt(S.battles), '다음 전투 선포'), stat(fmt(S.wander), '유랑민 등록'), stat(`${fmt(unused)} / ${fmt(S.coupons.length)}`, '안 쓴 쿠폰 / 전체'),
+      stat(fmt(S.rosterCount || 0), '명단 학생'), stat(fmt(S.wander), '유랑민 등록'), stat(`${fmt(unused)} / ${fmt(S.coupons.length)}`, '안 쓴 쿠폰 / 전체'),
       stat(S.testMode ? '<span class="pill on">켜짐</span>' : '<span class="pill off">꺼짐</span>', '테스트 모드'),
       stat(S.foundingOpen ? '<span class="pill on">가능</span>' : '<span class="pill off">마감</span>', '건국'),
     ].join('');
 
+    $('testBadge').hidden = !S.testMode;
     $('noticeNow').innerHTML = S.notice ? `지금 공지 (${ago(S.notice.ts)}): <b>${esc(S.notice.text)}</b>` : '지금 올라간 공지 없음';
     if ($('battleInfo')) $('battleInfo').innerHTML = `선포된 전투 <b>${S.battles}</b>건 · ${S.night}번째 전투 · 마지막 처리 ${S.lastResolved || '아직 없음'}`;
 
@@ -479,9 +539,9 @@ main > .tabHide { display: none !important; }
         <td><span class="dot" style="background:${esc(n.color)}"></span>${esc(n.name)}${n.dead ? ' (흡수됨)' : ''}</td>
         <td>${esc(n.king)}</td>
         <td title="${esc(n.members.join(', '))}">${n.members.length}명 (${n.online})</td>
-        <td class="num">${fmt(n.territories)}</td><td class="num">${fmt(n.army)}</td><td class="num">${fmt(n.coin)}</td><td class="num">${fmt(n.wood)}</td>
+        <td class="num">${fmt(n.territories)}</td><td class="num">${fmt(n.wood)}</td><td class="num">${fmt(n.stone)}</td><td class="num">${fmt(n.ore)}</td>
         <td><code>${esc(n.code || '')}</code></td>
-        <td>${n.dead ? '' : `<div class="adj"><input type="number" placeholder="병력 ±" data-a="${esc(n.id)}"><input type="number" placeholder="코인 ±" data-c="${esc(n.id)}"><input type="number" placeholder="목재 ±" data-w="${esc(n.id)}"><button class="small" data-adj="${esc(n.id)}">적용</button></div>`}</td>
+        <td>${n.dead ? '' : `<div class="adj"><input type="number" placeholder="목재 ±" data-w="${esc(n.id)}"><input type="number" placeholder="돌 ±" data-s="${esc(n.id)}"><input type="number" placeholder="철 ±" data-o="${esc(n.id)}"><button class="small" data-adj="${esc(n.id)}">적용</button></div>`}</td>
       </tr>`).join('') : '<tr><td colspan="9" class="muted">아직 나라가 없어요</td></tr>';
 
     const memos = [...new Set(S.coupons.map((c) => c.memo).filter(Boolean))];
@@ -493,7 +553,7 @@ main > .tabHide { display: none !important; }
     const SL = { morning: '아침 9시', lunch: '점심 1시', night: '밤 10시' };
     if (!$('ckDay').options.length) { $('ckDay').innerHTML = Array.from({ length: 15 }, (_, i) => `<option value="${i + 1}">${i + 1}일차 (12/${14 + i})</option>`).join(''); $('ckDoom').innerHTML = Array.from({ length: 14 }, (_, i) => `<option value="${i + 1}">${i + 1}일차</option>`).join(''); }
     const ck = S.clock;
-    $('clockNow').innerHTML = [stat(`${ck.day}일차`, `12/${13 + ck.day}`), stat(SL[ck.slot], '시간대'), stat(S.clockMode === 'manual' ? '<span class="pill off">수동</span>' : '<span class="pill on">자동</span>', '시계'), stat(`${S.doomDay}일차`, '멸망 예고 공지')].join('');
+    $('clockNow').innerHTML = [stat(`${ck.day}일차`, `12/${13 + ck.day}`), stat(SL[ck.slot], '시간대'), stat(S.clockMode === 'manual' ? '<span class="pill off">수동</span>' : '<span class="pill on">자동</span>', '시계'), stat(`${S.doomDay}일차`, '레이드 예고 공지')].join('');
     if (document.activeElement !== $('ckDay') && document.activeElement !== $('ckSlot')) { $('ckDay').value = ck.day; $('ckSlot').value = ck.slot; }
     $('ckDoom').value = S.doomDay;
     $('ckWaves').textContent = '이날 점심에 마지막 날 레이드 예고 공지만 나가요 (균열·침식 없음)';
@@ -513,14 +573,14 @@ main > .tabHide { display: none !important; }
     const f = $('cFilter').value, mf = $('cMemoFilter').value;
     return S.coupons.filter((c) => (f === 'all' || (f === 'used') === !!c.used) && (!mf || c.memo === mf)).sort((a, b) => b.at - a.at);
   }
-  const rewardText = (r) => Object.entries(r).map(([k, v]) => `${{ coin: '코인', army: '병력', intel: '첩보' }[k] || k} ${fmt(v)}`).join(', ');
+  const rewardText = (r) => r.item ? `🎒 ${itemName(r.item)} ×${r.n || 1}` : Object.entries(r).map(([k, v]) => `${{ pcoin: '💰 내 돈', coin: '💰 내 돈 (옛 코인)', army: '병력 (옛)', intel: '첩보 (옛)' }[k] || k} ${fmt(v)}`).join(', ');
   function renderCoupons() {
     const list = visibleCoupons();
     $('couponSummary').textContent = `보이는 코드 ${list.length}개 (안 쓴 것 ${list.filter((c) => !c.used).length}개)`;
     $('coupons').innerHTML = list.slice(0, 500).map((c) => `<tr><td><code>${c.code}</code></td><td>${rewardText(c.r)}</td><td>${esc(c.memo)}</td><td>${c.used ? `${esc(c.used.name)} · ${esc(c.used.nation)} · ${ago(c.used.ts)}` : '<span class="muted">안 씀</span>'}</td></tr>`).join('') || '<tr><td colspan="4" class="muted">코드 없음</td></tr>';
   }
   $('cFilter').onchange = renderCoupons; $('cMemoFilter').onchange = renderCoupons;
-  $('cKind').onchange = () => { $('cAmount').value = { army: 20, intel: 1 }[$('cKind').value] || 1000; };
+  $('cKind').onchange = () => { const it = $('cKind').value === 'item'; $('cItemL').hidden = !it; $('cAmount').value = it ? 3 : 1000; };
 
   $('noticeSend').onclick = async () => {
     const text = $('noticeText').value.trim(); if (!text) return say('공지 내용을 써 주세요');
@@ -529,17 +589,17 @@ main > .tabHide { display: none !important; }
   $('noticeClear').onclick = async () => { await api('notice', { text: '' }); say('공지를 내렸어요'); load(); };
   $('nations').onclick = async (e) => {
     const id = e.target.dataset.adj; if (!id) return;
-    const army = +document.querySelector(`[data-a="${id}"]`).value || 0, coin = +document.querySelector(`[data-c="${id}"]`).value || 0, wood = +document.querySelector(`[data-w="${id}"]`).value || 0;
-    if (!army && !coin && !wood) return say('병력·코인·목재 중 하나에 숫자를 넣어 주세요 (빼려면 -10 처럼)');
+    const v = (a) => +document.querySelector(`[data-${a}="${id}"]`).value || 0, wood = v('w'), stone = v('s'), ore = v('o'), sg = (x) => (x >= 0 ? '+' : '') + x;
+    if (!wood && !stone && !ore) return say('목재·돌·철 중 하나에 숫자를 넣어 주세요 (빼려면 -10 처럼)');
     const n = S.nations.find((x) => x.id === id);
-    if (!confirm(`${n.name}: 병력 ${army >= 0 ? '+' : ''}${army}, 코인 ${coin >= 0 ? '+' : ''}${coin}, 목재 ${wood >= 0 ? '+' : ''}${wood}\n적용할까요?`)) return;
-    await api('nationAdjust', { nid: id, army, coin, wood }); say('적용했어요'); load();
+    if (!confirm(`${n.name} 저장소: 목재 ${sg(wood)}, 돌 ${sg(stone)}, 철 ${sg(ore)}\n적용할까요?`)) return;
+    await api('nationAdjust', { nid: id, wood, stone, ore }); say('적용했어요'); load();
   };
   $('couponForm').onsubmit = async (e) => {
     e.preventDefault();
-    const count = +$('cCount').value, kind = $('cKind').value, amount = +$('cAmount').value, memo = $('cMemo').value.trim();
-    if (!confirm(`${{ coin: '코인', army: '병력', intel: '첩보' }[kind]} ${fmt(amount)}짜리 쿠폰 ${count}장을 만들까요?`)) return;
-    const r = await api('couponCreate', { count, kind, amount, memo });
+    const count = +$('cCount').value, kind = $('cKind').value, amount = +$('cAmount').value, memo = $('cMemo').value.trim(), item = $('cItem').value;
+    if (!confirm(`${kind === 'item' ? `🎒 ${itemName(item)} ×${amount}` : `💰 내 돈 ${fmt(amount)}`}짜리 쿠폰 ${count}장을 만들까요?`)) return;
+    const r = await api('couponCreate', { count, kind, amount, memo, item });
     say(`쿠폰 ${r.codes.length}장을 만들었어요`); await load();
     $('cFilter').value = 'unused'; $('cMemoFilter').value = memo; renderCoupons();
   };
@@ -564,12 +624,12 @@ main > .tabHide { display: none !important; }
       .c{border:2px dashed #2b2340;padding:5mm;text-align:center;break-inside:avoid}.t{font-size:11px;letter-spacing:2px}.k{font-size:20px;margin:3mm 0;font-family:ui-monospace,monospace;font-weight:700}.r{font-size:13px}.h{font-size:10px;color:#6b6280;margin-top:2mm}
       @media print{button{display:none}}</style>
       <button onclick="print()" style="margin-bottom:6mm;padding:6px 14px">인쇄하기</button>
-      <div class="g">${list.map((c) => `<div class="c"><div class="t">MP 2026 · 신의 선물</div><div class="k">${c.code}</div><div class="r">${rewardText(c.r)}</div><div class="h">게임 상단 [쿠폰]에 입력 · 한 번만 쓸 수 있어요</div></div>`).join('')}</div>`);
+      <div class="g">${list.map((c) => `<div class="c"><div class="t">MP 2026 · 신의 선물</div><div class="k">${c.code}</div><div class="r">${rewardText(c.r)}</div><div class="h">게임 ⚙ 설정 → [쿠폰]에 입력 · 한 번만 쓸 수 있어요</div></div>`).join('')}</div>`);
     w.document.close();
   };
   async function clockTo(day, slot) {
     const cur = S.clock, fwd = (day - 1) * 3 + ['morning', 'lunch', 'night'].indexOf(slot) - ((cur.day - 1) * 3 + ['morning', 'lunch', 'night'].indexOf(cur.slot));
-    if (fwd > 1 && !confirm(`${fwd}칸 앞으로 갑니다. 그 사이의 전투·균열이 모두 처리돼요. 갈까요?`)) return;
+    if (fwd > 1 && !confirm(`${fwd}칸 앞으로 갑니다. 그 사이 날짜 넘김(0시 기록 등)이 차례로 처리돼요. 갈까요?`)) return;
     if (day === 1 && !confirm('1일차로 돌리면 맵이 처음 상태로 초기화돼요 (베인 나무·풀꽃·설치물·덫). 나라·계정은 그대로예요. 할까요?')) return;
     S = await api('clock', { mode: 'manual', day, slot }); render(); say(`${day}일차 ${{ morning: '아침', lunch: '점심', night: '밤' }[slot]}로 이동했어요`);
   }
@@ -577,7 +637,7 @@ main > .tabHide { display: none !important; }
   document.addEventListener('click', async (e) => { if (e.target.id !== 'mapReset') return; if (!confirm('맵을 처음 상태로 초기화할까요? (베인 나무·풀꽃·설치물·덫) 나라·계정은 그대로예요.')) return; S = await api('resetMap'); render(); say('맵을 초기화했어요'); });
   $('ckNext').onclick = () => { const k = (S.clock.day - 1) * 3 + ['morning', 'lunch', 'night'].indexOf(S.clock.slot) + 1; if (k > 44) return say('마지막 시간대예요'); clockTo(Math.floor(k / 3) + 1, ['morning', 'lunch', 'night'][k % 3]); };
   $('ckAuto').onclick = async () => { if (!confirm('실제 한국 시간으로 돌아갈까요? 지금보다 앞이면 그 사이 일이 처리돼요.')) return; S = await api('clock', { mode: 'auto' }); render(); say('자동(실제 시간)으로 바꿨어요'); };
-  $('ckDoom').onchange = async () => { S = await api('doomDay', { day: +$('ckDoom').value }); render(); say(`멸망 선포일을 ${S.doomDay}일차로 바꿨어요`); };
+  $('ckDoom').onchange = async () => { S = await api('doomDay', { day: +$('ckDoom').value }); render(); say(`레이드 예고일을 ${S.doomDay}일차로 바꿨어요`); };
   $('bgmSel').onchange = async () => { S = await api('bgmSet', { bgm: $('bgmSel').value }); render(); say('배경음악을 바꿨어요 (접속한 학생 모두에게 바로)'); };
   $('bgmUp').onclick = async () => {
     const f = $('bgmFile').files[0]; if (!f) return say('음악 파일을 골라 주세요');
@@ -752,27 +812,33 @@ main > .tabHide { display: none !important; }
 })();
 </script>
 <script>
-/* 관리자 화면을 스프레드시트처럼 아래 탭으로 나눔 */
+/* 12/10 관리자 화면 탭: 위쪽 큰 탭 + 탭마다 한 줄 설명. 카드의 data-tab 이 먼저, 없으면 제목 글자로 */
 (function () {
   const TABS = [
-    ['now', '📊 현황', ['지금 상황', '게임 시계', '전체 공지']],
-    ['people', '🎓 학생·나라', ['직업', '학생 명단', '게시판', '내 코인', '나라', '쿠폰']],
-    ['game', '🎮 게임 조정', ['말투', '조합법', '관리자 계정', '낚시', '쿨타임', '빛']],
-    ['puzzle', '📚 문제', ['문제']],
-    ['sys', '⚙ 설정·음악', ['설정', '배경음악', '서버']],
-    ['lab', '🧪 실험실', ['실험실']],
-    ['reset', '🧨 초기화', ['초기화']],
+    ['now', '🏠 현황', '지금 접속·시계·공지·규칙 요약', ['지금 상황', '게임 시계', '전체 공지']],
+    ['people', '👥 학생', '명단·입장 코드 · 직업 · 내 돈 · 물건 주기 · 관리자 계정 · 게시판', ['학생 명단', '직업', '내 코인', '관리자 계정', '게시판']],
+    ['nation', '🏰 나라·쿠폰', '나라 저장소 자재 조정 · 1회용 쿠폰 만들기·인쇄', ['쿠폰', '나라']],
+    ['map', '🗺 지도', '맵 고치기 · 맵 초기화 · 안개 밝히기/가리기', []],
+    ['game', '🎮 게임 숫자', '낚시 확률 · 마법 쿨타임·마나 · 제작대 조합법 · 게임 글자(말투)', ['말투', '조합법', '낚시', '쿨타임']],
+    ['stats', '📊 기록', '분야별 순위 · 나라별 기여도 · 영역 변화 · 결산 JSON', ['통계']],
+    ['puzzle', '📚 문제', '제단 퍼즐에 낼 수학 문제 넣기·고치기', ['문제']],
+    ['sys', '⚙ 설정', '테스트 모드 · 건국 · 배경음악 · 서버 정보', ['문제 · 서버', '설정', '배경음악']],
+    ['lab', '🧪 실험실', '마법·전투를 혼자 시험해 보기 (게임에 반영 안 됨)', ['실험실']],
+    ['reset', '🧨 초기화', '행사 전 전체 초기화 · 골라서 초기화 (지우기 전 자동 백업)', ['초기화']],
   ];
   const main = document.querySelector('main'); if (!main) return;
-  const ORDER = [['실험실', 'lab'], ['초기화', 'reset'], ['문제 · 서버', 'sys'], ['문제', 'puzzle'], ['배경음악', 'sys'], ['설정', 'sys']];
-  for (const [id, , keys] of TABS) for (const k of keys) ORDER.push([k, id]);
+  const ORDER = [['실험실', 'lab'], ['초기화', 'reset'], ['문제 · 서버', 'sys'], ['배경음악', 'sys'], ['설정', 'sys']];
+  for (const [id, , , keys] of TABS) for (const k of keys) ORDER.push([k, id]);
   const tabOf = (el) => {
+    if (el.dataset.tab) return el.dataset.tab;
     const h = el.querySelector('h2'); if (!h) return 'now';
     let t = ''; for (const n of h.childNodes) if (!(n.classList && n.classList.contains('hint'))) t += n.textContent;
     for (const [k, id] of ORDER) if (t.includes(k)) return id;
     return 'now';
   };
-  const bar = document.createElement('nav'); bar.id = 'sheetTabs';
+  const bar = document.createElement('nav'); bar.id = 'topTabs';
+  const desc = document.createElement('div'); desc.id = 'tabDesc';
+  const header = document.querySelector('#app header');
   let cur = 'now'; try { cur = localStorage.getItem('mpAdminTab') || 'now'; } catch (e) {}
   const show = (id) => {
     cur = id; try { localStorage.setItem('mpAdminTab', id); } catch (e) {}
@@ -784,11 +850,13 @@ main > .tabHide { display: none !important; }
       el.classList.toggle('tabHide', !any);
     }
     for (const b of bar.children) b.classList.toggle('on', b.dataset.id === id);
+    const T = TABS.find((t) => t[0] === id); desc.innerHTML = T ? `<b>${T[1]}</b> · ${T[2]}` : '';
     window.scrollTo(0, 0);
     window.dispatchEvent(new CustomEvent('admintab', { detail: id }));
   };
   for (const [id, label] of TABS) { const b = document.createElement('button'); b.type = 'button'; b.dataset.id = id; b.textContent = label; b.onclick = () => show(id); bar.appendChild(b); }
-  document.body.appendChild(bar); document.body.classList.add('tabbed');
+  header.after(bar); bar.after(desc);
+  const stick = () => { bar.style.top = header.offsetHeight + 'px'; }; stick(); addEventListener('resize', stick); setTimeout(stick, 500);
   window.MP_ADMIN_TAB = show;
   show(TABS.some((t) => t[0] === cur) ? cur : 'now');
 })();
