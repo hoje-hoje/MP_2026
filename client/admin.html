@@ -119,6 +119,12 @@ main > .wide, main > .danger-zone { column-span: all; }
     <div class="stats" id="stats"></div>
   </section>
 
+  <section class="card" data-tab="now">
+    <h2>🟢 지금 접속 중 <span class="hint">10초마다 새로 · 어디 있는지 (땅 = 영역, 하늘 = 방) · 학생 관리는 👥 학생 탭</span></h2>
+    <div class="row"><input id="onFind" placeholder="닉네임·나라 찾기" style="width:160px"><span class="muted" id="onInfo"></span></div>
+    <div class="tablewrap" style="max-height:300px"><table><thead><tr><th>닉네임</th><th>나라</th><th>어디</th></tr></thead><tbody id="onList"></tbody></table></div>
+  </section>
+
   <section class="card" id="clockCard">
     <h2>🕐 게임 시계 <span class="hint">1일차(12/14) ~ 15일차(12/28) · 하루 3시간대</span></h2>
     <div id="clockNow" class="stats"></div>
@@ -557,6 +563,12 @@ main > .wide, main > .danger-zone { column-span: all; }
   if ($('fgLoad')) $('fgLoad').onclick = async () => { const r = await api('fogStats'); $('fgInfo').textContent = `안개 기록 있는 학생 ${r.count}명`; $('fgList').innerHTML = r.top.map((q, i) => `<tr><td>${i + 1}</td><td>${esc(q.name)}</td><td class="num">${q.pct}%</td></tr>`).join('') || '<tr><td colspan="3" class="muted">아직 없음</td></tr>'; };
   if ($('testBadge')) $('testBadge').onclick = () => window.MP_ADMIN_TAB && window.MP_ADMIN_TAB('sys');
   async function load() { S = await api('status'); render(); }
+  const ROOM_KO = { temple: '하늘 신전', market: '천상 상점가', council: '회담장', secret1: '구름 쉼터 1', secret2: '구름 쉼터 2', plaza: '구름 광장', jail: '감옥', wander: '유랑민 등록소', garden: '꽃정원 섬', grove: '크리스털 숲', ruins: '고대 폐허', peak: '하늘 전망대' };
+  const ZONE_KO = { 0: '-', 1: '🏘 중립', 2: '🏰 나라 영역', 3: '👹 몬스터', 4: '👹 몬스터 (깊은 곳)', 5: '💀 보스 구역' };
+  function drawOnline() { if (!$('onList') || !S) return; const q = ($('onFind').value || '').trim(), L = (S.onlineList || []).filter((o) => !q || o.name.includes(q) || o.nation.includes(q)).sort((a, b) => (a.nation || '힣').localeCompare(b.nation || '힣') || a.name.localeCompare(b.name));
+    $('onList').innerHTML = L.map((o) => `<tr><td>${o.admin ? '🛠 ' : ''}${esc(o.name)}</td><td>${o.nation ? esc(o.nation) : '<span class="muted">유랑민</span>'}</td><td>${o.jail ? '⛓ 감옥에 갇힘' : o.sky != null ? '☁ ' + (ROOM_KO[o.sky] || o.sky) : ZONE_KO[o.zone] || '-'}</td></tr>`).join('') || '<tr><td colspan="3" class="muted">지금 접속한 학생이 없어요</td></tr>';
+    const sky = (S.onlineList || []).filter((o) => o.sky != null).length; $('onInfo').textContent = `${(S.onlineList || []).length}명 · 땅 ${(S.onlineList || []).length - sky} · 하늘 ${sky}`; }
+  document.addEventListener('input', (e) => { if (e.target.id === 'onFind') drawOnline(); });
   $('refresh').onclick = () => load().then(() => say('새로고침했어요')).catch(() => {});
 
   function ago(ms) { const s = Math.round((Date.now() - ms) / 1000); return s < 60 ? `${s}초 전` : s < 3600 ? `${Math.round(s / 60)}분 전` : `${Math.round(s / 3600)}시간 전`; }
@@ -574,7 +586,7 @@ main > .wide, main > .danger-zone { column-span: all; }
       stat(S.foundingOpen ? '<span class="pill on">가능</span>' : '<span class="pill off">마감</span>', '건국'),
     ].join('');
 
-    $('testBadge').hidden = !S.testMode;
+    $('testBadge').hidden = !S.testMode; drawOnline();
     $('noticeNow').innerHTML = S.notice ? `지금 공지 (${ago(S.notice.ts)}): <b>${esc(S.notice.text)}</b>` : '지금 올라간 공지 없음';
     if ($('battleInfo')) $('battleInfo').innerHTML = `선포된 전투 <b>${S.battles}</b>건 · ${S.night}번째 전투 · 마지막 처리 ${S.lastResolved || '아직 없음'}`;
 

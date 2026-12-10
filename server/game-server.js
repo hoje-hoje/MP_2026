@@ -1745,7 +1745,8 @@ function adminStatus() {
   const coupons = Object.entries(state.coupons).map(([code, c]) => ({ code, r: c.r, memo: c.memo || '', at: c.at, used: c.used || null }));
   return {
     ok: true, now: Date.now(), bgm: state.settings.bgm || 'peace', bgmFiles: state.bgmFiles || [], kstDay: kstDay(), clock: gameClock(), clockMode: (state.clock || {}).mode || 'auto', doomDay: doomDay(), goneCount: Object.keys(world.s.gone).length, uptimeSec: Math.round((Date.now() - BOOT_AT) / 1000), storage: store ? store.kind : '없음',
-    online: online.size, accounts: Object.keys(state.accounts).length, nations, battles: world.s.battles.length, night: world.s.night,
+    online: online.size, accounts: Object.keys(state.accounts).length, nations,
+    onlineList: [...online.values()].filter((o) => o.acc && o.acc.name).slice(0, 300).map((o) => { const n = world.nationOfPlayer(o.token); return { name: o.acc.name, nation: n ? n.name : '', sky: o.scene === 'sky' ? (o.room || '') : null, zone: o.scene === 'sky' || o.x == null ? 0 : zoneAtPx(o.x, o.y), jail: jailed(o.acc), admin: !!o.acc.admin }; }), // 12/10 현황: 지금 접속 중 + 어디 battles: world.s.battles.length, night: world.s.night,
     lastResolved: state.lastResolved || null, testMode: testMode(), envTestMode: ENV_TEST_MODE, rosterLogin: rosterOn(), mailOn: mailOn(), mailFrom: MAIL_FROM, rosterCount: Object.keys(state.roster || {}).length, settings: state.settings, foundingOpen: foundingOpen(),
     foundingLastDay: FOUNDING_LAST_DAY, puzzles: bank().length, puzzleFile: path.basename(PUZZLE_FILE), samplePuzzlesOnly: SAMPLE_FILE && !state.puzzles.length, notice: state.notice || null, coupons,
     wander: state.wander.length,
