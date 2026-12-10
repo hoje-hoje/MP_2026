@@ -306,6 +306,16 @@
     g.fillStyle = `rgba(200,130,255,${glow.toFixed(2)})`; g.fillRect(x - 2, y - 56, 4, 4); g.fillRect(x - 2, y - 46, 4, 8); g.fillRect(x - 4, y - 42, 8, 2); g.fillRect(x - 2, y - 30, 4, 4);
     g.fillStyle = `rgba(190,120,255,${(glow * 0.25).toFixed(2)})`; ell(g, x, y - 44, 14, 20);
   }
+  function monEdge(g, x, y, px, py) { // 12/10 "몬스터 영역도 좀 표시해놓고": 몬스터 영역 안쪽 가장자리 = 진한 띠 + 붉은 점선 (밖 = 나라·중립 땅)
+    const out = (dx, dy) => { const q = zoneAt(x + dx, y + dy), t = tileAt(x + dx, y + dy); return q > 0 && q < 3 && t !== T.WATER && t !== T.VOID; };
+    for (const [dx, dy] of [[0, -1], [0, 1], [-1, 0], [1, 0]]) {
+      if (!out(dx, dy)) continue;
+      const hz = dy !== 0, ex = dx > 0 ? px + TILE - 6 : px, ey = dy > 0 ? py + TILE - 6 : py;
+      g.fillStyle = 'rgba(70,16,48,0.5)'; if (hz) g.fillRect(px, ey, TILE, 6); else g.fillRect(ex, py, 6, TILE);
+      const lx = dx > 0 ? px + TILE - 5 : px + 1, ly = dy > 0 ? py + TILE - 5 : py + 1;
+      for (let i = 0; i < TILE; i += 2) { const w = (hz ? x * TILE + i : y * TILE + i) % 16; if (w < 10) { g.fillStyle = 'rgba(40,6,24,0.9)'; if (hz) g.fillRect(px + i, ly, 2, 4); else g.fillRect(lx, py + i, 4, 2); g.fillStyle = 'rgba(255,120,160,1)'; if (hz) g.fillRect(px + i, ly + 1, 2, 2); else g.fillRect(lx + 1, py + i, 2, 2); } }
+    }
+  }
   function bossFloor(g, x, y, px, py) { // 보스 둘레 칸: 원래 그림 위에 돌 고리·어둠·룬
     let B = null; for (const b of LAIRS) if (Math.abs(b.x - x) <= 6 && Math.abs(b.y - y) <= 6) B = b; if (!B) return;
     const id = g.getImageData(px, py, TILE, TILE), d = id.data, cx0 = B.x * TILE + 16, cy0 = B.y * TILE + 16, sc = 5.5 / B.r;
@@ -1046,7 +1056,7 @@
         { const gf = GFLOOR.get(y * W + x) || PAVE.get(y * W + x); if (gf) drawSheetTile(g, gf, px, py, TILE, x * TILE, y * TILE); else if (ROAD.has(y * W + x)) drawRoad(g, x, y, px, py); } // 관리자가 깐 타일 · 광장 돌바닥 · 흙길
         if (x >= PILOT.x0 - 1 && y >= PILOT.y0 - 1 && x <= PILOT.x1 && y < PILOT.y1 + 5) drawCliff(g, x, y, px, py); // 돌 고원
         if (t !== T.WATER && t !== T.VOID) bossFloor(g, x, y, px, py); // 마물 제단
-        if (t !== T.WATER && t !== T.VOID && zoneAt(x, y) >= 3) { let a = 0; for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const q = zoneAt(x + dx, y + dy); a += q >= 5 ? 0.17 : q >= 3 ? 0.1 : 0; } g.fillStyle = `rgba(52,26,72,${(a / 9).toFixed(3)})`; g.fillRect(px, py, TILE, TILE); } // 몬스터 지역: 어둡고 흐린 보랏빛 (보스 둘레는 더 진하게 · 둘레 9칸 평균이라 경계가 부드러움)
+        if (t !== T.WATER && t !== T.VOID && zoneAt(x, y) >= 3) { let a = 0; for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const q = zoneAt(x + dx, y + dy); a += q >= 5 ? 0.17 : q >= 3 ? 0.1 : 0; } g.fillStyle = `rgba(52,26,72,${(a / 9).toFixed(3)})`; g.fillRect(px, py, TILE, TILE); monEdge(g, x, y, px, py); } // 몬스터 지역: 어둡고 흐린 보랏빛 (보스 둘레는 더 진하게 · 둘레 9칸 평균이라 경계가 부드러움)
         { const e = TILES[y * W + x]; if (e && (e.k === 'floor' || e.under)) g.drawImage(floorArtId(e.k === 'floor' ? tileItem(e) : e.under), px, py, TILE, TILE); else if (e && e.k === 'farm') g.drawImage(farmArt(nearCanal(x, y) || (e.wet || 0) > Date.now() || WEATHER === 'rain'), px, py, TILE, TILE); else if (e && e.k === 'water') g.drawImage(canalArt(canalMask(x, y)), px, py, TILE, TILE); else if (e && e.k === 'hole') g.drawImage(HOLE_CV, px, py, TILE, TILE); else if (e && e.k === 'bridge') { if (e.canal) g.drawImage(canalArt(canalMask(x, y)), px, py, TILE, TILE); drawBridgeTile(g, x, y, px, py, e.id); } } // 벽·장식 밑의 바닥도 · 밭 · 수로
         // 영토 색 + 국경선: 우리 나라는 진하게, 경계는 우리 나라 색 띠 / 나머지 경계는 흰 선
         const o = terrAt(x, y);
@@ -2067,7 +2077,19 @@
   }
   function onDead(m) {
     PV.deadUntil = performance.now() + m.sec * 1000; PV.hp = 0; player.downUntil = PV.deadUntil; step.on = false; hold.on = false; stopFishing(); ATK.down = false;
-    $('deadBy').textContent = m.by; $('deadWho').textContent = [m.byNation, m.byJob].filter(Boolean).join(' · '); $('deadHow').textContent = `${m.how} · 마지막 한 방 ${m.dmg}`; $('deadDrops').innerHTML = m.drops && m.drops.length ? '떨어뜨린 물고기: ' + m.drops.map((d) => `${esc((BUILD_BY[d.k] || {}).name || d.k)} ${d.n}`).join(', ') + ' (누구나 주울 수 있어요)' : '가방에 물고기가 없어서 떨어뜨린 건 없어요';
+    $('deadBy').textContent = m.by; $('deadWho').textContent = [m.byNation, m.byJob].filter(Boolean).join(' · '); $('deadHow').textContent = `${m.how} · 마지막 한 방 ${m.dmg}`;
+    { // 12/10 "죽으면 죽는 창 다 얘기해주고": 쓰러진 곳 · 가방 · 도구칸·돈 · 훔친 것 · 던전 · 일어날 곳
+      const L = [], row = (ic, k, v, cls = '', sub = '') => L.push(`<li class="${cls}"><span>${ic}</span><b>${k}</b><span>${v}${sub ? `<small>${sub}</small>` : ''}</span></li>`);
+      if (m.where) row('📍', '쓰러진 곳', esc(m.where));
+      if (m.dg) { row('🧩', '수식 조각', m.dg.pieces ? `${m.dg.pieces}개 → 그 자리에 떨어짐` : '들고 있던 조각 없음', m.dg.pieces ? 'lost' : 'kept'); row('⛔', '이 던전', `${m.dg.banMin}분 동안 못 들어가요`, 'lost'); }
+      else if (m.lostBag) row('🎒', '가방 18칸', '보자기로 그 자리에 떨어짐', 'lost', `${m.drops && m.drops.length ? esc(m.drops.map((d) => `${itemName(d.k)} ${d.n}`).join(', ')) + ' · ' : ''}누구나 주울 수 있어요 · ${m.dropMin || 5}분 뒤 사라짐`);
+      else if (m.where != null) row('🎒', '가방 18칸', '그대로', 'kept', '적 나라 땅에서만 떨어져요');
+      row('🛠', '도구칸', '그대로', 'kept');
+      row('💰', '코인', m.coinLost ? `-${m.coinLost} (도적이 가져감)` : '그대로', m.coinLost ? 'lost' : 'kept');
+      if (m.carryBack) row('📦', '훔친 물건', '원래 나라로 돌아감', 'lost');
+      if (m.invSec) row('✨', '일어나면', `${m.invSec}초 동안 무적`, 'kept');
+      $('deadList').innerHTML = L.join(''); $('deadAt').textContent = m.respawn || '우리 수도';
+    }
     $('dead').hidden = false; SND.play('war');
     const tot = m.sec * 1000, tick = () => { const ms = PV.deadUntil - performance.now(), left = Math.ceil(ms / 1000); if (left <= 0 || $('dead').hidden) return; $('deadSec').textContent = left; $('deadFill').style.width = `${Math.round((1 - ms / tot) * 100)}%`; requestAnimationFrame(tick); }; tick();
   }
@@ -3415,9 +3437,9 @@
   // 그림: assets/na/bld/shop_in.png = 12/10 밤 다시 그림 (사용자: "크게크게 · 나무 바닥 · 세로로 길게") 22×19칸, 16px → 2배, 전부 코드로 직접 그림 (tools/sprites/shop/compose_shop_in.py)
   //  참고 그림(좀비고 실내 화면)의 느낌만: 어두운 방 + 벽 촛대 빛 웅덩이 · 진홍 벨벳 · 무늬 융단 · 나무 바닥. 메이커 공부 원칙: 벽 3칸 · 벽 밑 그늘 · 가운데 축 끝 주인공(계산대+실크) · 대칭 · 가운데 길 비움
   //  부분: floor(벽·바닥·융단) + 가구마다 기준 줄(base)로 사람과 앞뒤 정렬 · 벽 선반·탁자·걸이 모자, 마네킹, 촛불은 게임에서 그림 · 0줄~2줄 = 벽 · 문 = 아래 가운데 2칸
-  const SHOPIN_ART = {"w":22,"h":19,"door":[10,11],"enter":[10.5,16],"parts":[{"k":"floor","sy":0,"w":352,"h":304,"dx":0,"dy":0,"base":null},{"k":"counter","sy":305,"w":87,"h":26,"dx":133,"dy":61,"base":5},{"k":"wardrobe","sy":332,"w":45,"h":40,"dx":17,"dy":40,"base":5},{"k":"booth","sy":373,"w":46,"h":50,"dx":290,"dy":46,"base":6},{"k":"rackA","sy":424,"w":51,"h":31,"dx":15,"dy":97,"base":8},{"k":"rackB","sy":456,"w":51,"h":31,"dx":15,"dy":145,"base":11},{"k":"rackC","sy":488,"w":51,"h":31,"dx":15,"dy":193,"base":14},{"k":"mirror","sy":520,"w":17,"h":35,"dx":304,"dy":94,"base":8},{"k":"hattree","sy":556,"w":14,"h":40,"dx":306,"dy":137,"base":11},{"k":"rackD","sy":597,"w":51,"h":31,"dx":287,"dy":193,"base":14},{"k":"tableL","sy":629,"w":30,"h":31,"dx":81,"dy":166,"base":12},{"k":"tableR","sy":661,"w":30,"h":31,"dx":241,"dy":166,"base":12},{"k":"sidetable","sy":693,"w":16,"h":15,"dx":59,"dy":249,"base":17},{"k":"poufA","sy":709,"w":16,"h":15,"dx":32,"dy":264,"base":17},{"k":"poufB","sy":725,"w":16,"h":15,"dx":92,"dy":266,"base":18},{"k":"hatbox","sy":741,"w":22,"h":28,"dx":291,"dy":252,"base":18},{"k":"plantL","sy":770,"w":22,"h":32,"dx":13,"dy":258,"base":18},{"k":"plantR","sy":803,"w":22,"h":32,"dx":317,"dy":258,"base":18},{"k":"candL","sy":836,"w":16,"h":34,"dx":129,"dy":254,"base":18},{"k":"candR","sy":871,"w":16,"h":34,"dx":209,"dy":254,"base":18}],"shelves":[[103.5,20],[103.5,31],[247.5,20],[247.5,31]],"tableHats":[[95.5,168],[255.5,168]],"treeHats":[[306.0,145.0],[319.0,150.0],[306.0,155.0]],"mannequins":[[6.5,4.8],[15.5,4.8],[6.5,15.8],[15.5,15.8]],"silk":[11,4.05],"candles":[[67.5,10],[72.5,6],[77.5,10],[137.5,10],[142.5,6],[147.5,10],[205.5,10],[210.5,6],[215.5,10],[275.5,10],[280.5,6],[285.5,10]],"floorCandles":[[[136.5,254],[131.5,257],[142.5,257]],[[216.5,254],[211.5,257],[222.5,257]]],"grid":"1111111111111111111111111111111111111111111111111111111111111111111111001011111101001111111100101111110100111110000000000000000011111000000000000000000001111100000000000000011110000000000000000000011000000000000000000001111101100000000110011110000110000000011000011000000000000000000001111100000000000000111110000010000000010000011001101000000001000001111110100000000001111111100010100001000111111111111111DD1111111111"};
+  const SHOPIN_ART = {"w":23,"h":19,"door":[10,12],"enter":[11,16],"parts":[{"k":"floor","sy":0,"w":368,"h":304,"dx":0,"dy":0,"base":null},{"k":"counter","sy":305,"w":103,"h":26,"dx":133,"dy":61,"base":5},{"k":"wardrobe","sy":332,"w":45,"h":40,"dx":17,"dy":40,"base":5},{"k":"booth","sy":373,"w":46,"h":50,"dx":306,"dy":46,"base":6},{"k":"rackA","sy":424,"w":51,"h":31,"dx":15,"dy":97,"base":8},{"k":"rackB","sy":456,"w":51,"h":31,"dx":15,"dy":145,"base":11},{"k":"rackC","sy":488,"w":51,"h":31,"dx":15,"dy":193,"base":14},{"k":"mirror","sy":520,"w":17,"h":35,"dx":320,"dy":94,"base":8},{"k":"hattree","sy":556,"w":14,"h":40,"dx":322,"dy":137,"base":11},{"k":"rackD","sy":597,"w":51,"h":31,"dx":303,"dy":193,"base":14},{"k":"tableL","sy":629,"w":30,"h":31,"dx":81,"dy":166,"base":12},{"k":"tableR","sy":661,"w":30,"h":31,"dx":257,"dy":166,"base":12},{"k":"sidetable","sy":693,"w":16,"h":15,"dx":59,"dy":249,"base":17},{"k":"poufA","sy":709,"w":16,"h":15,"dx":32,"dy":264,"base":17},{"k":"poufB","sy":725,"w":16,"h":15,"dx":92,"dy":266,"base":18},{"k":"hatbox","sy":741,"w":22,"h":28,"dx":307,"dy":252,"base":18},{"k":"plantL","sy":770,"w":22,"h":32,"dx":13,"dy":258,"base":18},{"k":"plantR","sy":803,"w":22,"h":32,"dx":333,"dy":258,"base":18},{"k":"candL","sy":836,"w":16,"h":34,"dx":129,"dy":254,"base":18},{"k":"candR","sy":871,"w":16,"h":34,"dx":225,"dy":254,"base":18}],"shelves":[[103.5,20],[103.5,31],[263.5,20],[263.5,31]],"tableHats":[[95.5,168],[271.5,168]],"treeHats":[[322.0,145.0],[335.0,150.0],[322.0,155.0]],"mannequins":[[6.5,4.8],[16.5,4.8],[6.5,15.8],[16.5,15.8]],"silk":[11.5,4.05],"candles":[[67.5,10],[72.5,6],[77.5,10],[137.5,10],[142.5,6],[147.5,10],[221.5,10],[226.5,6],[231.5,10],[291.5,10],[296.5,6],[301.5,10]],"floorCandles":[[[136.5,254],[131.5,257],[142.5,257]],[[232.5,254],[227.5,257],[238.5,257]]],"grid":"1111111111111111111111111111111111111111111111111111111111111111111111111001011111110100111111110010111111101001111100000000000000000011111000000000000000000000111110000000000000000111100000000000000000000011000000000000000000000111110110000000001100111100001100000000011000011000000000000000000000111110000000000000001111100000100000000010000011001101000000000100000111111010000000000011111111000101000001000111111111111111DDD1111111111"};
   const SHOP_IN = { w: SHOPIN_ART.w, h: SHOPIN_ART.h, enter: SHOPIN_ART.enter }, INZ = 1.5; // 실내는 1.5배 크게
-  const shopFitZ = () => Math.min(zoom * INZ, vw / (SHOP_IN.w * TILE + 24), vh / (SHOP_IN.h * TILE + 70)); // 12/10 꾸미기 가게는 방 전체가 한 화면에 (위로 가도 화면이 안 밀림)
+  const shopFitZ = () => { const f = Math.min(zoom * INZ, vw / (SHOP_IN.w * TILE + 24), vh / (SHOP_IN.h * TILE + 70)) * dpr; const q = Math.floor(f * 2) / 2; return (q >= f * 0.85 ? q : f) / dpr; }; // 12/10 꾸미기 가게는 방 전체가 한 화면에 (위로 가도 화면이 안 밀림) · 배율은 화면 픽셀 0.5 단위로 딱 떨어지게 (1.13배처럼 어중간하면 걸을 때 픽셀이 들쭉날쭉 → 속도감 이상)
   const camZ = () => (player.scene === 'inside' ? (player.room && player.room.kind !== 'pal' ? shopFitZ() : zoom * INZ) : player.scene === 'dungeon' ? zoom * 1.1 : zoom);
   let SHOP_GRID = null;
   function shopGrid() {
@@ -3467,19 +3489,19 @@
   }
   function drawInside(t) {
     if (player.room && player.room.kind === 'pal') { drawPalaceIn(t); return; }
-    const R = player.room, RW = R.w * TILE, RH = R.h * TILE, A = SHOPIN_ART, DX = A.door[0] * TILE;
+    const R = player.room, RW = R.w * TILE, RH = R.h * TILE, A = SHOPIN_ART, DX = A.door[0] * TILE, DW = (A.door[1] - A.door[0] + 1) * TILE; // 문 = 가운데 3칸
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.fillStyle = '#100c14'; ctx.fillRect(0, 0, vw, vh);
     const z = shopFitZ(), sw = vw / z, sh = vh / z; // 방 전체가 화면 안 → 카메라 고정 (가운데)
     const camX = Math.round(RW / 2 - sw / 2), camY = Math.round(RH / 2 - sh / 2 + 16);
     ctx.setTransform(dpr * z, 0, 0, dpr * z, -camX * dpr * z, -camY * dpr * z); skyCam.x = camX; skyCam.y = camY;
-    { const gr = ctx.createLinearGradient(0, RH, 0, RH + 70); gr.addColorStop(0, 'rgba(255,236,170,0.5)'); gr.addColorStop(1, 'rgba(255,236,170,0)'); ctx.fillStyle = gr; ctx.fillRect(DX, RH - 4, 2 * TILE, 74); } // 문 밖 빛
+    { const gr = ctx.createLinearGradient(0, RH, 0, RH + 70); gr.addColorStop(0, 'rgba(255,236,170,0.5)'); gr.addColorStop(1, 'rgba(255,236,170,0)'); ctx.fillStyle = gr; ctx.fillRect(DX, RH - 4, DW, 74); } // 문 밖 빛
     if (ART.x_b_shop_in) palBlit(ctx, ART.x_b_shop_in, A.parts[0], 0, 0); else { ctx.fillStyle = '#8c5832'; ctx.fillRect(0, 0, RW, RH); }
     for (let i = 0; i < SHOP_HATS.length; i++) { const [sx, sy] = A.shelves[i >> 1]; drawHat(ctx, sx * 2 + (i % 2 ? 22 : -22), sy * 2 + 1, SHOP_HATS[i], 1.5); } // 벽 선반 위 진짜 모자
     for (let i = 0; i < A.candles.length; i += 3) shopFlames(ctx, A.candles.slice(i, i + 3), t, 10 + i, 165); // 벽 촛대
     if (Math.sin(t * 2.2) > 0.7) { ctx.fillStyle = 'rgba(255,255,255,0.85)'; ctx.fillRect(RW / 2 - 14, 40, 2, 2); ctx.fillRect(RW / 2 + 8, 56, 2, 2); } // 거울 반짝
     const list = R.sprites.slice(); for (const b of others('inside', R)) list.push(b); list.push(player); drawActors(list, t);
     moodGrade(); nightTint(1, 0.3 + 0.3 * darkAmt(), 0.58); // 실내 = 늘 은은하게 어둡고 촛불 둘레만 밝게 (밤엔 조금 더)
-    if (player.y > (R.h - 3) * TILE) { ctx.font = `700 12px ${PFONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = 'rgba(43,35,64,0.75)'; ctx.fillRect(DX + TILE - 40, RH + 14, 80, 18); ctx.fillStyle = '#fff8e0'; ctx.fillText('▼ 나가기', DX + TILE, RH + 23); } // 문 앞 안내
+    if (player.y > (R.h - 3) * TILE) { ctx.font = `700 12px ${PFONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = 'rgba(43,35,64,0.75)'; ctx.fillRect(DX + DW / 2 - 40, RH + 14, 80, 18); ctx.fillStyle = '#fff8e0'; ctx.fillText('▼ 나가기', DX + DW / 2, RH + 23); } // 문 앞 안내
   }
 
   // 하늘 소품
@@ -3806,10 +3828,10 @@
       return;
     }
     const tx = player.x / TILE | 0, ty = player.y / TILE | 0;
-    const o = terrAt(tx, ty);
-    if (o === lastTerr && !whereDirty) return;
+    const o = terrAt(tx, ty), zk = zoneAt(tx, ty), wkey = o + ':' + (zk >= 3 ? 3 : zk); // 12/10: 같은 영토 안에서 중립 ↔ 몬스터로 넘어가도 이름 띠가 뜨게 (영토 번호만 보던 것 고침)
+    if (wkey === lastTerr && !whereDirty) return;
     whereDirty = false;
-    lastTerr = o;
+    lastTerr = wkey;
     $('whereChips').textContent = '';
     if (WEATHER === 'rain') chip('🌧 비 · 낚시 보너스', '#3d6fb8');
     if (o > 0) {
@@ -3835,7 +3857,7 @@
   }
   let lastZone = 0;
   const ZONE_RULE = { 1: '🪓 채집 ✅ · 🏗 설치 ✋ · 🔄 거래 ✅ · ⚔ 싸움 ✋', 2: '🪓 채집 ✅ · 🏗 설치 = 우리 땅 · 🔄 거래 ✋', get 3() { return `🪓 채집 ✅ · ⛏ 철 ${MPRules.pctText(MPRules.MINE_ORE_MON)} · 👹 몬스터`; } };
-  function zoneBanner(z) { const b = $('zoneBanner'); if (!b) return; b.innerHTML = `${MPRules.ZONE_NAME[z]}${ZONE_RULE[z] ? `<small>${ZONE_RULE[z]}</small>` : ''}`; b.className = 'zb z' + z; b.hidden = false; clearTimeout(b._t); b._t = setTimeout(() => { b.hidden = true; }, 1800); }
+  function zoneBanner(z) { const b = $('zoneBanner'); if (!b) return; b.innerHTML = `${MPRules.ZONE_NAME[z]}${ZONE_RULE[z] ? `<small>${ZONE_RULE[z]}</small>` : ''}`; b.className = 'hud zb z' + z; b.hidden = false; clearTimeout(b._t); b._t = setTimeout(() => { b.hidden = true; }, 2400); }
 
   // ------------------------------------------------------------ 칸 가방 · 도구칸 · R/F/M (12/8 대개편)
   // R = 손에 든 것 쓰기 (빈손 = 줍기) · F = 도구칸 0→1→…→6→0 · M = 말 걸기·열기 (없으면 가방) · E = 비석 던전 (나중)
@@ -3950,7 +3972,7 @@
   }
   function pressC() { // 거래: 바로 옆 사람
     if (TITLE.on || OP.on || amDead() || modalOpen()) return; const t = tradeNearby();
-    if (!t) { toast(zoneMe() !== 1 ? '거래는 중립 지역에서' : '옆 사람과 거래해요'); return; } ws.send(JSON.stringify({ t: 'tradeAsk', id: t.id }));
+    if (!t) { toast(zoneMe() !== 1 ? '거래는 중립 영역에서' : '옆 사람과 거래해요'); return; } ws.send(JSON.stringify({ t: 'tradeAsk', id: t.id }));
   }
   // ---- 가방 창 (혼자) · 상자 창 (왼쪽 상자 + 오른쪽 내 가방)
   const IV = { sel: null, box: null, amt: null };
@@ -4030,7 +4052,7 @@
   let near = null, lastPKey = '';   // { kind: 'portal'|'altar'|'board', t, text }
   function updatePrompt() {
     let best = null;
-    if (player.scene === 'inside' && player.y >= (player.room.kind === 'pal' ? 11 : SHOP_IN.h - 2) * TILE) best = { kind: 'shopOut', text: '🚪 밖으로 나가기' }; // 꾸미기 가게 = 맨 아래 2줄 (22×19, 들어온 자리 바로 아래)
+    if (player.scene === 'inside' && player.y >= (player.room.kind === 'pal' ? 11 : SHOP_IN.h - 2) * TILE) best = { kind: 'shopOut', text: '🚪 밖으로 나가기' }; // 꾸미기 가게 = 맨 아래 2줄 (23×19, 들어온 자리 바로 아래)
     if (player.scene === 'dungeon') best = dgPrompt();
     else if (player.scene !== 'ground') {
       for (const sp of player.room.sprites) {
@@ -4540,11 +4562,12 @@
     for (const b of BATTLES) if (b.f) for (const [fx, fy] of b.f) { const bx = (fx + 0.5 - tx + span / 2) * k, by = (fy + 0.5 - ty + span / 2) * k; if (bx > 0 && by > 0 && bx < s && by < s) { mg.fillStyle = '#2b2340'; mg.fillRect(bx - 5, by - 5, 10, 10); mg.fillStyle = '#ff3355'; mg.fillRect(bx - 3, by - 3, 6, 6); } } // 전선
     pix(mg, 'pin', s / 2, s / 2 + 2, 0, 34);
   }
+  if (/[?&]test=1/.test(location.search)) window.__mpDead = (m) => onDead(m); // 화면 시험용: 죽는 창
   if (/[?&]test=1/.test(location.search)) window.__mpTp = (tx, ty, face) => { teleportTo(tx, ty); if (face != null) player.face = face; }; // 화면 시험용
   if (/[?&]test=1/.test(location.search)) window.__mpProbe = (what, zoneWant, r = 60) => { // 시험용: 가까운 나무(아래에 서서 위 보기) · 바닥 재료 칸 찾기
     const cx = Math.floor(player.x / TILE), cy = Math.floor(player.y / TILE); let best = null, bd = 1e9;
     for (let y = cy - r; y <= cy + r; y++) for (let x = cx - r; x <= cx + r; x++) { if (x < 1 || y < 1 || x >= W - 1 || y >= H - 1 || (zoneWant && zoneAt(x, y) !== zoneWant)) continue;
-      const ok = what === 'tree' ? treeAt(x, y) && tileAt(x, y + 1) === T.GRASS && !treeAt(x, y + 1) && !TILES[(y + 1) * W + x] : !TILES[y * W + x] && MPRules.groundBit(tileAt, x, y) && !bitGoneC(y * W + x) && tileAt(x, y) === T.GRASS;
+      const ok = what === 'monedge' ? zoneAt(x, y) >= 3 && zoneAt(x, y + 1) > 0 && zoneAt(x, y + 1) < 3 && !blocked(x, y) && !blocked(x, y + 1) && !blocked(x, y + 2) : what === 'tree' ? treeAt(x, y) && tileAt(x, y + 1) === T.GRASS && !treeAt(x, y + 1) && !TILES[(y + 1) * W + x] : !TILES[y * W + x] && MPRules.groundBit(tileAt, x, y) && !bitGoneC(y * W + x) && tileAt(x, y) === T.GRASS;
       const d = Math.hypot(x - cx, y - cy); if (ok && d < bd) { bd = d; best = [x, y]; } }
     return best; };
   function teleportTo(tx, ty) {
@@ -5791,11 +5814,13 @@
     return null;
   }
   function stepPlayer(dt) {
+    let spare = 0; // 12/10: 한 칸을 다 가고 남은 시간 → 다음 칸으로 이어서 (칸마다 멈칫하던 것 없앰 · 속도감 고르게)
     if (step.on) {
       step.t += dt;
       const k = Math.min(1, step.t / step.dur);
       player.x = step.fx + (step.tx - step.fx) * k; player.y = step.fy + (step.ty - step.fy) * k;
       if (k < 1) return;
+      spare = Math.min(step.t - step.dur, step.dur * 0.9);
       step.on = false;
       if (player.scene === 'sky') { skyRebase(); checkDoor(); if (step.on) return; }
       else if (player.scene === 'inside' && player.room.grid[(player.y / TILE | 0) * player.room.w + (player.x / TILE | 0)] >= 10) { leaveShop(); return; }
@@ -5815,6 +5840,7 @@
     step.on = true; step.t = 0;
     step.fx = player.x; step.fy = player.y; step.tx = nx * TILE + 16; step.ty = ny * TILE + 16;
     step.dur = (keys.has('shift') && canTp() ? 0.04 : STEP) / (room ? 1 : speedAt(nx, ny)) / ((MY_JOB && MPRules.JOBS[MY_JOB].speed) || 1) * (player.carry ? 1.25 : 1); // 훔친 걸 들면 느려짐
+    if (spare > 0) { step.t = Math.min(spare, step.dur * 0.9); const k = step.t / step.dur; player.x = step.fx + (step.tx - step.fx) * k; player.y = step.fy + (step.ty - step.fy) * k; }
     player.moving = true;
   }
 

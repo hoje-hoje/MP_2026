@@ -256,7 +256,7 @@
   // 지도 세 영역 (12/8): 칸마다 영역 값 (maps/world.json 의 zone_u8_b64). 중립 = PvP 없음 · 채집 ✅ · 설치 ✋ · 거래는 여기서 / 몬스터 = 좋은 재료
   const Z = { VOID: 0, NEUTRAL: 1, NATION: 2, MON: 3, MON2: 4, BOSS: 5 };
   const isMonZone = (z) => z >= 3;
-  const ZONE_NAME = { 1: '중립 지역', 2: '나라 영역', 3: '몬스터 영역', 4: '몬스터 영역 (깊은 곳)', 5: '보스 구역' };
+  const ZONE_NAME = { 1: '중립 영역', 2: '나라 영역', 3: '몬스터 영역', 4: '몬스터 영역 (깊은 곳)', 5: '보스 구역' };
   const MINE_ORE_MON = 0.3; // 몬스터 영역 산은 철 30%
   // 기여도 (12/8): 사람마다 어느 나라를 위해 한 일 → acc.contrib = { 나라id: 점수 }. 우승 나라 안에서 상품 나누는 데 씀 (상금 자격은 따로 비밀)
   const CONTRIB = { claim: 30, crystalDmg: 0.5, crystalLast: 100, defendKill: 20, repair: 10, mat: { wood: 0.2, stone: 0.2, ore: 2, loot: 4 }, trap: 5, deco: 1, dayCap: { deco: 50, trap: 50 }, raidX: 2 };
@@ -1087,7 +1087,7 @@
     { k: 'woodPerTree', name: '도끼로 나무 1그루 → 목재', unit: '개', min: 1, max: 20 },
     { k: 'saplingChance', obj: 'GARDEN', name: '나무 벨 때 묘목 나올 확률', unit: '%', pct: 1, min: 0, max: 1 },
     { k: 'mineOre', name: '산 캐기 철 확률 (보통 땅)', unit: '%', pct: 1, min: 0, max: 1 },
-    { k: 'mineOreMon', name: '산 캐기 철 확률 (몬스터 지역)', unit: '%', pct: 1, min: 0, max: 1 },
+    { k: 'mineOreMon', name: '산 캐기 철 확률 (몬스터 영역)', unit: '%', pct: 1, min: 0, max: 1 },
     { k: 'mineRestSec', name: '캔 바위가 쉬는 시간', unit: '초', min: 5, max: 3600 },
     { k: 'fishPerDay', name: '하루 낚시 최대', unit: '마리', min: 1, max: 999 },
     { k: 'dropMin', name: '땅에 떨어진 물건이 사라지는 시간', unit: '분', min: 5, max: 600 },

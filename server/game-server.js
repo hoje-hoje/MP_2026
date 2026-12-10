@@ -184,7 +184,7 @@ const zoneAtPx = (x, y) => zoneAt(Math.floor(x / 32), Math.floor(y / 32));
 const zoneOf = (s) => (!s || s.scene !== 'ground' || s.x == null ? 1 : zoneAtPx(s.x, s.y)); // 하늘도 중립
 const SPAWNS = ((MAP.zoneInfo || {}).spawns || []).map(([x, y]) => ({ x: x * 32 + 16, y: y * 32 + 16, scene: 'ground', room: null }));
 const spawnPos = (token) => (SPAWNS.length ? SPAWNS[[...String(token || '')].reduce((a, c) => a + c.charCodeAt(0), 0) % SPAWNS.length] : { x: 20 * 32, y: 20 * 32, scene: 'ground', room: null }); // 유랑민·나라 없는 사람: 중립 출발 자리
-const NO_BUILD = '중립 지역 = 설치 ✋ (구덩이·묘목·건물 ➔ 나라·몬스터 땅에서)'; // 중립: 채집 ✅ · 설치 ✋ (12/10 선생님)
+const NO_BUILD = '중립 영역 = 설치 ✋ (구덩이·묘목·건물 ➔ 나라·몬스터 땅에서)'; // 중립: 채집 ✅ · 설치 ✋ (12/10 선생님)
 const terrAtPx = (x, y) => { const tx = Math.floor(x / 32), ty = Math.floor(y / 32); if (tx < 0 || ty < 0 || tx >= MAP.width || ty >= MAP.height) return -1; const v = TERR[ty * MAP.width + tx]; return v === 65535 ? -1 : v; };
 const world = new World(MAP, state.world || null);
 if (state.world && state.mapVersion !== MAP.version) { // 지도가 바뀌면 (영토 번호가 달라짐) 나라·땅 기록만 새로 · 계정·가방·돈은 그대로 (바꾸기 전 상태는 백업)
@@ -297,20 +297,23 @@ function hurt(att, t, dmg, crit, howO) {
   // 쓰러짐: 훔친 것은 원래 나라로, 내 가방 물고기 30%를 그 자리에 떨어뜨림
   t.deadUntil = now() + NUM.pvp.respawnSec * 1000; t.acc.hp = 0; stat(t.acc, 'deaths');
   const inDg = t.scene === 'dungeon' && DGI.get(dgTid(t.room)); // 던전에서 쓰러지면: 수식 조각만 떨어뜨림 · 10분 동안 그 던전 ✋
+  const dgN = inDg ? (t.fbag || []).length : 0, hadCarry = !!t.acc.carry; let coinLost = 0, where = '수식 던전', lostBag = false; // 12/10 죽는 창: 어디서 · 무엇을 잃었는지 다 알려 줌
   if (inDg) { dgReturnBoard(inDg, t); dgDrop(inDg, t); t.acc.dgBan = Object.assign({}, t.acc.dgBan, { [inDg.tid]: now() + DG.banMin * 60e3 }); t.dgInY = false;
     if (att && att.acc && att !== t && dgSide(att, inDg.tid) === 'def') { const dn = world.nationOfPlayer(att.token); if (dn) { contrib(att.acc, dn.id, MPRules.CONTRIB.defendKill); stat(att.acc, 'defendKills'); } } }
   if (t.acc.carry) { const c = t.acc.carry, V = world.nation(c.from); if (V && !V.dead) { giveLoot(V, c); sendViews([V.id]); } t.acc.carry = null; sendMeta(t); }
   const drops = []; if (!inDg) { // 죽으면: 적 나라 땅에서만 가방 18칸이 보자기로 떨어짐 (도구칸·돈은 그대로) · 우리 땅·중립·몬스터 영역은 안 떨어짐
     const own = world.ownerOf(terrAtPx(t.x, t.y)), mine = world.nationOfPlayer(t.token), inv = ensureInv(t.acc);
     const enemy = own && !(mine && (own === mine.id || world.allyOf(mine.id).includes(own)));
+    const ON = own && world.nation(own); where = enemy ? `적 나라 땅${ON ? ' (' + ON.name + ')' : ''}` : own ? (mine && own === mine.id ? '우리 나라 땅' : `동맹 나라 땅${ON ? ' (' + ON.name + ')' : ''}`) : (MPRules.ZONE_NAME[zoneOf(t)] || '중립 영역'); lostBag = !!enemy;
     if (enemy && inv.s.some((q) => q && !MPRules.isBound(q.id))) { const slots = inv.s.map((q) => q && !MPRules.isBound(q.id) ? Object.assign({}, q) : null); inv.s = inv.s.map((q) => (q && MPRules.isBound(q.id) ? q : null)); for (const q of slots) if (q) drops.push({ k: q.id, n: q.n }); dropLoot(t.x, t.y, { k: 'bundle', slots, who: t.acc.name }, 'ground'); sendInv(t); }
   }
   const an = world.nationOfPlayer(att.token), wk = att.atkW || 'fist', W3 = MPRules.WEAPONS[wk];
-  if (att && att.acc && att !== t && jobOf(att) === 'thief') { const take = Math.floor((t.acc.pcoin | 0) * MPRules.JOBS.thief.coinTake[jobSt(att) - 1]); if (take > 0) { addPcoin(t, -take, `${att.acc.name}(도적)에게 뺏김`); addPcoin(att, take, '도적: 쓰러뜨린 사람 코인'); } }
+  if (att && att.acc && att !== t && jobOf(att) === 'thief') { const take = Math.floor((t.acc.pcoin | 0) * MPRules.JOBS.thief.coinTake[jobSt(att) - 1]); coinLost = Math.max(0, take); if (take > 0) { addPcoin(t, -take, `${att.acc.name}(도적)에게 뺏김`); addPcoin(att, take, '도적: 쓰러뜨린 사람 코인'); } }
   if (att && att.acc && att !== t) { stat(att.acc, 'kills'); const tn = world.nationOfPlayer(t.token); // 우리 땅에서 적(동맹 아님)을 쓰러뜨리면 기여도
     if (!inDg && an && world.ownerOf(terrAtPx(t.x, t.y)) === an.id && !(tn && (tn.id === an.id || world.allyOf(an.id).includes(tn.id)))) { contrib(att.acc, an.id, MPRules.CONTRIB.defendKill); stat(att.acc, 'defendKills'); } }
   const how = howO || `${att.atkName || W3.name}${att.atkLv ? ' 차징 공격' : ' 공격'}${crit ? ' (치명타!)' : ''}`;
-  send(t.ws, { t: 'dead', by: att.acc.name, byNation: an ? an.name : '', byJob: jobOf(att) ? MPRules.jobLabel(jobOf(att), jobSt(att)) : '', how, dmg, sec: NUM.pvp.respawnSec, drops });
+  send(t.ws, { t: 'dead', by: att.acc.name, byNation: an ? an.name : '', byJob: jobOf(att) ? MPRules.jobLabel(jobOf(att), jobSt(att)) : '', how, dmg, sec: NUM.pvp.respawnSec, drops,
+    where, lostBag, coinLost, carryBack: hadCarry, dg: inDg ? { pieces: dgN, banMin: DG.banMin } : null, respawn: capitalPos(t.acc, t.token) ? '우리 수도' : '처음 자리', dropMin: NUM.dropMin, invSec: Math.round(NUM.pvp.invMs / 100) / 10 });
   areaSend(t, { t: 'ko', a: att.id, v: t.id, by: att.acc.name, who: t.acc.name, how, sec: NUM.pvp.respawnSec });
   return { id: t.id, dmg, hp: 0, crit, dead: true };
 }
@@ -553,7 +556,7 @@ function okJumpTarget(s, x, y) {
   return false;
 }
 // 꾸미기 가게 실내: 방 'shop<광장 번호>' (12×9칸). 문 앞 = 광장 가운데에서 위로 2칸
-const SHOP_W = 22 * 32, SHOP_H = 19 * 32; // 꾸미기 가게 실내 22×19칸 (12/10 크게 다시)
+const SHOP_W = 23 * 32, SHOP_H = 19 * 32; // 꾸미기 가게 실내 23×19칸 (12/10 크게 다시 · 가운데 길 3칸)
 const shopK = (room) => { const m = /^shop(\d{1,3})$/.exec(room || ''); return m && +m[1] < SPAWNS.length ? +m[1] : -1; };
 function shopDoor(room) { const k = shopK(room); return k < 0 ? null : { x: SPAWNS[k].x, y: SPAWNS[k].y - 64, scene: 'ground', room: null }; }
 const nearShopDoor = (room, x, y) => { const d = shopDoor(room); return !!d && x != null && Math.hypot(x - d.x, y - d.y) <= 2.5 * 32; };

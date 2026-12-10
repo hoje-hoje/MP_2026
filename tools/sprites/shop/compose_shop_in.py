@@ -1,4 +1,4 @@
-# 꾸미기 가게 실내 (22×15칸, 16px 그림 → 게임에서 2배) · 12/10 밤 다시 그림
+# 꾸미기 가게 실내 (23×19칸 · 12/10 밤: 가운데 길 3칸, 16px 그림 → 게임에서 2배) · 12/10 밤 다시 그림
 # 사용자: "꾸미기 상점 크게크게 · 바닥 나무 재질로" + "내가 준 이미지(좀비고 실내 호텔 화면)·좀비고 공부한 것 늘 염두"
 #  → 참고 그림에서 '느낌'만: 어두운 방 + 벽 촛대의 따뜻한 빛 웅덩이 · 진홍 벨벳 · 무늬 융단 · 나무 바닥 · 두꺼운 어두운 벽 윗면
 #  → MAKER_STUDY 원칙: 벽 2~3칸 + 윗장식 · 벽 밑 바닥 1칸 어둡게 · 방 하나에 주인공 하나(가운데 축 끝 계산대+실크) · 좌우 대칭 ·
@@ -10,8 +10,8 @@ import sys, os, json, math, random
 from PIL import Image, ImageFilter, ImageChops
 
 OUT = sys.argv[1] if len(sys.argv) > 1 else '.'
-T = 16; GW, GH = 22, 19; W, H = GW * T, GH * T   # 12/10: "좀 더 세로로 길게" → 15 → 19줄
-DOOR = (10, 11)            # 아래 벽 가운데 2칸
+T = 16; GW, GH = 23, 19; W, H = GW * T, GH * T   # 12/10: "좀 더 세로로 길게" → 15 → 19줄 · "가운데가 2칸이라 불편 → 3칸" → 22 → 23칸 (홀수 = 가운데 한 줄)
+DOOR = (10, 12)            # 아래 벽 가운데 3칸 (문 · 길 융단 · 계산대 앞 통로)
 def C(h, a=255): h = h.lstrip('#'); return (int(h[0:2], 16), int(h[2:4], 16), int(h[4:6], 16), a)
 FLOOR = [C(x) for x in ['3e2620', '50301f', '643c26', '78492c', '8c5832', 'a0683a', 'b27a46', 'c28c54', 'd09e64']]  # 꿀빛 나무
 DW = [C(x) for x in ['1e1418', '2a1c1e', '3a2626', '4c3230', '5e3e38', '724c42', '885c4c']]             # 짙은 가구 나무
@@ -117,7 +117,7 @@ for y in range(FY0, H):
 commit(cv, edge=False)
 
 # ═════════ 융단: 가운데 둥근 융단(포도주색 무늬 + 금 고리) + 문 → 융단 → 계산대 진홍 길 융단
-RCX, RCY, RRX, RRY = W / 2, 10.6 * T, 5.2 * T, 2.8 * T
+RCX, RCY, RRX, RRY = W / 2, 10.6 * T, 5.5 * T, 2.8 * T
 cv = Cv()
 def runner(y0, y1, round_top, round_bot):
     x0, x1 = DOOR[0] * T + 1, (DOOR[1] + 1) * T - 1
@@ -298,12 +298,12 @@ for wx in (2.5 * T, W - 2.5 * T): curtains(cv, wx, 10, 24, 24)
 commit(cv, edge=True)
 cv = Cv()
 SHELVES = []
-for (x0, x1) in ((5 * T + 1, 8 * T - 2), (14 * T + 1, 17 * T - 2)):
+for (x0, x1) in ((5 * T + 1, 8 * T - 2), (15 * T + 1, 18 * T - 2)):
     for y in (20, 31): shelf(cv, x0, x1, y); SHELVES.append([(x0 + x1) / 2, y])
 commit(cv, edge=True)
 cv = Cv(); mirror_arch(cv, W / 2, 10, 30, 32); commit(cv, edge=True)
 cv = Cv()
-for sx in (4.5 * T, 9 * T - 2, 13 * T + 2, W - 4.5 * T): CANDLES += candelabra(cv, round(sx), 14)
+for sx in (4.5 * T, 9 * T - 2, 14 * T + 2, W - 4.5 * T): CANDLES += candelabra(cv, round(sx), 14)
 commit(cv, edge=True)
 
 # ═════════ 가구 (부분마다 따로 → 게임에서 사람과 앞뒤 정렬)
@@ -499,8 +499,8 @@ def hat_tree(cv, cx, by):  # 모자 걸이 나무 (휜 갈고리 · 모자는 �
 
 TABLE_HATS, TREE_HATS = [], []
 # 계산대 (가운데 축 끝 주인공 · 실크는 뒤 3줄)
-cv = Cv(); stadium_counter(cv, 8 * T + 6, 14 * T - 6, 4 * T + 3, 7, 11)
-for (ix, iy, kind) in ((9 * T + 4, 4 * T + 4, 'bell'), (12 * T + 8, 4 * T + 3, 'box'), (13 * T - 2, 4 * T + 5, 'rose'), (10 * T, 4 * T + 6, 'roll')):
+cv = Cv(); stadium_counter(cv, 8 * T + 6, 15 * T - 6, 4 * T + 3, 7, 11)
+for (ix, iy, kind) in ((9 * T + 4, 4 * T + 4, 'bell'), (13 * T + 8, 4 * T + 3, 'box'), (14 * T - 2, 4 * T + 5, 'rose'), (10 * T, 4 * T + 6, 'roll')):
     if kind == 'bell':
         fill_ell(cv, ix, iy + 1, 2.4, 2, lambda x, y, nx, ny: rc(GOLD, ri(GOLD, 0.8 - 0.4 * nx - 0.3 * ny))); cv.put(ix, iy - 1, GOLD[4])
     elif kind == 'box':
@@ -526,7 +526,7 @@ cv = Cv(); TREE_HATS = hat_tree(cv, W - 2.5 * T, 11 * T - 1); commit(cv, 'hattre
 cv = Cv(); rack(cv, W - 4 * T + 3, W - T - 3, 14 * T - 1, ['teal', 'red', 'olive', 'plum', 'cream']); commit(cv, 'rackD', 14)
 # 가운데 양옆 둥근 진열 탁자 (모자 받침 · 모자는 게임에서)
 TB = 12 * T - 2
-for (k, tx) in (('tableL', 6 * T), ('tableR', 16 * T)):
+for (k, tx) in (('tableL', 6 * T), ('tableR', 17 * T)):
     cv = Cv(); round_table(cv, tx, TB, 13, 13); hat_stand(cv, tx, TB - 13 - 6); commit(cv, k, 12)
     TABLE_HATS.append([tx - 0.5, TB - 13 - 9])
 # 앞 왼쪽 쉼터 (둥근 벨벳 의자 2 + 작은 둥근 나무 탁자) · 앞 오른쪽 모자 상자 · 구석 화분 · 문 옆 큰 촛대
@@ -545,7 +545,7 @@ cv = Cv(); hatboxes(cv, W - 3 * T - 2, 13 * T + 4 + DY); commit(cv, 'hatbox', 18
 cv = Cv(); plant(cv, T + 8, 14 * T - 1 + DY); commit(cv, 'plantL', 18)
 cv = Cv(); plant(cv, W - T - 8, 14 * T - 1 + DY); commit(cv, 'plantR', 18)
 FLOOR_CANDLES = []
-for (k, x) in (('candL', 8 * T + 8), ('candR', 14 * T - 8)):
+for (k, x) in (('candL', 8 * T + 8), ('candR', 15 * T - 8)):
     cv = Cv(); FLOOR_CANDLES.append([[round(a, 1), round(b, 1)] for a, b in floor_candelabra(cv, round(x), 14 * T - 2 + DY)]); commit(cv, k, 18)
 
 # ═════════ 막힘 격자 (0 길 · 1 막힘 · D 문)
@@ -554,18 +554,18 @@ def B(x0, y0, x1, y1):
     for y in range(y0, y1 + 1):
         for x in range(x0, x1 + 1): G[y][x] = 1
 B(0, 0, GW - 1, 2); B(0, 0, 0, GH - 1); B(GW - 1, 0, GW - 1, GH - 1); B(0, GH - 1, GW - 1, GH - 1)
-G[GH - 1][DOOR[0]] = 'D'; G[GH - 1][DOOR[1]] = 'D'
-B(8, 3, 13, 4)          # 계산대 + 실크 자리
+for dx in range(DOOR[0], DOOR[1] + 1): G[GH - 1][dx] = 'D'
+B(8, 3, 14, 4)          # 계산대 + 실크 자리
 B(1, 3, 3, 4)           # 장식장
-B(18, 3, 20, 5)         # 탈의실
-B(6, 3, 6, 4); B(15, 3, 15, 4)       # 마네킹 위 2 (게임에서 그림)
-B(6, 14, 6, 15); B(15, 14, 15, 15)   # 마네킹 아래 2
+B(19, 3, 21, 5)         # 탈의실
+B(6, 3, 6, 4); B(16, 3, 16, 4)       # 마네킹 위 2 (게임에서 그림)
+B(6, 14, 6, 15); B(16, 14, 16, 15)   # 마네킹 아래 2
 B(1, 7, 3, 7); B(1, 10, 3, 10); B(1, 13, 3, 13)   # 왼쪽 옷걸이 3
-B(19, 7, 20, 7); B(19, 10, 20, 10); B(18, 13, 20, 13)   # 거울 · 모자 걸이 · 오른쪽 옷걸이
-B(5, 10, 6, 11); B(15, 10, 16, 11)   # 진열 탁자
+B(20, 7, 21, 7); B(20, 10, 21, 10); B(19, 13, 21, 13)   # 거울 · 모자 걸이 · 오른쪽 옷걸이
+B(5, 10, 6, 11); B(16, 10, 17, 11)   # 진열 탁자
 B(1, 16, 2, 17); B(3, 15, 4, 16); B(6, 16, 6, 17)   # 화분 · 작은 탁자 · 의자
-B(19, 16, 20, 17); B(17, 16, 18, 17)                # 화분 · 모자 상자
-B(8, 17, 8, 17); B(13, 17, 13, 17)                  # 문 옆 촛대
+B(20, 16, 21, 17); B(18, 16, 19, 17)                # 화분 · 모자 상자
+B(8, 17, 8, 17); B(14, 17, 14, 17)                  # 문 옆 촛대
 grid = ''.join(''.join(str(c) for c in row) for row in G)
 
 # ═════════ 그림 묶기: [바닥 전체] + 부분들 (세로로 쌓음)
@@ -580,8 +580,8 @@ for (k, im, base, dx, dy) in atlas_parts:
     atlas.paste(im, (0, sy)); meta_parts.append({'k': k, 'sy': sy, 'w': im.width, 'h': im.height, 'dx': dx, 'dy': dy, 'base': base}); sy += im.height + 1
 os.makedirs(OUT, exist_ok=True)
 atlas.save(os.path.join(OUT, 'shop_in.png'))
-meta = {'w': GW, 'h': GH, 'door': list(DOOR), 'enter': [10.5, GH - 3], 'parts': meta_parts, 'shelves': SHELVES, 'tableHats': TABLE_HATS, 'treeHats': [list(map(float, h)) for h in TREE_HATS],
-        'mannequins': [[6.5, 4.8], [15.5, 4.8], [6.5, 15.8], [15.5, 15.8]], 'silk': [11, 4.05], 'candles': [[round(a, 1), round(b, 1)] for a, b in CANDLES], 'floorCandles': FLOOR_CANDLES, 'grid': grid}
+meta = {'w': GW, 'h': GH, 'door': list(DOOR), 'enter': [11, GH - 3], 'parts': meta_parts, 'shelves': SHELVES, 'tableHats': TABLE_HATS, 'treeHats': [list(map(float, h)) for h in TREE_HATS],
+        'mannequins': [[6.5, 4.8], [16.5, 4.8], [6.5, 15.8], [16.5, 15.8]], 'silk': [11.5, 4.05], 'candles': [[round(a, 1), round(b, 1)] for a, b in CANDLES], 'floorCandles': FLOOR_CANDLES, 'grid': grid}
 json.dump(meta, open(os.path.join(OUT, 'shop_in_meta.json'), 'w'), ensure_ascii=False, separators=(',', ':'))
 pv = Image.new('RGBA', (W, H), C('17131f')); pv.alpha_composite(BG); pv.resize((W * 3, H * 3), Image.NEAREST).save(os.path.join(OUT, 'preview.png'))
 g2 = pv.copy(); px = g2.load()

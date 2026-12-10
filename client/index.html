@@ -108,11 +108,11 @@ button:focus-visible { outline: 3px solid var(--danger-fill); outline-offset: 2p
 #notice b { color: #c94a3c; white-space: nowrap; }
 #notice span { flex: 1; word-break: keep-all; }
 #notice button { border: 0; background: #2b2340; color: #fff6d6; width: 26px; height: 26px; cursor: pointer; font: inherit; flex: none; }
-#zoneBanner { left: 50%; top: 30%; transform: translateX(-50%); font-size: 30px; font-weight: 800; letter-spacing: 2px; pointer-events: none; color: #fff; text-shadow: 0 0 10px rgba(0,0,0,.55), 0 2px 0 rgba(0,0,0,.4); animation: zbIn .35s ease-out; }
-#zoneBanner small { display: block; margin-top: 4px; font-size: 14px; font-weight: 700; letter-spacing: 0; text-align: center; }
-#zoneBanner.z1 { color: #fffbe8; text-shadow: 0 0 14px rgba(255,240,190,.9), 0 2px 0 rgba(0,0,0,.45); }
-#zoneBanner.z2 { color: #e9ffe0; text-shadow: 0 0 14px rgba(120,220,120,.85), 0 2px 0 rgba(0,0,0,.45); }
-#zoneBanner.z3 { color: #ffe3e3; text-shadow: 0 0 14px rgba(255,70,70,.9), 0 2px 0 rgba(0,0,0,.45); }
+#zoneBanner { position: fixed; z-index: 6; left: 50%; top: 150px; transform: translateX(-50%); padding: 6px 16px 7px; border-radius: 999px; background: rgba(22,14,26,.74); border: 2px solid rgba(255,240,190,.6); font-size: 15px; font-weight: 800; letter-spacing: 1px; white-space: nowrap; text-align: center; pointer-events: none; color: #fffbe8; box-shadow: 0 4px 14px rgba(0,0,0,.35); animation: zbIn .35s ease-out; } /* 12/10 "중립 영역 작게": 크게 가운데 → 작은 알약 (위쪽 단추·지도 아래) */
+#zoneBanner small { display: block; margin-top: 2px; font-size: 11px; font-weight: 700; letter-spacing: 0; opacity: .92; }
+#zoneBanner.z1 { border-color: rgba(255,228,150,.75); color: #fff3cf; }
+#zoneBanner.z2 { border-color: rgba(140,220,130,.8); color: #e9ffe0; }
+#zoneBanner.z3 { border-color: rgba(236,92,128,.9); color: #ffe3e8; background: rgba(46,10,26,.78); }
 @keyframes zbIn { from { opacity: 0; transform: translate(-50%, 8px); } to { opacity: 1; transform: translate(-50%, 0); } }
 #toast { left: 50%; transform: translateX(-50%); top: 96px; background: #2b2340; color: #fff6d6; padding: 8px 16px; border: 3px solid #fff6d6; outline: 3px solid #2b2340; border-radius: 0; font-size: 13px; font-weight: 700; }
 #bigmap { position: fixed; inset: 0; z-index: 20; background: rgba(27, 20, 48, 0.82); display: flex; align-items: center; justify-content: center; padding: 16px; }
@@ -514,6 +514,12 @@ body.building #prompt { bottom: calc(170px + env(safe-area-inset-bottom, 0px)); 
 .deadIn em { font-style: normal; font-size: 14px; opacity: 0.85; margin-left: 4px; } .deadIn em:empty { display: none; } .deadIn em::before { content: '('; } .deadIn em::after { content: ')'; }
 .deadHow { font-size: 15px !important; color: #ffb0b8; }
 .deadBar { width: min(320px, 70vw); height: 10px; margin: 2px auto; background: #3a0a18; border: 3px solid #2b2340; } .deadBar i { display: block; height: 100%; width: 0; background: #9fd3ff; }
+.deadList { list-style: none; margin: 4px 0 2px; padding: 0; display: grid; gap: 4px; text-align: left; width: min(440px, 82vw); justify-self: center; text-shadow: none; } /* 12/10 죽는 창: 어디서 · 무엇을 잃었는지 · 어디서 다시 */
+.deadList li { display: grid; grid-template-columns: 26px 92px 1fr; align-items: start; gap: 6px; padding: 6px 10px; background: rgba(255,255,255,0.06); border-left: 3px solid #7a1430; font-size: 14px; line-height: 1.35; }
+.deadList li > span:first-child { text-align: center; } .deadList li b { font-family: inherit; font-size: 13px; font-weight: 800; color: #ffd84d; }
+.deadList li.lost { border-left-color: #ff6b7a; background: rgba(255,80,100,0.12); } .deadList li.kept { border-left-color: #8fe0a8; }
+.deadList li small { display: block; opacity: 0.8; font-size: 12px; }
+.deadSec i { font-style: normal; color: #9fd3ff; }
 #fishBar[hidden] { display: none; } #fishBar b { display: block; font-family: var(--font-display); font-weight: 400; font-size: 17px; margin-bottom: 6px; }
 .fbTrack { position: relative; height: 22px; background: #5fb6e6; border: 3px solid #2b2340; overflow: hidden; }
 #fishZone { position: absolute; top: 0; bottom: 0; background: #8fe0a8; } #fishPerfect { position: absolute; top: 0; bottom: 0; background: #ffd84d; }
@@ -1183,7 +1189,7 @@ body.indg #mini { display: none !important; } /* 던전: 지도 없음 */
 <div id="mathQuiz" hidden><b id="mqTitle"></b><div class="mqQ" id="mqQ"></div><div class="mqOpts" id="mqOpts"></div><div class="mqTrack"><i id="mqTime"></i></div><small>숫자키 1~4 또는 클릭 · 빨리 맞히면 ✨완벽</small></div>
 <div id="welcome" hidden><div id="wcText"></div></div>
 <div id="war3" hidden><div class="w3flash"></div><div class="w3crack"></div><div class="w3in"><small>3일차</small><b>💎 수정 공격 개막 💎</b><p>오늘부터 다른 나라 제단의 수정을 문제로 공격할 수 있어요! 우리 수정은 우리 제단에서 고쳐요.</p><div class="w3shop">🗡 하늘 상점가에 <b>무기 상점</b>이 열렸어요</div></div></div>
-<div id="dead" hidden><div class="deadIn"><b>💫 기절했어요</b><p><span id="deadBy"></span><em id="deadWho"></em>에게 당했어요</p><p class="deadHow" id="deadHow"></p><div class="deadSec">부활 중… <span id="deadSec">10</span>초 뒤 우리 수도에서 일어나요</div><div class="deadBar"><i id="deadFill"></i></div><small id="deadDrops"></small><small>훔친 물건은 원래 나라로 돌아갔어요</small></div></div>
+<div id="dead" hidden><div class="deadIn"><b>💫 기절했어요</b><p><span id="deadBy"></span><em id="deadWho"></em>에게 당했어요</p><p class="deadHow" id="deadHow"></p><ul class="deadList" id="deadList"></ul><div class="deadSec"><span id="deadSec">10</span>초 뒤 <i id="deadAt">우리 수도</i>에서 일어나요</div><div class="deadBar"><i id="deadFill"></i></div></div></div>
 <div id="fishBar" hidden><b>🎣 지금! 노란 칸에서 E (스페이스)</b><div class="fbTrack"><div id="fishZone"></div><div id="fishPerfect"></div><div id="fishMark"></div></div></div>
 <div id="contract" class="modalbox" hidden><div class="ctPaper">
   <h2>📜 동맹 계약서</h2><div class="ctParties" id="ctParties"></div>
