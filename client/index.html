@@ -212,6 +212,10 @@ button:focus-visible { outline: 3px solid var(--danger-fill); outline-offset: 2p
 .palSteps span { border: 2px solid #c9bfae; border-radius: 999px; padding: 1px 8px; background: #fffdf8; }
 .palSteps span.on { border-color: #b8860b; background: #ffe9a8; color: #2b2340; }
 .okC { color: #2f7d32; } .noC { color: #b3261e; }
+.nbPanel { max-width: 480px; } .nbPanel .row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 0; border-bottom: 1px dashed rgba(0,0,0,.12); } .nbPanel .row button { flex: none; min-width: 84px; } .nbPanel .row button:disabled { opacity: .42; filter: grayscale(.7); cursor: not-allowed; }
+.enhLv { text-align: center; font-size: 22px; margin: 4px 0 2px; } .enhLv b { display: inline-block; min-width: 54px; padding: 4px 10px; border-radius: 999px; background: #3b2a1c; color: #ffd34d; }
+.enhBar { display: flex; gap: 4px; justify-content: center; margin-top: 10px; } .enhBar span { width: 30px; height: 22px; border-radius: 11px; background: #e6dccb; color: #8a7a60; font: 700 11px/22px inherit; text-align: center; } .enhBar span.on { background: linear-gradient(#ffd34d, #e0962a); color: #3b2a1c; }
+.nbN { justify-content: center; margin-bottom: 6px; } .nbN button.on { background: #3b2a1c; color: #ffd34d; }
 .targets { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px; }
 .tgt { display: flex; flex-direction: column; align-items: flex-start; text-align: left; padding: 4px 8px; color: #2b2340; text-shadow: none; border-image: none !important; border: 2px solid #2b2340 !important; background: #fffdf8 !important; }
 .tgt small { color: var(--muted); font-size: 11px; }
@@ -1157,6 +1161,7 @@ body.indg #mini { display: none !important; } /* 던전: 지도 없음 */
   <div class="pfTop"><b>레벨 · 직업</b><small class="jbKey">L</small><button id="jobClose" class="scrX" type="button" aria-label="닫기"></button></div>
   <div class="cfCols jbCols"><section class="setCard jbMe" id="jobMe"></section><section class="setCard jbList"><h3>직업 8개 <small>Lv10 견습 → Lv20 각성2 (평생) → Lv40 각성3</small></h3><div class="jbGrid" id="jobGrid"></div></section></div>
 </div></div>
+<div id="nbBox" class="modalbox" hidden><div class="panel card nbPanel"><h2 id="nbTitle"></h2><div id="nbBody"></div><div class="seg"><button id="nbClose" type="button">닫기</button></div></div></div>
 <div id="bailBox" class="modalbox" hidden><div class="panel card"><h2>🔓 면회실 · 보석금</h2><div id="bailBody"></div><div class="seg"><button id="bailClose" type="button">닫기</button></div></div></div>
 <div id="reinBox" class="modalbox" hidden><div class="panel card"><h2>🪖 전선 진지</h2><div id="reinBody"></div><div class="seg"><button id="reinAdd" type="button">충원</button><button id="reinSub" type="button">빼기</button><button id="reinClose" type="button">닫기</button></div></div></div>
 <div id="shopBox" class="modalbox" hidden><div class="hv"><div class="hvClouds"></div>
@@ -1192,7 +1197,7 @@ body.indg #mini { display: none !important; } /* 던전: 지도 없음 */
 </div>
 <div id="mathQuiz" hidden><b id="mqTitle"></b><div class="mqQ" id="mqQ"></div><div class="mqOpts" id="mqOpts"></div><div class="mqTrack"><i id="mqTime"></i></div><small>숫자키 1~4 또는 클릭 · 빨리 맞히면 ✨완벽</small></div>
 <div id="welcome" hidden><div id="wcText"></div></div>
-<div id="war3" hidden><div class="w3flash"></div><div class="w3crack"></div><div class="w3in"><small>3일차</small><b>💎 수정 공격 개막 💎</b><p>오늘부터 다른 나라 제단의 수정을 문제로 공격할 수 있어요! 우리 수정은 우리 제단에서 고쳐요.</p><div class="w3shop">🗡 하늘 상점가에 <b>무기 상점</b>이 열렸어요</div></div></div>
+<div id="war3" hidden><div class="w3flash"></div><div class="w3crack"></div><div class="w3in"><small>3일차</small><b>💎 수정 공격 개막 💎</b><p>오늘부터 다른 나라 제단의 수정을 문제로 공격할 수 있어요! 우리 수정은 우리 제단에서 고쳐요.</p><div class="w3shop">🗡 광장 대장간 볼트의 <b>무기 상점</b>이 열렸어요</div></div></div>
 <div id="dead" hidden><div class="deadIn"><b>💫 기절했어요</b><p><span id="deadBy"></span><em id="deadWho"></em>에게 당했어요</p><p class="deadHow" id="deadHow"></p><ul class="deadList" id="deadList"></ul><div class="deadSec"><span id="deadSec">10</span>초 뒤 <i id="deadAt">우리 수도</i>에서 일어나요</div><div class="deadBar"><i id="deadFill"></i></div></div></div>
 <div id="fishBar" hidden><b>🎣 지금! 노란 칸에서 E (스페이스)</b><div class="fbTrack"><div id="fishZone"></div><div id="fishPerfect"></div><div id="fishMark"></div></div></div>
 <div id="contract" class="modalbox" hidden><div class="ctPaper">
@@ -1384,4 +1389,5 @@ body.indg #mini { display: none !important; } /* 던전: 지도 없음 */
 <script src="rules.js"></script>
 <script src="magicfx.js"></script>
 <script src="texts.js"></script>
+<script src="nbld_art.js"></script>
 <script src="game.js"></script>

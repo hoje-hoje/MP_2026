@@ -38,6 +38,7 @@ const STATIC = {
   '/rules.js': path.join(ROOT, 'client', 'rules.js'),
   '/texts.js': path.join(ROOT, 'client', 'texts.js'),
   '/magicfx.js': path.join(ROOT, 'client', 'magicfx.js'),
+  '/nbld_art.js': path.join(ROOT, 'client', 'nbld_art.js'),
   '/admin': path.join(ROOT, 'client', 'admin.html'),
   '/preview': path.join(ROOT, 'client', 'preview.html'),
   '/palette': path.join(ROOT, 'client', 'palette.html'),
@@ -291,6 +292,7 @@ function canHurt(a, b) {
   return true;
 }
 function areaSend(s, msg) { const str = JSON.stringify(msg); for (const o of online.values()) if ((o === s || o.known.has(s.id) || (o.scene === s.scene && ((s.scene !== 'inside' && s.scene !== 'dungeon') || o.room === s.room) && o.x != null && Math.hypot(o.x - s.x, o.y - s.y) < 900)) && o.ws.readyState === 1) o.ws.send(str); }
+const atkMul = (s) => MPRules.enhMul(s.acc.enh) * ((s.acc.buff && s.acc.buff.power > now()) ? MPRules.POTIONS.p_power.mul : 1); // 대장간 강화 × 힘 물약
 function hurt(att, t, dmg, crit, howO) {
   t.acc.hp = Math.max(0, (t.acc.hp ?? NUM.pvp.hp) - dmg); t.lastHurt = now(); dirty = true;
   if (t.acc.hp > 0) return { id: t.id, dmg, hp: t.acc.hp, crit };
@@ -389,7 +391,10 @@ const tileAt = (x, y) => { if (x < 0 || y < 0 || x >= MAP.width || y >= MAP.heig
 for (const t of MAP.territories) if (t && t.portal) { const q = MPRules.portalSpot(Object.assign({}, t, { portal: null }), tileAt); t.portal = q; if (world.t[t.id]) world.t[t.id].portal = q; } // 비석이 커져서 하늘 포털 기본 자리를 비석 옆으로
 const ROAD_CLEAR = MPRules.roadCells((MAP.zoneInfo || {}).roads, MAP.width).clear; // 흙길 둘레엔 나무 없음 (화면과 같게)
 const TERRACE = MPRules.makeTerrace((x, y) => (x < 0 || y < 0 || x >= MAP.width || y >= MAP.height ? TT.VOID : TERRAIN[y * MAP.width + x]), (MAP.territories || []).filter((t) => t && t.altar).map((t) => t.altar), MAP.zoneInfo && MAP.zoneInfo.roads); // 돌 고원 (화면과 같음)
-const treeHere = (x, y) => !CLEAR_SET.has(y * MAP.width + x) && !ROAD_CLEAR.has(y * MAP.width + x) && TERRACE.treeOK(x, y) && treeKind(tileAt(x, y), x, y);
+const TOWN = MPRules.townAll((MAP.zoneInfo || {}).spawns, MPRules.townFns((x, y) => (x < 0 || y < 0 || x >= MAP.width || y >= MAP.height ? TT.VOID : TERRAIN[y * MAP.width + x]), zoneAt, TERRACE, new Set(MPRules.roadCells((MAP.zoneInfo || {}).roads, MAP.width).road), MAP.width, MAP.height));
+const TOWN_CLEAR = new Set(); // 마을 건물 둘레(지붕 그림·문 앞 포함)엔 나무 없음 (화면과 같게)
+for (const L of TOWN) for (const b of L) { const top = (b.k === 'shop' ? MPRules.TOWN_SHOP : MPRules.NBLD[b.k]).top; for (let y = b.y - top; y <= b.y + b.h + 2; y++) for (let x = b.x - 1; x <= b.x + b.w; x++) TOWN_CLEAR.add(y * MAP.width + x); }
+const treeHere = (x, y) => !CLEAR_SET.has(y * MAP.width + x) && !ROAD_CLEAR.has(y * MAP.width + x) && !TOWN_CLEAR.has(y * MAP.width + x) && TERRACE.treeOK(x, y) && treeKind(tileAt(x, y), x, y);
 const terrAtTile = (x, y) => terrAtPx(x * 32 + 16, y * 32 + 16);
 const walkableTerrain = (k) => k === TT.GRASS || k === TT.FOREST || k === TT.SAND;
 const tileIdx = (x, y) => y * MAP.width + x;
@@ -429,7 +434,7 @@ function nextTo(s, x, y, r = 1.6) { return s.scene === 'ground' && s.x != null &
 // 설치 금지: 제단·포털·저장소 둘레 1칸
 function reservedTile(x, y) {
   const t = world.t[terrAtTile(x, y)]; if (!t) return true;
-  if (palAt(x, y) || palReserved(x, y)) return true; // 왕궁 안 · 왕궁 예약 땅 (Lv3 크기)
+  if (palAt(x, y) || palReserved(x, y) || townAt(x, y)) return true; // 왕궁 안 · 왕궁 예약 땅 (Lv3 크기) · 마을 건물
   const near = (p) => p && Math.abs(p[0] - x) <= 1 && Math.abs(p[1] - y) <= 1;
   if (near(t.altar) || near(t.portal)) return true;
   for (const n of world.alive()) if (near(portalOf(n))) return true; // 옮긴 하늘 포털 둘레
@@ -558,7 +563,7 @@ function okJumpTarget(s, x, y) {
 // 꾸미기 가게 실내: 방 'shop<광장 번호>' (12×9칸). 문 앞 = 광장 가운데에서 위로 2칸
 const SHOP_W = 23 * 32, SHOP_H = 19 * 32; // 꾸미기 가게 실내 23×19칸 (12/10 크게 다시 · 가운데 길 3칸)
 const shopK = (room) => { const m = /^shop(\d{1,3})$/.exec(room || ''); return m && +m[1] < SPAWNS.length ? +m[1] : -1; };
-function shopDoor(room) { const k = shopK(room); return k < 0 ? null : { x: SPAWNS[k].x, y: SPAWNS[k].y - 64, scene: 'ground', room: null }; }
+function shopDoor(room) { const k = shopK(room); if (k < 0) return null; const q = townK(room); return q ? townDoor(q.b) : { x: SPAWNS[k].x, y: SPAWNS[k].y - 64, scene: 'ground', room: null }; } // 문 앞 = 마을 배치 (rules.js townLayout)
 const nearShopDoor = (room, x, y) => { const d = shopDoor(room); return !!d && x != null && Math.hypot(x - d.x, y - d.y) <= 2.5 * 32; };
 // ---- 왕궁 (나라마다 1개 · 수도 땅 안 · 20×20칸). 성 안뜰은 걸어 다님, 본관 문 → 실내 방 'pal<나라 번호>' (우리 나라·동맹만)
 const PAL = MPRules.PALACE, PAL_W = PAL.inW * 32, PAL_H = PAL.inH * 32, palG = (p) => PAL.of(p && p.lv); // 왕궁 Lv1·2·3 = 20·24·28칸
@@ -609,15 +614,26 @@ function palPlace(n, x, y, lv) { // 왕궁 놓기·키우기 공통: 자리 저�
   dirty = true; palBroadcast();
 }
 function palBroadcast() { const msg = JSON.stringify({ t: 'pal', list: palList() }); for (const o of online.values()) if (o.ws.readyState === 1) o.ws.send(msg); }
-// ---- 제작소 (= 나라 저장소) 실내 · 방 'sto<나라 id>' · 우리 나라만 · 15×12칸 (12/10 밤 9) · 안에 제작대(건축 자재) + 나라 상자
-const STO_W = 15 * 32, STO_H = 12 * 32;
-const stoK = (room) => { const m = /^sto([a-z]{0,2}\d{1,5})$/.exec(room || ''); return m && palAlive(m[1]) ? m[1] : null; };
+// ---- 중립 마을 (12/10 · 선생님: "하늘 상점 모인 거 없애고 중립 영역에 상점을 다 건물로 · 건물은 중립 영역에")
+//  광장(스폰)마다: 꾸미기 가게 shop<i> · 대장간 frg<i> · 물약제작소 pot<i> · 훈련소 trn<i> · 건축 상점 bld<i> = 누구나 들어감
+//  자리 = MPRules.townLayout (원래 지형만 보고 계산 → 화면과 같은 자리) · 실내 크기 = rules.js NBLD_IN (그림 = tools/sprites/nbld/compose_nbld.py)
+//  제작소(= 나라 저장소) sto<나라 id>: 저장소 입구로 들어감 · 우리 나라만 (적은 입구에서 털기만)
+const NBI = MPRules.NBLD_IN;
+const townAt = (x, y) => { for (const L of TOWN) for (const b of L) if (x >= b.x && y >= b.y && x < b.x + b.w && y < b.y + b.h) return b; return null; }; // 칸
+const TOWN_RE = /^(shop|frg|pot|trn|bld)(\d{1,2})$/, STO_RE = /^sto([a-z]{0,2}\d{1,5})$/;
+const townK = (room) => { const m = TOWN_RE.exec(room || ''); if (!m) return null; const i = +m[2], b = TOWN[i] && TOWN[i].find((q) => q.k === m[1]); return b ? { k: m[1], i, b } : null; };
+const townDoor = (b) => ({ x: Math.round(b.dx * 32), y: b.dy * 32 + 16, scene: 'ground', room: null }); // 문 바로 아래 칸 (문 가운데)
+const nbK = (room) => { const m = STO_RE.exec(room || ''); if (m) return palAlive(m[1]) ? { k: 'sto', nid: m[1] } : null; const q = townK(room); return q && q.k !== 'shop' ? q : null; };
+const stoK = (room) => { const q = nbK(room); return q && q.k === 'sto' ? q.nid : null; };
+const inTown = (s, k) => { if (s.scene !== 'inside') return false; const q = townK(s.room); return !!q && (Array.isArray(k) ? k.includes(q.k) : q.k === k); }; // 그 마을 건물 안
 const stoFront = (p) => ({ x: p[0] * 32 + 16, y: (p[1] + 1) * 32 + 24, scene: 'ground', room: null }); // 저장소 문 앞 (입구 칸 바로 아래)
 function stoDoor(nid) { const n = world.alive().find((q) => q.id === nid), p = storageOf(n); return p ? stoFront(p) : null; }
-function stoMayEnter(s, nid) { if (s.acc.admin || s.acc.teacher) return true; const n = world.nationOfPlayer(s.token); return !!n && n.id === nid; }
-const roomOk = (room, x, y) => (shopK(room) >= 0 ? x >= 0 && y >= 0 && x <= SHOP_W && y <= SHOP_H : palK(room) != null ? x >= 0 && y >= 0 && x <= PAL_W && y <= PAL_H : stoK(room) != null ? x >= 0 && y >= 0 && x <= STO_W && y <= STO_H : false);
-const roomDoor = (room) => (shopK(room) >= 0 ? shopDoor(room) : palK(room) != null ? palDoor(palK(room)) : stoK(room) != null ? stoDoor(stoK(room)) : null);
-const nearRoomDoor = (room, x, y) => { if (x == null) return false; const nid = stoK(room); if (nid) { const n = world.alive().find((q) => q.id === nid); return storesOf(n).some((p) => { const d = stoFront(p); return Math.hypot(x - d.x, y - d.y) <= 3.2 * 32; }); } const d = roomDoor(room); return !!d && Math.hypot(x - d.x, y - d.y) <= 2.5 * 32; }; // 제작소: 저장소 입구 둘레 어디서나 (입구 E 범위 1.9칸)
+const nbDoor = (q) => (q.k === 'sto' ? stoDoor(q.nid) : townDoor(q.b));
+function nbMayEnter(s, q) { if (q.k !== 'sto' || s.acc.admin || s.acc.teacher) return true; const n = world.nationOfPlayer(s.token); return !!n && n.id === q.nid; }
+const roomSize = (room) => { if (shopK(room) >= 0) return [SHOP_W, SHOP_H]; if (palK(room) != null) return [PAL_W, PAL_H]; const q = nbK(room); return q ? [NBI[q.k][0] * 32, NBI[q.k][1] * 32] : null; };
+const roomOk = (room, x, y) => { const z = roomSize(room); return !!z && x >= 0 && y >= 0 && x <= z[0] && y <= z[1]; };
+const roomDoor = (room) => { if (shopK(room) >= 0) return shopDoor(room); if (palK(room) != null) return palDoor(palK(room)); const q = nbK(room); return q ? nbDoor(q) : null; };
+const nearRoomDoor = (room, x, y) => { if (x == null) return false; const nid = stoK(room); if (nid) { const n = world.alive().find((q) => q.id === nid); return storesOf(n).some((p) => { const d = stoFront(p); return Math.hypot(x - d.x, y - d.y) <= 3.2 * 32; }); } const d = roomDoor(room); return !!d && Math.hypot(x - d.x, y - d.y) <= (nbK(room) ? 3.2 : 2.5) * 32; }; // 제작소는 입구 여럿 중 아무 데나 · 나라 건물 문 둘레 3.2칸 · 가게·왕궁 2.5칸
 function nearPortal(x, y) { // 하늘 포털(나라 수도 · 주인 없는 수도 후보) 3칸 안
   const near = (p) => p && Math.hypot(p[0] * 32 + 16 - x, p[1] * 32 + 16 - y) <= 3 * 32;
   for (const n of world.alive()) if (near(portalOf(n))) return true;
@@ -721,7 +737,7 @@ wss.on('connection', (ws) => {
         t: 'welcome', _d: markDay(acc), xp: acc.xp | 0, xpLife: acc.xpDay && acc.xpDay.day === gameDayKey() ? acc.xpDay.life : 0, admin: !!acc.admin, chp: Object.fromEntries(Object.entries(world.s.chp || {}).map(([k, v]) => [k, Math.round(v)])), tune: state.tune, recipes: state.recipes, texts: state.texts, bgm: bgmMsg(), id: s.id, token, name: acc.name, nameSet: !!acc.nameSet, renamesLeft: NAME_CHANGES - (acc.renames || 0), pos: jailed(acc) ? jailPos(acc, token) : acc.x == null ? null : { x: acc.x, y: acc.y, scene: s.scene, room: s.room }, carry: acc.carry || null, red: acc.arrestStack | 0, jailUntil: jailed(acc) ? acc.jailUntil : 0,
         chat: nat ? (state.chats['nation:' + nat.id] || []).slice(-30) : [], emotes: EMOTES, wander: state.wander.map(({ token, ...r }) => r), board: boardPub(),
         view: nat ? world.view(nat.id, token) : null, fog: nationFog(token), owners: world.s.owner, nations: pubNations(), testMode: testMode(), foundingOpen: foundingOpen(), notice: state.notice || null,
-        frags: fragList(), myFrags: myFrags(acc), side: acc.side || null, hp: acc.hp ?? NUM.pvp.hp, loot: [...LOOT.values()], picked: Object.entries(world.s.picked || {}).filter(([, t]) => MPRules.stillPicked(t, now())).map(([i]) => +i), bits: [...BIT_AT].filter(([, t]) => MPRules.bitGone(t, now())).map(([i, t]) => [i, now() - t]), rest: [...ROCK_AT].filter(([, t]) => now() - t < MPRules.MINE_REST).map(([i, t]) => [i, now() - t]), job: acc.job || null, jobStage: MPRules.jobStage(acc), title: acc.title || null, titles: MPRules.jobTitles(acc), tools: toolKinds(acc.inv), inv: acc.inv, can: acc.can ?? MPRules.GARDEN.canMax, skills: acc.skills || {}, slots: acc.slots || [null, null], mana: Math.min(MPRules.MANA.max, (acc.mana ?? MPRules.MANA.max) + (Date.now() - (acc.manaAt || 0)) / 1000 * MPRules.MANA.rate), pcoin: acc.pcoin || 0, hats: acc.hats || {}, bag: MPRules.invCounts(acc.inv), roomEdits: state.roomEdits, groundEdits: state.groundEdits, clock: clockMsg(), battles: world.publicBattles(), mines: world.s.mines, pal: palList(), tiles: world.s.tiles, chopped: Object.keys(world.s.chopped).map(Number), dug: Object.keys(world.s.dug || {}).map(Number), weapons: acc.weapons || {}, weapon: acc.weapon || null, startDay: gameClock().day, traps: nat ? trapsOf(nat.id) : [], stun: Math.max(0, (acc.stunUntil || 0) - Date.now()),
+        frags: fragList(), myFrags: myFrags(acc), side: acc.side || null, hp: acc.hp ?? NUM.pvp.hp, loot: [...LOOT.values()], picked: Object.entries(world.s.picked || {}).filter(([, t]) => MPRules.stillPicked(t, now())).map(([i]) => +i), bits: [...BIT_AT].filter(([, t]) => MPRules.bitGone(t, now())).map(([i, t]) => [i, now() - t]), rest: [...ROCK_AT].filter(([, t]) => now() - t < MPRules.MINE_REST).map(([i, t]) => [i, now() - t]), job: acc.job || null, jobStage: MPRules.jobStage(acc), title: acc.title || null, titles: MPRules.jobTitles(acc), tools: toolKinds(acc.inv), inv: acc.inv, can: acc.can ?? MPRules.GARDEN.canMax, skills: acc.skills || {}, slots: acc.slots || [null, null], mana: Math.min(MPRules.MANA.max, (acc.mana ?? MPRules.MANA.max) + (Date.now() - (acc.manaAt || 0)) / 1000 * MPRules.MANA.rate), pcoin: acc.pcoin || 0, hats: acc.hats || {}, bag: MPRules.invCounts(acc.inv), roomEdits: state.roomEdits, groundEdits: state.groundEdits, clock: clockMsg(), battles: world.publicBattles(), mines: world.s.mines, pal: palList(), enh: acc.enh | 0, tiles: world.s.tiles, chopped: Object.keys(world.s.chopped).map(Number), dug: Object.keys(world.s.dug || {}).map(Number), weapons: acc.weapons || {}, weapon: acc.weapon || null, startDay: gameClock().day, traps: nat ? trapsOf(nat.id) : [], stun: Math.max(0, (acc.stunUntil || 0) - Date.now()),
       });
       if (nat && nat.king === token && nat.kingName !== acc.name) { nat.kingName = acc.name; broadcastOwners(); } // 접속할 때마다 모두에게 나라 정보를 다시 보내지 않음 (전송량 절약)
       return;
@@ -747,7 +763,7 @@ wss.on('connection', (ws) => {
         const free = testMode() || s.acc.admin;
         const jump = sameArea && s.x != null && Math.hypot(x - s.x, y - s.y) > MAX_SPEED * dt + 64;
         if (jump && !free && !(scene === 'ground' && okJumpTarget(s, x, y))) { send(ws, { t: 'pos', x: s.x, y: s.y }); return; }
-        if (scene === 'inside' && s.scene !== 'inside' && stoK(room) != null && !stoMayEnter(s, stoK(room))) { send(ws, { t: 'err', text: '🔨 남의 나라 제작소는 못 들어가요 (입구에서 털기만)' }); send(ws, { t: 'warp', pos: { x: s.x, y: s.y, scene: s.scene, room: s.room } }); return; } // 제작소: 우리 나라만
+        if (scene === 'inside' && s.scene !== 'inside' && nbK(room) && !nbMayEnter(s, nbK(room))) { send(ws, { t: 'err', text: nbK(room).k === 'sto' ? '🔨 남의 나라 제작소는 못 들어가요 (입구에서 털기만)' : `들어갈 수 없어요` }); send(ws, { t: 'warp', pos: { x: s.x, y: s.y, scene: s.scene, room: s.room } }); return; } // 제작소: 우리 나라만
         if (scene === 'inside' && s.scene !== 'inside' && palK(room) != null && !palMayEnter(s, palK(room))) { send(ws, { t: 'err', text: '🏰 다른 나라 왕궁은 못 들어가요' }); send(ws, { t: 'warp', pos: { x: s.x, y: s.y, scene: s.scene, room: s.room } }); return; } // 왕궁: 우리 나라·동맹만
         if (!free && s.x == null && scene === 'inside') { placeAt(s, capitalPos(s.acc, s.token) || spawnPos(s.token)); return; } // 가게 안에서 시작 ✋
         if (!free && scene === 'inside' && s.scene === 'inside' && room !== s.room) { send(ws, { t: 'warp', pos: { x: s.x, y: s.y, scene: s.scene, room: s.room } }); return; } // 가게 → 다른 가게 바로 ✋
@@ -1073,7 +1089,7 @@ wss.on('connection', (ws) => {
       }
       case 'buyWeapon': { // 3일차부터: 대장장이 천사에게 내 코인으로 무기 사기 (사면 바로 듦)
         if (!NUM.pvp.on) return send(ws, { t: 'err', text: '무기 상점은 지금 닫혀 있어요' });
-        if (s.scene !== 'sky' || s.room !== 'market') return;
+        if (!inTown(s, 'frg')) return send(ws, { t: 'err', text: '⚒ 무기 = 광장 대장간 볼트에게' }); // 12/10 하늘 상점가 → 광장 대장간
         if (gameClock().day < NUM.weaponDay) return send(ws, { t: 'err', text: `무기 상점은 ${NUM.weaponDay}일차에 열려요` });
         const w = String(m.w || ''), W4 = MPRules.WEAPONS[w]; if (!W4 || !W4.price) return;
         s.acc.weapons = s.acc.weapons || {}; if (s.acc.weapons[w]) return send(ws, { t: 'err', text: '이미 가지고 있어요' });
@@ -1094,16 +1110,17 @@ wss.on('connection', (ws) => {
         send(ws, { t: 'mined', terr: tid, text: `금광에서 철 ${ore}개를 캤어요 (내 가방)` });
         break;
       }
-      case 'buy': { // 하늘 거래소
+      case 'buy': { // 광장 건축 상점(아라엘 · 건축물) · 물약제작소(플로라 · 씨앗·비료) — 12/10 하늘 상점가에서 옮김
         const n = world.nationOfPlayer(s.token);
         if (!n) return send(ws, { t: 'err', text: '나라 있어야 ✅ (나라 저장소에서 내요)' });
-        if (s.scene !== 'sky' || s.room !== 'market') return;
+        if (!inTown(s, ['bld', 'pot'])) return send(ws, { t: 'err', text: '🧱 광장 건축 상점 · ⚗ 물약제작소 안에서 사요' });
         const item = String(m.item), cnt = Math.max(1, Math.min(50, m.n | 0));
         let cost, label;
         if (item.startsWith('tool_')) return send(ws, { t: 'err', text: '도구는 작업대에서 재료로 만들어요' });
         const B = BUILD_BY[item], mc = MPRules.costOf(B);
         if (B && MPRules.BUILD_RECIPE[item]) return send(ws, { t: 'err', text: '건축 자재 = 우리 제작소 안 제작대에서' });
         if (B && B.cat !== 'crop' && mc) { // 건축물: 나라 저장소의 목재·돌·철으로 만들기 (나라 코인 없음)
+          if (!inTown(s, 'bld')) return send(ws, { t: 'err', text: '🧱 건축물 = 광장 건축 상점 아라엘에게' });
           const lack = Object.entries(mc).filter(([k, v]) => (n[k] || 0) < v * cnt).map(([k, v]) => `${MPRules.MAT_NAME[k]} ${v * cnt - (n[k] || 0)}`);
           if (lack.length) return send(ws, { t: 'err', text: `저장소 재료 부족: ${lack.join(', ')} ➔ 채집해서 넣기` });
           for (const [k, v] of Object.entries(mc)) n[k] -= v * cnt;
@@ -1111,7 +1128,7 @@ wss.on('connection', (ws) => {
           notifyNation(n.id, `🔨 ${s.acc.name}님이 ${B.name} ${cnt}개를 만들었어요 (${MPRules.costText(mc, cnt)})`); break;
         }
         // 씨앗·비료: 내 코인으로 사서 나라 저장소에
-        if (B && (B.cat === 'seed' || B.cat === 'fert')) { cost = (B.price ?? 0) * cnt; label = `${B.name} ${cnt}개`; }
+        if (B && (B.cat === 'seed' || B.cat === 'fert')) { if (!inTown(s, 'pot')) return send(ws, { t: 'err', text: '🌱 씨앗 = 광장 물약제작소 플로라에게' }); cost = (B.price ?? 0) * cnt; label = `${B.name} ${cnt}개`; }
         else return;
         if ((s.acc.pcoin || 0) < cost) return send(ws, { t: 'err', text: `내 코인이 ${cost - (s.acc.pcoin || 0)} 모자라요` });
         addPcoin(s, -cost, label);
@@ -1295,11 +1312,11 @@ wss.on('connection', (ws) => {
         const rows = []; for (const [tok, a] of Object.entries(state.accounts)) { if (!a) continue; const v = (a.contrib || {})[n.id] || 0, mem = n.members.includes(tok); if (v > 0 || mem) rows.push({ name: a.name, v, me: tok === s.token, mem }); }
         rows.sort((p, q) => q.v - p.v || (p.name < q.name ? -1 : 1)); send(ws, { t: 'contribList', nid: n.id, rows }); break;
       }
-      case 'craft': { // 작업대: 내 가방 재료로 도구·횃불·가구 만들기 (하늘 상점가 작업대, 또는 우리 제작소 안)
+      case 'craft': { // 작업대: 내 가방 재료로 도구·횃불·가구 만들기 (광장 대장간·건축 상점 작업대, 또는 우리 제작소 안)
         const R = MPRules.RECIPE_BY[String(m.id || '')], cnt = Math.max(1, Math.min(20, m.n | 0)); if (!R) return;
-        const n = world.nationOfPlayer(s.token), inSto = !!n && s.scene === 'inside' && s.room === 'sto' + n.id, here = (s.scene === 'sky' && s.room === 'market') || inSto; // 제작대 = 하늘 상점가 · 우리 제작소 안 (12/10 밤 9: 저장소 밖 제작대 → 안으로)
+        const n = world.nationOfPlayer(s.token), inSto = !!n && s.scene === 'inside' && s.room === 'sto' + n.id, here = inSto || inTown(s, ['frg', 'bld']); // 제작대 = 광장 대장간·건축 상점 · 우리 제작소 안 (12/10 밤 9: 저장소 밖 제작대 → 안으로)
         const ADMC = !!s.acc.admin;
-        if (!here && !ADMC && R.cat !== 'tool') return send(ws, { t: 'err', text: '빛 · 가구 = 작업대 앞에서 (하늘 상점가 · 우리 제작소 안) · 도구 = 어디서나' }); // 도구·나뭇가지·풀실은 어디서나 (가방 → 🔨 만들기)
+        if (!here && !ADMC && R.cat !== 'tool') return send(ws, { t: 'err', text: '빛 · 가구 = 작업대 앞에서 (광장 대장간·건축 상점 · 우리 제작소 안) · 도구 = 어디서나' }); // 도구·나뭇가지·풀실은 어디서나 (가방 → 🔨 만들기)
         if (R.cat === 'build' && !n) return send(ws, { t: 'err', text: '건축 자재는 나라가 있어야 만들어요' });
         if (R.cat === 'build' && !ADMC && !inSto) return send(ws, { t: 'err', text: '건축 자재 = 우리 제작소 안 제작대 (저장소 문 → 들어가기)' });
         const k2 = R.tool || R.cat === 'magic' ? 1 : cnt; const inv = ensureInv(s.acc), have = (k) => MPRules.invCount(inv, k), outId = R.tool ? (MPRules.TOOL_ITEMS[R.id] ? R.id : MPRules.OLD_TOOL[R.tool] || 't_' + R.tool) : R.out || R.id;
@@ -1394,16 +1411,16 @@ wss.on('connection', (ws) => {
         break;
       }
       case 'buyHat': { // 꾸미기 상점: 개인 지갑으로 머리 장식
-        if (!((s.scene === 'sky' && s.room === 'market') || (s.scene === 'inside' && shopK(s.room) >= 0))) return; // 하늘 장터 또는 땅의 꾸미기 가게 안 (12/10: 가게 안에서 못 사던 것 고침)
+        if (!(s.scene === 'inside' && shopK(s.room) >= 0)) return; // 광장 꾸미기 가게 안 (12/10 하늘 장터 없앰)
         const id = String(m.id || ''), price = MPRules.HAT_PRICE[id]; if (!price) return;
         s.acc.hats = s.acc.hats || {}; if (s.acc.hats[id]) return send(ws, { t: 'err', text: '이미 가지고 있어요' });
         if ((s.acc.pcoin || 0) < price) return send(ws, { t: 'err', text: `내 코인이 ${price - (s.acc.pcoin || 0)} 모자라요` });
         s.acc.pcoin -= price; s.acc.hats[id] = 1; dirty = true;
         send(ws, { t: 'hats', hats: s.acc.hats, pcoin: s.acc.pcoin, id }); break;
       }
-      case 'sell': { // 정원 천사에게 작물 팔기
+      case 'sell': { // 정원 천사 플로라에게 작물 팔기 (광장 물약제작소 안 · 12/10 하늘에서 옮김)
         const n = world.nationOfPlayer(s.token); if (!n) return;
-        if (s.scene !== 'sky' || s.room !== 'market') return;
+        if (!inTown(s, 'pot')) return send(ws, { t: 'err', text: '🌾 작물 팔기 = 광장 물약제작소 플로라에게' });
         const B = BUILD_BY[String(m.item || '')]; if (!B || B.cat !== 'crop') return;
         if (B.fish) { // 물고기: 내 가방에서 → 100% 내 코인
           const hv = MPRules.invCount(ensureInv(s.acc), B.id), cnt = Math.max(1, Math.min(hv, m.n | 0));
@@ -1424,11 +1441,18 @@ wss.on('connection', (ws) => {
         break;
       }
       case 'atk': { // 공격: 바라보는 방향 앞 네모 (멀리 쏘는 무기는 직선) · 서버가 판정
-        if (!NUM.pvp.on && s.scene !== 'dungeon') return; // 플레이어끼리 싸우기 꺼 둠 (던전 안은 언제나 켬)
-        if ((s.scene !== 'ground' && s.scene !== 'dungeon') || s.x == null || (s.deadUntil || 0) > now() || jailed(s.acc)) return;
+        const inTrn = s.scene === 'inside' && (nbK(s.room) || {}).k === 'trn'; // 훈련소 안: 허수아비만 맞음
+        if (!NUM.pvp.on && s.scene !== 'dungeon' && !inTrn) return; // 플레이어끼리 싸우기 꺼 둠 (던전 안은 언제나 켬)
+        if ((s.scene !== 'ground' && s.scene !== 'dungeon' && !inTrn) || s.x == null || (s.deadUntil || 0) > now() || jailed(s.acc)) return;
         const W2 = MPRules.WEAPONS[weaponOf(s)], lv = m.lv ? 1 : 0, cd = W2.cd * (lv ? 1.5 : 1);
         if (now() - (s.lastAtk || 0) < cd - 60) return; s.lastAtk = now(); s.invUntil = 0; s.atkW = weaponOf(s); s.atkLv = lv; { const hq = MPRules.heldSlot(ensureInv(s.acc)), JT = hq && MPRules.TOOL_ITEMS[hq.id]; s.atkName = JT && JT.w ? JT.wName || null : null; } // 때리면 무적 풀림
-        const D = [[0, 1], [0, -1], [-1, 0], [1, 0]][m.dir | 0] || [0, 1], cx = s.x, cy = s.y - 20, k = lv ? 1.3 : 1, roll = () => { const c = Math.random() < NUM.pvp.crit; const v = (W2.dmg[0] + Math.random() * (W2.dmg[1] - W2.dmg[0])) * (lv ? 1.8 : 1) * (c ? 1.8 : 1); return [Math.round(v), c]; };
+        const D = [[0, 1], [0, -1], [-1, 0], [1, 0]][m.dir | 0] || [0, 1], cx = s.x, cy = s.y - 20, k = lv ? 1.3 : 1, roll = () => { const c = Math.random() < NUM.pvp.crit; const v = (W2.dmg[0] + Math.random() * (W2.dmg[1] - W2.dmg[0])) * (lv ? 1.8 : 1) * (c ? 1.8 : 1) * atkMul(s); return [Math.round(v), c]; };
+        if (inTrn) { // 허수아비: 맞은 만큼 경험치 (한 대 TRN.xpHit · 하루 TRN.xpDay까지)
+          const hitsD = [], reach = (W2.proj ? Math.min(W2.range, 260) : W2.reach) * k, wide = W2.proj ? 36 : W2.wide * k;
+          MPRules.TRN_DUMMY.forEach(([tx, ty], i) => { const dx = (tx + 0.5) * 32 - cx, dy = (ty + 1) * 32 - 30 - cy, along = dx * D[0] + dy * D[1], side = Math.abs(dx * D[1] - dy * D[0]); if (along > -10 && along < reach + 14 && side < wide / 2 + 14) { const [d, c] = roll(); hitsD.push({ i, dmg: d, crit: c }); } });
+          let xp = 0; if (hitsD.length) { const day = gameDayKey(); if (!s.acc.trnDay || s.acc.trnDay.day !== day) s.acc.trnDay = { day, xp: 0 }; const want = Math.min(hitsD.length * MPRules.TRN.xpHit, MPRules.TRN.xpDay - s.acc.trnDay.xp); if (want > 0) { xp = addXp(s.acc, want, false); s.acc.trnDay.xp += want; } stat(s.acc, 'dummyHits', hitsD.length); }
+          areaSend(s, { t: 'fx', a: s.id, w: weaponOf(s), dir: m.dir | 0, lv, x: Math.round(s.x), y: Math.round(s.y), hits: [] }); areaSend(s, { t: 'dmy', a: s.id, hits: hitsD });
+          if (hitsD.length) send(ws, { t: 'dmyXp', xp, left: Math.max(0, MPRules.TRN.xpDay - s.acc.trnDay.xp) }); break; }
         const hits = [], targets = [...online.values()].filter((o) => canHurt(s, o));
         if (!W2.proj) {
           const reach = W2.reach * k, wide = W2.wide * k;
@@ -1605,6 +1629,36 @@ wss.on('connection', (ws) => {
         for (const [k, v] of Object.entries(cost)) n[k] = (n[k] || 0) - v;
         palPlace(n, x, y, lv); sendViews([n.id]); notifyNation(n.id, lv === 1 ? `🏰 ${s.acc.name} 왕이 왕궁을 지었어요! (Lv1 · 20×20)` : `🏰 왕궁이 Lv${lv}로 커졌어요! (${PAL.of(lv).w}×${PAL.of(lv).h})`);
         return send(ws, { t: 'ok', text: lv === 1 ? `🏰 왕궁 Lv1 완성 · 둘레 28×28 = 예약 땅 (설치 ✋)${small ? ' · 둘레에 물·산이 있어 커지기는 어려울 수 있어요' : ''}` : `🏰 왕궁 Lv${lv} 완성` });
+      }
+      case 'enh': { // 대장간 모루: 내 강화 단계 +1 (직업을 바꿔도 그대로) · 실패해도 안 내려감 · 재료 = 내 가방
+        if (!inTown(s, 'frg')) return send(ws, { t: 'err', text: '⚒ 대장간 모루에서 해요' });
+        const E = MPRules.ENH, lv = s.acc.enh | 0; if (lv >= E.max) return send(ws, { t: 'err', text: `이미 +${E.max} (가장 셈)` });
+        if (now() - (s.lastEnh || 0) < 600) return; s.lastEnh = now();
+        const cost = E.cost(lv), inv = ensureInv(s.acc), lack = Object.entries(cost).filter(([id, v]) => MPRules.invCount(inv, id) < v).map(([id, v]) => `${MPRules.MATS[id].name} ${v - MPRules.invCount(inv, id)}`);
+        if (lack.length) return send(ws, { t: 'err', text: `재료가 모자라요: ${lack.join(' · ')}` });
+        for (const [id, v] of Object.entries(cost)) MPRules.invTake(inv, id, v);
+        const ok = Math.random() < E.rate[lv]; if (ok) s.acc.enh = lv + 1; stat(s.acc, 'enhTry'); if (ok) statMax(s.acc, 'enhMax', s.acc.enh); dirty = true; sendInv(s);
+        return send(ws, { t: 'enh', lv: s.acc.enh | 0, ok, text: ok ? `⚒ 강화 성공! +${s.acc.enh} (공격 ×${MPRules.enhMul(s.acc.enh).toFixed(2)})` : `💥 강화 실패… +${lv} 그대로 (재료만 사라짐)` });
+      }
+      case 'brew': { // 물약제작소 가마솥: 재료 → 물약 (한 번에 1~10개) · 재료 = 내 가방
+        if (!inTown(s, 'pot')) return send(ws, { t: 'err', text: '⚗ 물약제작소 가마솥에서 해요' });
+        const id = String(m.id || ''), P = Object.prototype.hasOwnProperty.call(MPRules.POTIONS, id) ? MPRules.POTIONS[id] : null; if (!P) return;
+        const cnt = Math.max(1, Math.min(10, m.n | 0)), inv = ensureInv(s.acc);
+        const lack = Object.entries(P.mats).filter(([mid, v]) => MPRules.invCount(inv, mid) < v * cnt).map(([mid, v]) => `${MPRules.MATS[mid].name} ${v * cnt - MPRules.invCount(inv, mid)}`);
+        if (lack.length) return send(ws, { t: 'err', text: `재료가 모자라요: ${lack.join(' · ')}` });
+        for (const [mid, v] of Object.entries(P.mats)) MPRules.invTake(inv, mid, v * cnt);
+        const got = give(s, id, cnt); stat(s.acc, 'brew', cnt); dirty = true; sendInv(s);
+        return send(ws, { t: 'ok', text: `⚗ ${P.name} ${got}개 완성 · 도구칸에 놓고 R = 마시기` });
+      }
+      case 'drink': { // 손에 든 물약 마시기 (R)
+        if (s.x == null || (s.deadUntil || 0) > now()) return; const inv = ensureInv(s.acc), hq = MPRules.heldSlot(inv), id = hq && hq.id, P = id && Object.prototype.hasOwnProperty.call(MPRules.POTIONS, id) ? MPRules.POTIONS[id] : null;
+        if (!P) return; if (now() - (s.lastDrink || 0) < 800) return; s.lastDrink = now();
+        if (P.hp && (s.acc.hp ?? NUM.pvp.hp) >= NUM.pvp.hp) return send(ws, { t: 'err', text: '체력이 꽉 차 있어요' });
+        if (!MPRules.invTake(inv, id, 1)) return; const out = { t: 'drank', id, text: `🧪 ${P.name} · ${P.desc}` };
+        if (P.hp) { s.acc.hp = Math.min(NUM.pvp.hp, (s.acc.hp ?? NUM.pvp.hp) + P.hp); send(ws, { t: 'hp', id: s.id, hp: s.acc.hp }); areaSend(s, { t: 'hp', id: s.id, hp: s.acc.hp }); }
+        if (P.mp) { const mn = Math.min(MPRules.MANA.max, (s.acc.mana ?? MPRules.MANA.max) + (now() - (s.acc.manaAt || 0)) / 1000 * MPRules.MANA.rate); s.acc.mana = Math.min(MPRules.MANA.max, mn + P.mp); s.acc.manaAt = now(); out.mana = s.acc.mana; }
+        if (P.buff) { s.acc.buff = Object.assign({}, s.acc.buff, { [P.buff]: now() + P.sec * 1000 }); out.buff = P.buff; out.ms = P.sec * 1000; out.mul = P.mul; }
+        stat(s.acc, 'drink'); dirty = true; sendInv(s); return send(ws, out);
       }
       case 'moveB': { // 설치 모드: 우리 저장소·우리 땅 금광 옮기기
         const n = world.nationOfPlayer(s.token); if (!n) return;

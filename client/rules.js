@@ -1264,5 +1264,75 @@
   // ---- 왕궁 (나라마다 1개 · 수도 땅 안). 겉 20×20칸: 0 길 · 1 막힘 · 2 본관 문. 실내 18×13칸: 0 바닥 · 1 막힘 · D 나가는 문
   const PALACE_LV = { 1: { w: 20, h: 20, door: [9, 6], gate: [6, 13], grid: '1111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111100111111110011111101001112211100101111000100000000100011110000000000000000111101110000000011101111011100000000111011110111000110001110111100000001100000001111000000000000000011111100111001110011111111111110011111111111111111100111111111111111111001111111111111111110011111111100000000000000000000' }, 2: { w: 24, h: 24, door: [11, 7], gate: [8, 15], grid: '111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111011111111110111111110000011111111110000011110100011112211110001011110000100000000001000011110000000000000000000011110111000000000000111011110111000000000000111011110111000000000000111011110000000011110000000011110111000011110000111011110111000000000000111011110111000000000000111011110000000100001000000011111100001110011100001111111111111110011111111111111111111110011111111111111111111110011111111111111111111110011111111111000000000000000000000000' }, 3: { w: 28, h: 28, door: [13, 8], gate: [10, 17], grid: '1111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111110110111111111111011011111100000011111111111100000011110000001111111111110000001111010000111112211111000010111100000100000000000010000011110000000000000000000000001111011100000000000000001110111101110000000000000000111011110111000000000000000011101111110000000000000000000011111101110000000000000000111011110111000000111100000011101111011100000011110000001110111100000000000000000000000011110000000000000000000000001111000000000000000000000000111101000000010000100000001011111100000011100111000000111111111111111110011111111111111111111111111001111111111111111111111111100111111111111111111111111110011111111111110000000000000000000000000000' } }; // 왕궁 Lv1·2·3 (20·24·28칸, tools/sprites/palace/compose_palace_lv.py): 0 길 · 1 막힘 · 2 본관 문 · gate = 정문 앞 비울 칸 x 범위
   const PALACE = { LV: PALACE_LV, of: (lv) => PALACE_LV[lv] || PALACE_LV[1], w: 20, h: 20, door: PALACE_LV[1].door, grid: PALACE_LV[1].grid, inW: 18, inH: 13, inGrid: '11111111111111111111111111111111111111111111111111111111100100110010010110000000000000000110000000000000000111110100000010000111110000000000010110000000000000000110000100000010000111000000000000001111000000000000001111111111DD11111111', enter: [9, 11] };
-  return { PALACE, DG, DG_RARE, DG_OPS, DG_SYM_NAME, steleCount, dgSeed, dungeonMaze, dgCell, dgYellow, formulaEval, formulaDamage, Z, isMonZone, ZONE_NAME, get MINE_ORE_MON() { return NUM.mineOreMon; }, get MINE_ORE() { return NUM.mineOre; }, get MINE_REST() { return NUM.mineRestSec * 1000; }, TUNE_NUM, pctText, LEVEL, xpTotal, levelOf, lvInfo, XP, XP_LIFE, XP_NAME, CONTRIB, CONTRIB_TEXT, BITS, BIT_MIN, groundBit, bitGone, INV, TOOL_ITEMS, OLD_TOOL, isTool, stackMax, newInv, normInv, invCount, invCounts, invRoom, invAdd, slotsAdd, invTake, invTakeMany, slotMove, slotSort, heldSlot, heldTool, invFromOld, MAGIC_COMBAT, MAGIC_PFX, MAGIC_PAL, GARDEN, LIGHT_OF, FISH_W0, applyTune, magicCost, fishOdds, applyRecipes, normGrid, lastRegen, stillPicked, SDK, GRID_KEY, BUILD_RECIPE, matchGrid, gridKey, STATS, statsOf, MANA, MAGIC, MAGIC_BASE, MAGIC_HIDDEN, MAGIC_EL, MAGIC_TIER, magicEl, stoneKey, stoneName, hiddenOpen, magicPre, canLearn, RECIPES, RECIPE_BY, MATS, MAT_NAME, costOf, costText, plantKind, STORY, WEAPONS, JOBS, JOB_LV, OLD_JOB, isJob, jobKey, FISH_HOT, fishHot, fishHotBlock, jobStage, jobLabel, jobFirstTitle, jobTitles, jobCond, jobStatOf, fishDexPct, jobMpMul, isBound, HAT_PRICE, TOOLS, weatherOf, FISH, COLORS, CROPS, BUILD, BUILD_BY, THEMES, normItems, tileItem, World, NUM, RACES, FRONTS, notorietyTier, notorietyBadge, frontName, terrName, nameAll, genSudoku, checkSudoku, genSlide, checkSlide, slideNext, minPerFront, okMin, portalSpot, teamColor, emptyState, sameAnswer, hash, treeKind, roadCells, makeTerrace, TERRACE_BOX, storageSpot, mineSpot, T };
+  // ---- 중립 마을 건물 (12/10 · 선생님: "하늘 상점 모인 거 없애고 중립 영역에 상점을 다 건물로 · 건물은 중립 영역에")
+  // 광장(스폰)마다 한 줄 거리: 훈련소 · 대장간 · 꾸미기 가게 · 물약제작소 · 건축 상점 (문은 다 아래 = 거리 쪽) · 누구나 들어감 (중립 = 싸움 ✋, 훈련소 허수아비만)
+  // 바깥 = 선생님이 직접 그린 그림 (tools/sprites/nbld/cut_user_bld.py) · w×h = 못 지나가는 바닥 칸 · top = 그림이 바닥 칸 위로 솟은 칸 · door = 아래 줄 문 칸 (두 칸이면 그 사이가 문 가운데 · 문 앞 = 바로 아래)
+  // 실내 크기는 그림(tools/sprites/nbld/compose_nbld.py)과 같음 · 방 이름 = '<k><광장 번호>' (제작소만 '<sto><나라>')
+  const NBLD = {
+    frg: { name: '대장간', icon: '⚒️', w: 8, h: 4, top: 9, door: [2, 3], does: '모루 = 내 도구 강화 (+1 ~ +10 · 공격 +8%씩) · 대장장이 볼트' },
+    pot: { name: '물약제작소', icon: '⚗️', w: 10, h: 5, top: 3, door: [6, 7], does: '가마솥 = 물약 만들기 (회복·마나·신속·힘) · 정원 천사 플로라' },
+    trn: { name: '훈련소', icon: '🎯', w: 13, h: 6, top: 7, door: [2, 3], does: '허수아비 때리기 = 경험치 (하루 한도)' },
+    bld: { name: '건축 상점', icon: '🧱', w: 8, h: 4, top: 6, door: [5, 6], does: '건축 천사 아라엘 · 바닥·방벽·덫' },
+  };
+  const TOWN_SHOP = { w: 7, h: 3, top: 4, door: [2, 2] }; // 꾸미기 가게 (방 'shop<광장>')
+  // 놓는 차례: 꾸미기 가게는 광장 위 가운데 · 나머지는 광장에서 걸어서 가까운 빈 땅부터 (광장 윗줄 거리면 덤) → 서버·화면 같은 함수 = 같은 자리
+  const TOWN_ORDER = ['shop', 'frg', 'pot', 'trn', 'bld'];
+  function townLayout(sx, sy, ok, walk) { // ok(x, y) = 지을 수 있는 땅 (걸을 수 있음 · 중립 · 흙길 아님) · walk(x, y) = 걸을 수 있는 땅 (흙길 포함)
+    walk = walk || ok;
+    const out = [], taken = [], RX = 46, RY = 30, BW = RX * 2 + 1, BH = RY * 2 + 1;
+    const geo = (k) => (k === 'shop' ? TOWN_SHOP : NBLD[k]);
+    const hit = (a, b) => a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3];
+    const PLAZA = [sx - 8, sy - 2, sx + 9, sy + 5]; // 광장 17×7칸 (꾸미는 바닥)
+    const solid = new Uint8Array(BW * BH); // 이미 지은 건물 바닥
+    const inB = (x, y) => Math.abs(x - sx) <= RX && Math.abs(y - sy) <= RY;
+    const bi = (x, y) => (y - sy + RY) * BW + (x - sx + RX);
+    const dist = new Int16Array(BW * BH);
+    const flood = () => { dist.fill(-1); const q = []; // 광장에서 걸어서 몇 칸
+      for (let y = PLAZA[1]; y < PLAZA[3]; y++) for (let x = PLAZA[0]; x < PLAZA[2]; x++) if (walk(x, y)) { dist[bi(x, y)] = 0; q.push(x, y); }
+      for (let h = 0; h < q.length; h += 2) { const x = q[h], y = q[h + 1], d = dist[bi(x, y)];
+        for (const [nx, ny] of [[x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]]) { if (!inB(nx, ny)) continue; const j = bi(nx, ny); if (dist[j] >= 0 || solid[j] || !walk(nx, ny)) continue; dist[j] = d + 1; q.push(nx, ny); } } };
+    const fits = (D, x0, yb) => { const y0 = yb - D.h + 1;
+      if (!inB(x0 - 1, y0 - D.top) || !inB(x0 + D.w, yb + 2)) return false;
+      if (hit([x0, y0 - D.top, x0 + D.w, yb + 1], PLAZA)) return false; // 광장 위엔 안 지음 (문 앞은 광장이어도 됨)
+      const R = [x0 - 1, y0 - D.top, x0 + D.w + 1, yb + 3]; for (const r of taken) if (hit(R, r)) return false; // 다른 건물(지붕 그림·둘레·문 앞까지)과 안 겹침
+      for (let y = y0; y <= yb; y++) for (let x = x0; x < x0 + D.w; x++) if (!ok(x, y)) return false; // 바닥 = 중립 빈 땅
+      for (let x = x0 + D.door[0] - 1; x <= x0 + D.door[1] + 1; x++) for (let y = yb + 1; y <= yb + 2; y++) if (!walk(x, y) || solid[bi(x, y)]) return false; // 문 앞 2줄 = 걸을 수 있음
+      return true; };
+    const place = (k, x0, yb) => { const D = geo(k), y0 = yb - D.h + 1;
+      out.push({ k, x: x0, y: y0, w: D.w, h: D.h, door: D.door, dx: x0 + (D.door[0] + D.door[1] + 1) / 2, dy: yb + 1 }); // dx·dy = 문 앞 (칸 · dx는 가운데 x)
+      taken.push([x0 - 1, y0 - D.top, x0 + D.w + 1, yb + 3]);
+      for (let y = y0; y <= yb; y++) for (let x = x0; x < x0 + D.w; x++) solid[bi(x, y)] = 1; };
+    for (const k of TOWN_ORDER) { const D = geo(k);
+      if (k === 'shop' && fits(D, sx - 2, sy - 3)) { place(k, sx - 2, sy - 3); continue; }
+      flood(); let best = null, bd = 1e9;
+      for (let yb = sy - RY + D.h + D.top; yb <= sy + RY - 3; yb++) for (let x0 = sx - RX + 1; x0 <= sx + RX - D.w; x0++) {
+        const fx = x0 + D.door[0], d0 = dist[bi(fx, yb + 1)], d1 = dist[bi(x0 + D.door[1], yb + 1)];
+        if (d0 < 0 && d1 < 0) continue; // 광장에서 못 걸어감
+        const d = Math.max(d0, d1) + (yb === sy - 3 ? -4 : 0) + Math.abs(yb - (sy - 3)) * 0.35; // 걸어서 가깝게 · 광장 윗줄 거리면 덤
+        if (d < bd && fits(D, x0, yb)) { bd = d; best = [x0, yb]; } }
+      if (best) place(k, best[0], best[1]); }
+    return out;
+  }
+  // 서버·화면이 똑같이 쓰는 땅 판정 (원래 지형만 봄 → 같은 자리): walk = 평지 풀·숲·모래 (고원·절벽 아님) · ok = 그중 중립 + 흙길 아님
+  function townFns(tileAt, zoneAt, ter, road, W, H) {
+    const walk = (x, y) => { if (x < 1 || y < 1 || x >= W - 1 || y >= H - 1) return false; const t = tileAt(x, y); return (t === T.GRASS || t === T.FOREST || t === T.SAND) && !ter.hgt(x, y) && !ter.wallRow(x, y); };
+    const ok = (x, y) => walk(x, y) && zoneAt(x, y) === 1 && !road.has(y * W + x);
+    return { ok, walk };
+  }
+  function townAll(spawns, fns) { return (spawns || []).map(([sx, sy]) => townLayout(sx, sy, fns.ok, fns.walk)); } // [광장 번호] = 건물 목록
+  const NBLD_IN = { sto: [28, 18], frg: [22, 20], pot: [20, 20], trn: [28, 20], bld: [20, 16] }; // 실내 칸 수 (가로·세로)
+  const TRN_DUMMY = [[4, 7], [7, 6], [10, 7], [5, 12], [9, 12], [17, 7], [20, 6], [23, 7], [18, 12], [22, 12]]; // 훈련소 허수아비 칸
+  // 강화 (대장간 모루): 사람마다 1개 (직업을 바꿔도 그대로) · 실패해도 내려가지 않고 재료만 사라짐 · lv = 지금 강화 단계 → 다음 단계 비용
+  const ENH = { max: 10, rate: [1, 1, 1, 0.9, 0.8, 0.7, 0.6, 0.5, 0.4, 0.3], dmg: 0.08, cost: (lv) => Object.assign({ m_ore: 1 + lv, m_stone: 3 + lv * 2 }, lv >= 5 ? { m_hide: lv - 4 } : {}) };
+  const enhMul = (lv) => 1 + ENH.dmg * Math.max(0, Math.min(ENH.max, lv | 0));
+  // 물약 (물약제작소 가마솥 · 가방 칸 아이템) · 도구칸에 들고 R = 마시기
+  const POTIONS = {
+    p_heal: { name: '회복 물약', mats: { m_flower: 2, m_fiber: 1 }, hp: 40, desc: '체력 +40' },
+    p_mana: { name: '마나 물약', mats: { m_flower: 2, m_thread: 1 }, mp: 50, desc: '마나 +50' },
+    p_swift: { name: '신속 물약', mats: { m_fiber: 3, m_flower: 1 }, buff: 'swift', sec: 60, mul: 1.2, desc: '60초 동안 걸음 ×1.2' },
+    p_power: { name: '힘 물약', mats: { m_hide: 1, m_flower: 2 }, buff: 'power', sec: 90, mul: 1.15, desc: '90초 동안 공격 ×1.15' },
+  };
+  for (const [id, P] of Object.entries(POTIONS)) MATS[id] = { name: P.name, potion: true };
+  const TRN = { xpHit: 2, xpDay: 300 }; // 허수아비 한 대 = 경험치 2 · 하루 300까지
+  return { NBLD, NBLD_IN, TOWN_SHOP, TOWN_ORDER, townLayout, townFns, townAll, TRN_DUMMY, ENH, enhMul, POTIONS, TRN, PALACE, DG, DG_RARE, DG_OPS, DG_SYM_NAME, steleCount, dgSeed, dungeonMaze, dgCell, dgYellow, formulaEval, formulaDamage, Z, isMonZone, ZONE_NAME, get MINE_ORE_MON() { return NUM.mineOreMon; }, get MINE_ORE() { return NUM.mineOre; }, get MINE_REST() { return NUM.mineRestSec * 1000; }, TUNE_NUM, pctText, LEVEL, xpTotal, levelOf, lvInfo, XP, XP_LIFE, XP_NAME, CONTRIB, CONTRIB_TEXT, BITS, BIT_MIN, groundBit, bitGone, INV, TOOL_ITEMS, OLD_TOOL, isTool, stackMax, newInv, normInv, invCount, invCounts, invRoom, invAdd, slotsAdd, invTake, invTakeMany, slotMove, slotSort, heldSlot, heldTool, invFromOld, MAGIC_COMBAT, MAGIC_PFX, MAGIC_PAL, GARDEN, LIGHT_OF, FISH_W0, applyTune, magicCost, fishOdds, applyRecipes, normGrid, lastRegen, stillPicked, SDK, GRID_KEY, BUILD_RECIPE, matchGrid, gridKey, STATS, statsOf, MANA, MAGIC, MAGIC_BASE, MAGIC_HIDDEN, MAGIC_EL, MAGIC_TIER, magicEl, stoneKey, stoneName, hiddenOpen, magicPre, canLearn, RECIPES, RECIPE_BY, MATS, MAT_NAME, costOf, costText, plantKind, STORY, WEAPONS, JOBS, JOB_LV, OLD_JOB, isJob, jobKey, FISH_HOT, fishHot, fishHotBlock, jobStage, jobLabel, jobFirstTitle, jobTitles, jobCond, jobStatOf, fishDexPct, jobMpMul, isBound, HAT_PRICE, TOOLS, weatherOf, FISH, COLORS, CROPS, BUILD, BUILD_BY, THEMES, normItems, tileItem, World, NUM, RACES, FRONTS, notorietyTier, notorietyBadge, frontName, terrName, nameAll, genSudoku, checkSudoku, genSlide, checkSlide, slideNext, minPerFront, okMin, portalSpot, teamColor, emptyState, sameAnswer, hash, treeKind, roadCells, makeTerrace, TERRACE_BOX, storageSpot, mineSpot, T };
 });
