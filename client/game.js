@@ -2116,7 +2116,11 @@
     g.fillStyle = 'rgba(0,0,0,0.18)'; ell(g, x, y, w * 0.32, 3);
     const pv = g.imageSmoothingEnabled; g.imageSmoothingEnabled = false; g.save(); g.translate(Math.round(x), Math.round(y - bob)); if (dir > 0) g.scale(-1, 1); g.drawImage(im, -Math.round(w / 2), -h, w, h); g.restore(); g.imageSmoothingEnabled = pv; // 동물 그림은 왼쪽을 보고 있어서 오른쪽으로 갈 때 뒤집음
   }
-  let WEATHER = 'clear', lastAct = null, FISHPOP = null, MY_TOOLS = {}, MY_CAN = 10, MY_PCOIN = 0, MY_HATS = {}, MY_JOB = null;
+  let WEATHER = 'clear', lastAct = null, FISHPOP = null, MY_TOOLS = {}, MY_CAN = 10, MY_PCOIN = 0, MY_HATS = {}, MY_JOB = null, MY_XP = 0, MY_XPLIFE = 0;
+  const myLv = () => MPRules.levelOf(MY_XP);
+  function paintXp() { const I = MPRules.lvInfo(MY_XP); $('lvTxt').textContent = 'Lv ' + I.lv; $('xpFill').style.width = (I.max ? 100 : (I.cur / Math.max(1, I.need)) * 100).toFixed(1) + '%'; $('xpTxt').textContent = I.max ? 'MAX' : `${I.cur} / ${I.need}`;
+    $('xpRow').title = `레벨 · 직업 (L) · 경험치 ${I.xp} · 오늘 생활 경험치 ${MY_XPLIFE}/${MPRules.NUM.xpLifeCap}`; }
+  function levelUpFx(lv) { const el = $('lvUp'); $('lvUpN').textContent = 'Lv ' + lv; el.hidden = true; void el.offsetWidth; el.hidden = false; placeFloat(); clearTimeout(levelUpFx.tm); levelUpFx.tm = setTimeout(() => { el.hidden = true; }, 2400); SND.play('chargeFull'); }
   const jobIcon = (j) => (j && MPRules.JOBS[j] ? MPRules.JOBS[j].icon + ' ' : '');
   const TOOL_HINT = (k) => `${MPRules.TOOLS[k].name} 필요 ➔ 가방 🔨 만들기 ➔ 손에 들기(F)`;
   // ------------------------------------------------------------ 동맹 계약서 (두 왕이 만나서 서명)
@@ -3531,9 +3535,10 @@
     return s.replace(/\s*E 꾹.*$/, '').replace(/\s+/g, ' ').trim();
   }
   function placeFloat() { // 머리 위 안내(빛나는 키)·든 물건 이름 자리
-    const pr = $('prompt'), ht = $('handTip'); if (pr.hidden && ht.hidden) return;
+    const pr = $('prompt'), ht = $('handTip'); if (pr.hidden && ht.hidden && $('lvUp').hidden) return;
     const cam = player.scene !== 'ground' ? skyCam : groundCam, cz = camZ(), sx = Math.round((player.x - cam.x) * cz), sy = Math.round((player.y - cam.y) * cz);
     if (!pr.hidden) { pr.style.setProperty('--px', sx + 'px'); pr.style.setProperty('--py', (sy - 74 * cz) + 'px'); }
+    { const lu = $('lvUp'); if (!lu.hidden) { lu.style.setProperty('--px', sx + 'px'); lu.style.setProperty('--py', (sy - 96 * cz) + 'px'); } }
     if (!ht.hidden) { ht.style.setProperty('--px', sx + 'px'); ht.style.setProperty('--py', (sy - (pr.hidden ? 74 : 118) * cz) + 'px'); }
   }
   let toastTimer = 0;
@@ -4128,6 +4133,7 @@
   function onNet(m) {
     switch (m.t) {
       case 'welcome': {
+        MY_XP = m.xp | 0; MY_XPLIFE = m.xpLife | 0; $('xpRow').hidden = false; document.body.classList.add('hasXp'); setTimeout(paintXp, 0);
         myId = m.id; netOn = true; store('mp2026.token', m.token); MY_ADMIN = !!m.admin; if (m.fog != null) setFog(m.fog); if (m.recipes) MPRules.applyRecipes(m.recipes); MPRules.applyTune(m.tune); window.MP_TUNE = m.tune; if (m.texts && window.MP_TX) MP_TX.set(m.texts); if (MY_ADMIN) setTimeout(() => toast('🛠 관리자 · 마법 · 도구 전부 · 제한 없음'), 1500);
         MY_SKILLS = m.skills || {}; MY_SLOTS = m.slots || [null, null]; setTimeout(renderSkillPad, 500); if (m.mana != null) { MANA.v = m.mana; MANA.at = Date.now(); }
         BIT_AT.clear(); ROCK_AT.clear(); { const t0 = Date.now(); for (const [i, age] of m.bits || []) bitPicked(i, t0 - age, true); for (const [i, age] of m.rest || []) ROCK_AT.set(i, t0 - age); if ((m.bits || []).length) invalidateChunks(); }
@@ -4159,7 +4165,7 @@
         if (!r) { r = { x: null, y: null, tx: null, ty: null, dir: 1, moving: false, emote: null, emoteT: 0 }; remotes.set(q.id, r); }
         r.name = q.name; r.team = q.team; r.tag = teamColor(q.team);
         r.look = Object.assign({ seed: (q.id * 0.37) % 3 }, q.look, { red: q.red | 0 });
-        if (r.room !== q.room && r.x != null) r.snap = true; r.room = q.room || null; r.nid = q.nid; r.carry = q.carry; r.jailed = q.jailed; r.badge = q.badge || ''; r.king = !!q.king; r.job = q.job || null; r.weapon = q.weapon || null; r.side = q.side || null; r.teacher = !!q.teacher; r.held = q.held || null;
+        if (r.room !== q.room && r.x != null) r.snap = true; r.room = q.room || null; r.nid = q.nid; r.carry = q.carry; r.jailed = q.jailed; r.badge = q.badge || ''; r.king = !!q.king; r.job = q.job || null; r.weapon = q.weapon || null; r.side = q.side || null; r.teacher = !!q.teacher; r.held = q.held || null; r.lv = q.lv | 0;
         break;
       }
       case 'leave': remotes.delete(m.id); break;
@@ -4248,6 +4254,8 @@
       case 'tradeState': if (m.tid === TRADE.tid) { TRADE.offer = m.offer; TRADE.ready = m.ready; TRADE.go = m.go; renderTrade(); } break;
       case 'tradeDone': if (m.tid === TRADE.tid) { MY_PCOIN = m.pcoin | 0; MY_BAG = m.bag || {}; if (m.inv) MY_INV = m.inv; MY_HATS = m.hats || {}; MY_TOOLS = m.tools || {}; onInv(); if (player.look.hat && !MY_HATS[player.look.hat]) { player.look.hat = ''; saveLook(); } renderInv(); $('trade').hidden = true; TRADE.tid = null; toast('🤝 거래 완료!'); SND.play('coin'); } break;
       case 'tradeEnd': if (m.tid === TRADE.tid) { $('trade').hidden = true; TRADE.tid = null; toast(m.text); } break;
+      case 'xp': { MY_XP = m.xp | 0; MY_XPLIFE = m.life | 0; paintXp(); const r0 = $('xpRow'); r0.classList.add('gain'); clearTimeout(paintXp.tm); paintXp.tm = setTimeout(() => r0.classList.remove('gain'), 260);
+        if (m.up) { levelUpFx(m.up); toast(m.text || `⭐ 레벨 업! Lv${m.up}`); } break; }
       case 'job': MY_JOB = m.job || null; toast(m.text); SND.play('war'); break;
       case 'contract': openContract(m); break;
       case 'contractSig': contractSig(m); break;
@@ -5250,7 +5258,7 @@
         if (dl > 0) { const txt = `💫 기절 · 부활 중 ${Math.ceil(dl / 1000)}`; ctx.font = `700 13px ${PFONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; const w = ctx.measureText(txt).width + 14; ctx.fillStyle = 'rgba(43,35,64,0.85)'; ctx.fillRect(o.x - w / 2, o.y - 92, w, 20); ctx.fillStyle = '#ffd84d'; ctx.fillText(txt, o.x, o.y - 82);
           const k = 1 - dl / (MPRules.NUM.pvp.respawnSec * 1000); ctx.fillStyle = '#5a1a2a'; ctx.fillRect(o.x - w / 2, o.y - 72, w, 4); ctx.fillStyle = '#9fd3ff'; ctx.fillRect(o.x - w / 2, o.y - 72, w * Math.max(0, Math.min(1, k)), 4); } }
       if (o === player && DROWN.msg) { const deep = DROWN.msg[0] === '⚠'; ctx.font = `800 14px ${PFONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; const w = ctx.measureText(DROWN.msg).width + 18, yy = o.y - 84 + (deep ? Math.sin(performance.now() / 80) * 1.5 : 0); ctx.fillStyle = deep ? 'rgba(170,20,40,0.92)' : 'rgba(20,60,110,0.85)'; ctx.fillRect(o.x - w / 2, yy - 12, w, 24); ctx.fillStyle = '#fff'; ctx.fillText(DROWN.msg, o.x, yy + 1); } // 익사 경고
-      nameTag(ctx, o.x, o.y - 56, (SIDE_ICON[o === player ? MY_SIDE : o.side] || '') + jobIcon(o === player ? MY_JOB : o.job) + (o === player ? player.name : o.name) + ((o === player ? player.teacher : o.teacher) ? ' 선생님' : '') + (o.badge ? ' ' + o.badge : ''), o === player ? player.tag : o.tag); // 이름 옆 악명 (💀 / 체포왕 👮)
+      nameTag(ctx, o.x, o.y - 56, (ONLINE && (o === player || o.lv) ? `Lv${o === player ? myLv() : o.lv} ` : '') + (SIDE_ICON[o === player ? MY_SIDE : o.side] || '') + jobIcon(o === player ? MY_JOB : o.job) + (o === player ? player.name : o.name) + ((o === player ? player.teacher : o.teacher) ? ' 선생님' : '') + (o.badge ? ' ' + o.badge : ''), o === player ? player.tag : o.tag); // 이름 옆 악명 (💀 / 체포왕 👮)
       if (o.carry) { // 훔친 가방: 머리 옆에 큰 자루
         const b = Math.sin(performance.now() / 150) * 2, bx = o.x + 24, by = o.y - 40 + b;
         ctx.fillStyle = '#2b2340'; ctx.fillRect(bx - 12, by - 14, 24, 22); ctx.fillStyle = '#9a6a35'; ctx.fillRect(bx - 10, by - 12, 20, 18); ctx.fillStyle = '#c98c4a'; ctx.fillRect(bx - 10, by - 12, 20, 5);

@@ -496,7 +496,7 @@ function send(ws, obj) { if (ws.readyState === 1) ws.send(JSON.stringify(obj)); 
 function meta(s) {
   const n = world.nationOfPlayer(s.token);
   const inv0 = s.acc.inv, hq = inv0 && inv0.hand > 0 && inv0.h ? inv0.h[inv0.hand - 1] : null;
-  return { held: hq && MPRules.TOOL_ITEMS[hq.id] ? hq.id : null, id: s.id, name: s.acc.name, team: s.acc.team, look: s.acc.look, nid: n ? n.id : null, king: !!(n && n.king === s.token), job: s.acc.job || null, weapon: weaponOf(s), teacher: !!s.acc.teacher, room: s.scene === 'sky' ? s.room : null, side: s.acc.side || null, carry: !!s.acc.carry, red: s.acc.arrestStack | 0, jailed: jailed(s.acc), badge: MPRules.notorietyBadge(s.acc.notoriety | 0), bad: s.acc.notoriety | 0 };
+  return { held: hq && MPRules.TOOL_ITEMS[hq.id] ? hq.id : null, id: s.id, name: s.acc.name, team: s.acc.team, look: s.acc.look, nid: n ? n.id : null, king: !!(n && n.king === s.token), job: s.acc.job || null, lv: MPRules.levelOf(s.acc.xp | 0), weapon: weaponOf(s), teacher: !!s.acc.teacher, room: s.scene === 'sky' ? s.room : null, side: s.acc.side || null, carry: !!s.acc.carry, red: s.acc.arrestStack | 0, jailed: jailed(s.acc), badge: MPRules.notorietyBadge(s.acc.notoriety | 0), bad: s.acc.notoriety | 0 };
 }
 // 체포 횟수 (하루 단위), 감옥
 function arrestsToday(acc) { return acc.arrests && acc.arrests.day === gameDayKey() ? acc.arrests.n : 0; }
@@ -559,7 +559,14 @@ function nationFog(token) { // 나 + 같은 나라 사람들이 밝힌 곳을 �
   return out.toString('base64');
 }
 function sendNationFog(nid) { for (const o of online.values()) { const n = o.token && world.nationOfPlayer(o.token); if (n && n.id === nid) send(o.ws, { t: 'fogAll', fog: nationFog(o.token) }); } }
-function stat(acc, k, d = 1) { acc.stats = acc.stats || {}; acc.stats[k] = (acc.stats[k] || 0) + d; }
+function stat(acc, k, d = 1) { acc.stats = acc.stats || {}; acc.stats[k] = (acc.stats[k] || 0) + d; const x = MPRules.XP[k]; if (x && d > 0) addXp(acc, x * d, MPRules.XP_LIFE.has(k)); }
+// 경험치 (12/10): 관리자 배수(NUM.xpMul) · 생활은 하루 상한(NUM.xpLifeCap, 게임 날짜 기준). 레벨은 MPRules.levelOf(acc.xp). 접속한 사람에게는 아래 xpTick 이 보냄
+function addXp(acc, n, life) {
+  n = Math.round(n * (NUM.xpMul ?? 1)); if (!acc || !(n > 0)) return 0;
+  if (life) { const day = gameDayKey(); if (!acc.xpDay || acc.xpDay.day !== day) acc.xpDay = { day, life: 0 }; const left = Math.max(0, (NUM.xpLifeCap | 0) - acc.xpDay.life); n = Math.min(n, left); if (n <= 0) return 0; acc.xpDay.life += n; }
+  acc.xp = Math.max(0, acc.xp | 0) + n; dirty = true; return n;
+}
+const LV_MILESTONE = { 10: '🎓 Lv10! 직업을 고를 수 있어요 (L)', 20: '🎓 Lv20! 각성2 전직을 할 수 있어요 (L)', 40: '🎓 Lv40! 각성3 전직을 할 수 있어요 (L)' };
 function statMax(acc, k, v) { acc.stats = acc.stats || {}; if (v > (acc.stats[k] || 0)) acc.stats[k] = v; }
 // 기여도: 어느 나라를 위해 한 일 (나라를 옮겨도 예전 나라 점수는 그 나라 기록으로 남음) · cap: 하루 상한 이름 (게임 날짜 기준)
 function contrib(acc, nid, pts, cap) {
@@ -611,7 +618,7 @@ wss.on('connection', (ws) => {
       ensureInv(acc);
       if (!acc.rootGiven) { acc.rootGiven = 1; acc.skills = acc.skills || {}; if (Object.keys(acc.skills).length) acc.skills.root = 1; else MPRules.invAdd(acc.inv, 'ms_root_0', 1); dirty = true; } // 처음 마법석 1개 (이미 마법을 배운 사람은 마력 깨우기를 배운 걸로)
       send(ws, {
-        t: 'welcome', _d: markDay(acc), admin: !!acc.admin, chp: Object.fromEntries(Object.entries(world.s.chp || {}).map(([k, v]) => [k, Math.round(v)])), tune: state.tune, recipes: state.recipes, texts: state.texts, bgm: bgmMsg(), id: s.id, token, name: acc.name, nameSet: !!acc.nameSet, renamesLeft: NAME_CHANGES - (acc.renames || 0), pos: jailed(acc) ? jailPos(acc, token) : acc.x == null ? null : { x: acc.x, y: acc.y, scene: s.scene, room: s.room }, carry: acc.carry || null, red: acc.arrestStack | 0, jailUntil: jailed(acc) ? acc.jailUntil : 0,
+        t: 'welcome', _d: markDay(acc), xp: acc.xp | 0, xpLife: acc.xpDay && acc.xpDay.day === gameDayKey() ? acc.xpDay.life : 0, admin: !!acc.admin, chp: Object.fromEntries(Object.entries(world.s.chp || {}).map(([k, v]) => [k, Math.round(v)])), tune: state.tune, recipes: state.recipes, texts: state.texts, bgm: bgmMsg(), id: s.id, token, name: acc.name, nameSet: !!acc.nameSet, renamesLeft: NAME_CHANGES - (acc.renames || 0), pos: jailed(acc) ? jailPos(acc, token) : acc.x == null ? null : { x: acc.x, y: acc.y, scene: s.scene, room: s.room }, carry: acc.carry || null, red: acc.arrestStack | 0, jailUntil: jailed(acc) ? acc.jailUntil : 0,
         chat: nat ? (state.chats['nation:' + nat.id] || []).slice(-30) : [], emotes: EMOTES, wander: state.wander.map(({ token, ...r }) => r), board: boardPub(),
         view: nat ? world.view(nat.id, token) : null, fog: nationFog(token), owners: world.s.owner, nations: pubNations(), testMode: testMode(), foundingOpen: foundingOpen(), notice: state.notice || null,
         frags: fragList(), myFrags: myFrags(acc), side: acc.side || null, hp: acc.hp ?? NUM.pvp.hp, loot: [...LOOT.values()], picked: Object.entries(world.s.picked || {}).filter(([, t]) => MPRules.stillPicked(t, now())).map(([i]) => +i), bits: [...BIT_AT].filter(([, t]) => MPRules.bitGone(t, now())).map(([i, t]) => [i, now() - t]), rest: [...ROCK_AT].filter(([, t]) => now() - t < MPRules.MINE_REST).map(([i, t]) => [i, now() - t]), job: acc.job || null, tools: toolKinds(acc.inv), inv: acc.inv, can: acc.can ?? MPRules.GARDEN.canMax, skills: acc.skills || {}, slots: acc.slots || [null, null], mana: Math.min(MPRules.MANA.max, (acc.mana ?? MPRules.MANA.max) + (Date.now() - (acc.manaAt || 0)) / 1000 * MPRules.MANA.rate), pcoin: acc.pcoin || 0, hats: acc.hats || {}, bag: MPRules.invCounts(acc.inv), roomEdits: state.roomEdits, groundEdits: state.groundEdits, clock: clockMsg(), battles: world.publicBattles(), mines: world.s.mines, tiles: world.s.tiles, chopped: Object.keys(world.s.chopped).map(Number), dug: Object.keys(world.s.dug || {}).map(Number), weapons: acc.weapons || {}, weapon: acc.weapon || null, startDay: gameClock().day, traps: nat ? trapsOf(nat.id) : [], stun: Math.max(0, (acc.stunUntil || 0) - Date.now()),
@@ -759,7 +766,7 @@ wss.on('connection', (ws) => {
         const right = P.kind === 'sudoku' ? MPRules.checkSudoku(P.board, m.grid) : MPRules.checkSlide(P.board, m.moves);
         if (!right) return send(ws, { t: 'answer', id: P.id, correct: false, text: P.kind === 'sudoku' ? '아직 틀린 칸이 있어요' : '아직 다 맞추지 못했어요' });
         s.pending = s.acc.pending = null; dirty = true;
-        s.acc.stats = s.acc.stats || {}; s.acc.stats.puzzles = (s.acc.stats.puzzles || 0) + 1;
+        stat(s.acc, 'puzzles');
         if (P.mode === 'repair') { const own3 = world.ownerOf(P.terr); if (own3 !== n.id) return send(ws, { t: 'answer', id: P.id, correct: true, done: true, text: '정답! 그런데 이미 우리 땅이 아니에요' }); // 우리 수정 고치기
           stat(s.acc, 'repairs'); contrib(s.acc, n.id, MPRules.CONTRIB.repair);
           world.s.chp = world.s.chp || {}; const hp2 = Math.min(crystalMax(P.terr), crystalHp(P.terr) + NUM.crystal.repair); if (hp2 >= crystalMax(P.terr)) delete world.s.chp[P.terr]; else world.s.chp[P.terr] = hp2; dirty = true; sendChp(P.terr);
@@ -1642,6 +1649,12 @@ function landSnap() {
 }
 setTimeout(() => { logOwners(); landSnap(); }, 0);
 setInterval(() => { logOwners(); }, 5e3).unref();
+setInterval(() => {
+  for (const o of online.values()) { if (!o.acc) continue; const xp = o.acc.xp | 0; if (xp === o.xpSent) continue;
+    const lv = MPRules.levelOf(xp), was = o.lvSent ?? lv; o.xpSent = xp; o.lvSent = lv;
+    send(o.ws, { t: 'xp', xp, life: o.acc.xpDay && o.acc.xpDay.day === gameDayKey() ? o.acc.xpDay.life : 0, up: lv > was ? lv : 0, text: lv > was ? (LV_MILESTONE[[40, 20, 10].find((k) => was < k && lv >= k)] || '') : '' });
+    if (lv !== was) sendMeta(o); }
+}, 400);
 setInterval(() => { landSnap(); for (const o of online.values()) if (o.acc && o.x != null) stat(o.acc, 'playMin'); dirty = true;
   { const t = Date.now(), T = world.s.tiles; for (const k of Object.keys(T)) { const e = T[k]; if (e && e.k === 'hole' && t - (e.at || 0) > 30 * 60e3) { delete T[k]; sendTile(+k); } } } // 안 심은 구덩이는 30분 뒤 메워짐
 }, 60e3).unref(); // 플레이 시간 (분)
@@ -1954,7 +1967,7 @@ async function adminOp(m) {
     case 'rosterBan': { const r = (state.roster || {})[String(m.sid)]; if (!r) return { ok: false, err: '명단에 없어요' }; r.banned = !!m.ban; dirty = true; if (r.banned) rosterKick(r, '이 계정은 쓸 수 없어요'); return { ok: true }; }
     case 'rosterWipe': { // 진행 초기화: 개인 물건·직업·조각·위치 (나라 소속은 그대로)
       const r = (state.roster || {})[String(m.sid)]; const a = r && r.token && state.accounts[r.token]; if (!a) return { ok: false, err: '아직 로그인한 적이 없어요' };
-      Object.assign(a, { pcoin: 0, inv: null, hats: {}, job: null, frags: {}, side: null, hp: NUM.pvp.hp, notoriety: 0, arrestStack: 0, carry: null, jailUntil: 0, solved: [], x: null, y: null, scene: 'ground', room: null });
+      Object.assign(a, { pcoin: 0, inv: null, hats: {}, job: null, xp: 0, xpDay: null, frags: {}, side: null, hp: NUM.pvp.hp, notoriety: 0, arrestStack: 0, carry: null, jailUntil: 0, solved: [], x: null, y: null, scene: 'ground', room: null });
       dirty = true; rosterKick(r, '선생님이 진행 상황을 초기화했어요. 다시 로그인해 주세요'); r.lv = (r.lv | 0) + 1; return { ok: true };
     }
     case 'rosterDel': { const r = (state.roster || {})[String(m.sid)]; if (!r) return { ok: false }; rosterKick(r, '명단에서 빠졌어요'); delete state.roster[r.sid]; dirty = true; return { ok: true }; }
@@ -1962,7 +1975,7 @@ async function adminOp(m) {
     case 'boardList': return { ok: true, posts: (state.board || []).map(({ tok, ...r }) => ({ ...r, real: (state.accounts[tok] || {}).realName || '' })) };
     case 'boardDel': { state.board = (state.board || []).filter((q) => q.id !== (m.id | 0)); dirty = true; broadcastBoard(); return { ok: true }; }
     case 'players': { // 학생 목록 (직업 정하기용)
-      const list = Object.entries(state.accounts).filter(([, a]) => a.nameSet && a.name).map(([k, a]) => { const n = world.nationOfPlayer(k); return { name: a.name, real: a.realName || '', email: a.email || '', nation: n ? n.name : '', king: !!n && n.king === k, job: a.job || '', online: [...online.values()].some((o) => o.token === k), pcoin: a.pcoin || 0 }; }).sort((x, y) => (x.nation || '힣').localeCompare(y.nation || '힣') || x.name.localeCompare(y.name));
+      const list = Object.entries(state.accounts).filter(([, a]) => a.nameSet && a.name).map(([k, a]) => { const n = world.nationOfPlayer(k); return { name: a.name, real: a.realName || '', email: a.email || '', nation: n ? n.name : '', king: !!n && n.king === k, job: a.job || '', lv: MPRules.levelOf(a.xp | 0), xp: a.xp | 0, online: [...online.values()].some((o) => o.token === k), pcoin: a.pcoin || 0 }; }).sort((x, y) => (x.nation || '힣').localeCompare(y.nation || '힣') || x.name.localeCompare(y.name));
       return { ok: true, players: list };
     }
     case 'renamePlayer': { // 12/10 선생님이 학생 닉네임 바꾸기 (나쁜 이름 고치기 · 바꾸기 횟수와 상관없음)
@@ -2020,6 +2033,11 @@ async function adminOp(m) {
       if (o) { placeAt(o, pos); send(o.ws, { t: 'released', text: '🛟 선생님이 ' + (cap ? '우리 수도로' : '광장으로') + ' 데려다줬어요' }); } else { Object.assign(acc, { x: pos.x, y: pos.y, scene: pos.scene, room: pos.room }); dirty = true; }
       console.log(`[관리자] 구조: ${acc.name} → ${cap ? '수도' : '광장'}`);
       return { ok: true, where: cap ? '수도로 보냄' : '광장으로 보냄', online: !!o };
+    }
+    case 'xpGive': { // 12/10 경험치 더하기·빼기 (n) 또는 레벨 정하기 (lv)
+      const ent = Object.entries(state.accounts).find(([, a]) => a.name === String(m.name || '')); if (!ent) return { ok: false, err: '그 학생이 없어요' };
+      const a = ent[1]; if (m.lv != null) a.xp = MPRules.xpTotal(Math.max(1, Math.min(MPRules.LEVEL.max, m.lv | 0))); else a.xp = Math.max(0, (a.xp | 0) + (m.n | 0));
+      dirty = true; return { ok: true, xp: a.xp, lv: MPRules.levelOf(a.xp) };
     }
     case 'setJob': { // 전직 (관리자)
       const ent = Object.entries(state.accounts).find(([, a]) => a.name === String(m.name || '')); if (!ent) return { ok: false, err: '그 학생이 없어요' };
@@ -2143,7 +2161,7 @@ async function adminOp(m) {
       state.chats = {}; state.wander = []; state.board = []; state.lastResolved = null; state.notice = null; state.lastClockKey = null;
       if (m.coupons) state.coupons = {};
       for (const a of Object.values(state.accounts)) { a.solved = []; a.carry = null; a.arrests = null; a.jailUntil = 0; a.stunUntil = 0; a.mined = null; a.stoleAt = null; if (m.positions) { a.x = null; a.y = null; a.scene = 'ground'; a.room = null; } }
-      for (const a of Object.values(state.accounts)) { a.hp = NUM.pvp.hp; a.frags = {}; a.side = null; a.notoriety = 0; a.arrestStack = 0; if (m.personal) { a.pcoin = 0; a.inv = MPRules.newInv(); INV_OK.add(a.inv); delete a.bag; delete a.tools; a.hats = {}; a.job = null; } }
+      for (const a of Object.values(state.accounts)) { a.hp = NUM.pvp.hp; a.frags = {}; a.side = null; a.notoriety = 0; a.arrestStack = 0; if (m.personal) { a.pcoin = 0; a.inv = MPRules.newInv(); INV_OK.add(a.inv); delete a.bag; delete a.tools; a.hats = {}; a.job = null; a.xp = 0; a.xpDay = null; } }
       state.story = { frags: {} }; LOOT.clear(); trades.clear(); contracts.clear(); state.weather = null;
       state.terrLog = []; state.landDaily = {}; state.natNames = {}; OWN_SNAP = null; for (const a of Object.values(state.accounts)) { a.stats = {}; a.contrib = {}; a.daysSeen = {}; a.cday = null; delete a.fog; FOG_BUF.delete(a); a.chatBan = 0; } CHAT_LOG.length = 0; for (const o of online.values()) o.fogT = null; // 통계·기여도·영역 기록·지도 안개도 새로 (1일차부터)
       if (m.accounts) { for (const k of Object.keys(state.accounts)) delete state.accounts[k]; state.emails = {}; for (const r of Object.values(state.roster || {})) { r.token = null; r.code = null; r.lv = (r.lv | 0) + 1; } }

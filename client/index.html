@@ -876,6 +876,23 @@ body.chatTuck #chat { transform: translate(-50%, calc(100% + 30px)) !important; 
 body.btnEdit .pb, body.btnEdit #stick { outline: 2px dashed rgba(255, 211, 77, 0.85); outline-offset: 3px; cursor: move; opacity: 1 !important; animation: none !important; }
 body.btnEdit .pb.beSel, body.btnEdit #stick.beSel { outline: 2px solid #fff; box-shadow: 0 0 18px rgba(255,255,255,0.6) !important; }
 body.btnEdit #chat, body.btnEdit #prompt { visibility: hidden; }
+/* 12/10 레벨: 하트·마나 아래 경험치 줄 (누르면 레벨·직업 창) · 레벨업 글자 */
+#vitals .xprow { all: unset; display: flex; align-items: center; gap: 4px; cursor: pointer; margin-top: -1px; }
+#vitals .xprow[hidden] { display: none; }
+#vitals .xprow:focus-visible { outline: 2px solid #ffd34d; outline-offset: 2px; }
+#vitals .vlv { min-width: 46px; font: 400 14px var(--font-display); color: #ffe9a8; text-align: center; text-shadow: 0 1px 0 #2a1810, 1px 0 0 #2a1810, -1px 0 0 #2a1810, 0 -1px 0 #2a1810; }
+body #vitals .vbar.xp { width: 180px; height: 12px; }
+body.hasXp #inv { top: calc(92px + env(safe-area-inset-top, 0px)) !important; }
+body #vitals .vbar.xp i { background: linear-gradient(#ffe68a 0 2px, transparent 2px), repeating-linear-gradient(90deg, #e8b730 0 14px, #b8862b 14px 16px); transition: width .25s; }
+body #vitals .vbar.xp b { font-size: 9px; }
+#vitals .xprow.gain .vbar.xp { filter: brightness(1.35); }
+#vitals .xprow.canJob .vlv::after { content: '!'; display: inline-block; margin-left: 2px; color: #ff6b5a; animation: lvBlink 1s steps(2) infinite; }
+@keyframes lvBlink { 50% { opacity: 0; } }
+#lvUp { position: fixed; left: var(--px, 50%); top: var(--py, 40%); transform: translate(-50%, -100%); z-index: 30; pointer-events: none; display: flex; flex-direction: column; align-items: center; animation: lvUpRise 2.4s ease-out forwards; }
+#lvUp[hidden] { display: none; }
+#lvUp b { font: 400 26px var(--font-display); color: #ffe066; letter-spacing: 1px; text-shadow: 0 2px 0 #7a4a10, 0 0 12px rgba(255, 210, 80, 0.9), 2px 0 0 #7a4a10, -2px 0 0 #7a4a10; }
+#lvUp span { font: 400 16px var(--font-display); color: #fff; text-shadow: 0 1px 0 #2a1810, 0 0 6px rgba(0,0,0,.6); }
+@keyframes lvUpRise { 0% { opacity: 0; margin-top: 20px; transform: translate(-50%, -100%) scale(.6); } 12% { opacity: 1; margin-top: 0; transform: translate(-50%, -100%) scale(1.15); } 22% { transform: translate(-50%, -100%) scale(1); } 80% { opacity: 1; } 100% { opacity: 0; margin-top: -26px; } }
 </style>
 
 <canvas id="game" aria-label="MP 2026 세계 지도"></canvas>
@@ -886,7 +903,7 @@ body.btnEdit #chat, body.btnEdit #prompt { visibility: hidden; }
   <div class="chips" id="whereChips"></div>
 </div>
 
-<div id="vitals" class="hud" aria-label="체력과 마나"><div class="vrow"><span class="vic hp" aria-hidden="true">♥</span><div class="vbar hp"><i id="hpFill"></i><b id="hpTxt">100 / 100</b></div></div><div class="vrow"><span class="vic mp" aria-hidden="true">◆</span><div class="vbar mp"><i id="mpFill"></i><b id="mpTxt">100 / 100</b></div></div></div>
+<div id="vitals" class="hud" aria-label="체력과 마나"><div class="vrow"><span class="vic hp" aria-hidden="true">♥</span><div class="vbar hp"><i id="hpFill"></i><b id="hpTxt">100 / 100</b></div></div><div class="vrow"><span class="vic mp" aria-hidden="true">◆</span><div class="vbar mp"><i id="mpFill"></i><b id="mpTxt">100 / 100</b></div></div><button type="button" class="vrow xprow" id="xpRow" hidden title="레벨 · 직업 (L)"><span class="vlv" id="lvTxt">Lv 1</span><div class="vbar xp"><i id="xpFill"></i><b id="xpTxt">0 / 10</b></div></button></div>
 <div id="doom" class="hud card">
   <div class="row"><canvas id="sunMoon" width="16" height="16" aria-label="시간대"></canvas><span id="doomL"></span><span class="d" id="doomD">1일차</span><span id="doomR">12/14 · 건국기</span></div>
   <div class="bar" id="doomBar" hidden><div id="doomFill"></div></div>
@@ -925,7 +942,7 @@ body.btnEdit #chat, body.btnEdit #prompt { visibility: hidden; }
 <div id="help" class="hud card">WASD 걷기 · <b>R</b> 쓰기·줍기 · <b>F</b> 도구 · <b>M</b> 말 걸기 · <b>I</b> 가방 · <b>N</b> 지도 · <b>H</b> 📖 게임 방법</div>
 
 <div id="prompt" class="hud" hidden><kbd id="promptKey">R</kbd><span id="promptText"></span></div>
-<div id="handTip" class="hud" hidden></div>
+<div id="handTip" class="hud" hidden></div><div id="lvUp" class="hud" hidden><b>LEVEL UP!</b><span id="lvUpN">Lv 2</span></div>
 <div id="hotbar" class="hud" hidden></div>
 <div id="actPad" hidden><button id="padM" type="button" class="pb pbM" aria-label="M 말 걸기·열기">M</button><button id="padF" type="button" class="pb pbF" aria-label="F 도구 바꾸기 (꾹 = 동그라미 메뉴)">F</button><button id="padR" type="button" class="pb pbR" aria-label="R 손에 든 것 쓰기">R</button><button id="padC" type="button" class="pb pbC" hidden aria-label="C 거래">C</button><button id="padE" type="button" class="pb pbE" hidden aria-label="E 던전">E</button></div>
 <div id="radial" hidden></div>
