@@ -933,7 +933,7 @@ wss.on('connection', (ws) => {
         }
         return;
       }
-      case 'dig': { // 산 캐기 (12/8): 곡괭이로 · 산은 안 없어지고 여러 번 · 한 번 캐면 그 칸은 3분 쉼 · 돌 2 + 15% 철 1
+      case 'dig': { // 산 캐기 (12/8): 곡괭이로 · 산은 안 없어지고 여러 번 · 한 번 캐면 그 칸은 쉼(NUM.mineRestSec) · 돌 2 + 철 1 (NUM.mineOre / 몬스터 지역 mineOreMon)
         const x = m.x | 0, y = m.y | 0, i = tileIdx(x, y);
         if (now() - (s.lastChop || 0) < NUM.chopSec * 900) return;
         if (!needTool(s, 'pick')) return send(ws, { t: 'err', text: '곡괭이가 있어야 산을 캘 수 있어요' });
@@ -1872,9 +1872,10 @@ async function adminOp(m) {
       dirty = true; tickClock(); console.log('[관리자] 시계:', JSON.stringify(state.clock));
       return adminStatus();
     }
-    case 'tuneGet': return { ok: true, tune: state.tune, fish: Object.entries(MPRules.FISH).map(([k, f]) => ({ k, name: f.name, rare: !!f.rare, w: f.w, w0: MPRules.FISH_W0[k], sell: f.sell })), odds: [MPRules.fishOdds(0, 0), MPRules.fishOdds(1, 0), MPRules.fishOdds(1, 1)],
+    case 'tuneGet': return { ok: true, tune: state.tune, num: MPRules.TUNE_NUM.map((d) => ({ k: d.k, name: d.name, unit: d.unit, pct: !!d.pct, min: d.min, max: d.max, def: d.def })), fish: Object.entries(MPRules.FISH).map(([k, f]) => ({ k, name: f.name, rare: !!f.rare, w: f.w, w0: MPRules.FISH_W0[k], sell: f.sell })), odds: [MPRules.fishOdds(0, 0), MPRules.fishOdds(1, 0), MPRules.fishOdds(1, 1)],
       magic: Object.values(MPRules.MAGIC).map((M) => { const T = MPRules.MAGIC_TIER[M.tier], c = MPRules.magicCost(M.key); return { key: M.key, name: M.name, el: M.el, elName: (MPRules.magicEl(M.el) || {}).name || M.el, hex: M.hex || '#b57bff', tier: M.tier, cd0: T.cd, mp0: T.mp, cd: c.cd, mp: c.mp }; }) };
-    case 'tuneSet': { const t = m.tune || {}, out = { fish: {}, magic: {} };
+    case 'tuneSet': { const t = m.tune || {}, out = { fish: {}, magic: {}, num: {} };
+      for (const d of MPRules.TUNE_NUM) { const v = (t.num || {})[d.k]; if (v !== '' && v != null && isFinite(v)) out.num[d.k] = Math.max(d.min, Math.min(d.max, +v)); }
       for (const [k, v] of Object.entries(t.fish || {})) if (MPRules.FISH[k] && v !== '' && v != null && isFinite(v)) out.fish[k] = Math.max(0, Math.min(1000, +v));
       for (const [k, o] of Object.entries(t.magic || {})) if (MPRules.MAGIC[k] && o) { const e = {}; if (o.cd !== '' && o.cd != null && isFinite(o.cd)) e.cd = Math.max(0, Math.min(3600, +o.cd)); if (o.mp !== '' && o.mp != null && isFinite(o.mp)) e.mp = Math.max(0, Math.min(100, +o.mp)); if (Object.keys(e).length) out.magic[k] = e; }
       state.tune = out; MPRules.applyTune(out); dirty = true; const msg = JSON.stringify({ t: 'tune', tune: out }); for (const o of online.values()) if (o.ws.readyState === 1) o.ws.send(msg); return { ok: true }; }

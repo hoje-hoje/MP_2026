@@ -263,6 +263,7 @@
   const CONTRIB_TEXT = [['주인 없는 땅 먹기', '30'], ['던전 수정 피해', '피해 1당 0.5'], ['수정 깨기 막타 (땅 뺏기)', '100'], ['우리 땅에서 적 쓰러뜨리기', '20'], ['우리 수정 고치기', '10'], ['저장소에 재료 넣기', '목재·돌 1개 0.2 · 철 2'], ['덫·터렛 놓기', '5 (하루 50점까지)'], ['꾸미기 놓기', '1 (하루 50점까지)'], ['축제 레이드', '2배']];
   // 산 캐기: 산은 안 없어지고 여러 번 캘 수 있음. 한 번 캐면 그 칸은 3분 쉼 (금 간 모습)
   const MINE_REST = 3 * 60e3, MINE_ORE = 0.15;
+  Object.assign(NUM, { mineOre: MINE_ORE, mineOreMon: MINE_ORE_MON, mineRestSec: MINE_REST / 1000 }); // 12/10 관리자가 바꿀 수 있게 NUM 에도 (밖에서는 MPRules.MINE_* 로 읽음)
   function plantKind(t, x, y) {
     if (t !== T.GRASS) return null; const h = hash(x, y, 7);
     if (h >= 0.004 && h < 0.010) return { k: 'bush', mat: 'm_fiber', n: 2, name: '덤불' };
@@ -1013,7 +1014,25 @@
   };
   // 관리자 조정값: 물고기 무게(잡힐 확률), 마법별 쿨타임·마나
   const FISH_W0 = {}; for (const [k, f] of Object.entries(FISH)) FISH_W0[k] = f.w;
-  function applyTune(t) { t = t || {}; const fi = t.fish || {}, mg = t.magic || {};
+  // 12/10 관리자 '게임 규칙 숫자': 고르면 NUM(또는 GARDEN) 값을 바꿈. 비우면 기본값. pct = 화면에선 % 로
+  const TUNE_NUM = [
+    { k: 'maxMembersEarly', name: '1~2일차 나라 인원 최대', unit: '명', min: 1, max: 60 },
+    { k: 'joinBanH', name: '나라 나간 뒤 가입 금지', unit: '시간', min: 0, max: 72 },
+    { k: 'woodPerTree', name: '도끼로 나무 1그루 → 목재', unit: '개', min: 1, max: 20 },
+    { k: 'saplingChance', obj: 'GARDEN', name: '나무 벨 때 묘목 나올 확률', unit: '%', pct: 1, min: 0, max: 1 },
+    { k: 'mineOre', name: '산 캐기 철 확률 (보통 땅)', unit: '%', pct: 1, min: 0, max: 1 },
+    { k: 'mineOreMon', name: '산 캐기 철 확률 (몬스터 지역)', unit: '%', pct: 1, min: 0, max: 1 },
+    { k: 'mineRestSec', name: '캔 바위가 쉬는 시간', unit: '초', min: 5, max: 3600 },
+    { k: 'fishPerDay', name: '하루 낚시 최대', unit: '마리', min: 1, max: 999 },
+    { k: 'dropMin', name: '땅에 떨어진 물건이 사라지는 시간', unit: '분', min: 5, max: 600 },
+    { k: 'maxWalls', name: '나라당 벽·기둥 최대', unit: '개', min: 0, max: 999 },
+    { k: 'maxDeco', name: '나라당 장식 최대', unit: '개', min: 0, max: 999 },
+    { k: 'maxTraps', name: '나라당 덫 최대', unit: '개', min: 0, max: 99 },
+  ];
+  for (const d of TUNE_NUM) d.def = (d.obj === 'GARDEN' ? GARDEN : NUM)[d.k];
+  const pctText = (v) => Math.round(v * 1000) / 10 + '%';
+  function applyTune(t) { t = t || {}; const fi = t.fish || {}, mg = t.magic || {}, nu = t.num || {};
+    for (const d of TUNE_NUM) { const v = nu[d.k]; (d.obj === 'GARDEN' ? GARDEN : NUM)[d.k] = v != null && v !== '' && isFinite(v) ? Math.max(d.min, Math.min(d.max, +v)) : d.def; }
     for (const k of Object.keys(FISH)) FISH[k].w = fi[k] != null && isFinite(fi[k]) ? Math.max(0, +fi[k]) : FISH_W0[k];
     for (const key of Object.keys(MAGIC)) { const o = mg[key] || {}; MAGIC[key].cdO = o.cd != null && isFinite(o.cd) ? Math.max(0, +o.cd) : null; MAGIC[key].mpO = o.mp != null && isFinite(o.mp) ? Math.max(0, +o.mp) : null; } }
   function magicCost(key) { const M = MAGIC[key], T = MAGIC_TIER[M ? M.tier : 't1']; return Object.assign({}, T, M && M.cdO != null ? { cd: M.cdO } : {}, M && M.mpO != null ? { mp: M.mpO } : {}); }
@@ -1090,5 +1109,5 @@
   // 예전 가방(개수)·도구(있음/없음) → 새 칸 가방. 넘치는 건 버림 (행사 전에 전체 초기화하니까)
   function invFromOld(bag, tools) { const inv = newInv(); for (const k of Object.keys(tools || {})) if (tools[k] && OLD_TOOL[k]) invAdd(inv, OLD_TOOL[k], 1); for (const [k, v] of Object.entries(bag || {})) if (v > 0) invAdd(inv, k, v); return inv; }
 
-  return { Z, isMonZone, ZONE_NAME, MINE_ORE_MON, CONTRIB, CONTRIB_TEXT, BITS, BIT_MIN, groundBit, bitGone, MINE_REST, MINE_ORE, INV, TOOL_ITEMS, OLD_TOOL, isTool, stackMax, newInv, normInv, invCount, invCounts, invRoom, invAdd, slotsAdd, invTake, invTakeMany, slotMove, slotSort, heldSlot, heldTool, invFromOld, MAGIC_COMBAT, MAGIC_PFX, MAGIC_PAL, GARDEN, LIGHT_OF, FISH_W0, applyTune, magicCost, fishOdds, applyRecipes, normGrid, lastRegen, stillPicked, SDK, GRID_KEY, BUILD_RECIPE, matchGrid, gridKey, STATS, statsOf, MANA, MAGIC, MAGIC_BASE, MAGIC_HIDDEN, MAGIC_EL, MAGIC_TIER, magicEl, stoneKey, stoneName, hiddenOpen, magicPre, canLearn, RECIPES, RECIPE_BY, MATS, MAT_NAME, costOf, costText, plantKind, STORY, WEAPONS, JOBS, HAT_PRICE, TOOLS, weatherOf, FISH, COLORS, CROPS, BUILD, BUILD_BY, THEMES, normItems, tileItem, World, NUM, RACES, FRONTS, notorietyTier, notorietyBadge, frontName, terrName, nameAll, genSudoku, checkSudoku, genSlide, checkSlide, slideNext, minPerFront, okMin, portalSpot, teamColor, emptyState, sameAnswer, hash, treeKind, roadCells, makeTerrace, TERRACE_BOX, storageSpot, mineSpot, T };
+  return { Z, isMonZone, ZONE_NAME, get MINE_ORE_MON() { return NUM.mineOreMon; }, get MINE_ORE() { return NUM.mineOre; }, get MINE_REST() { return NUM.mineRestSec * 1000; }, TUNE_NUM, pctText, CONTRIB, CONTRIB_TEXT, BITS, BIT_MIN, groundBit, bitGone, INV, TOOL_ITEMS, OLD_TOOL, isTool, stackMax, newInv, normInv, invCount, invCounts, invRoom, invAdd, slotsAdd, invTake, invTakeMany, slotMove, slotSort, heldSlot, heldTool, invFromOld, MAGIC_COMBAT, MAGIC_PFX, MAGIC_PAL, GARDEN, LIGHT_OF, FISH_W0, applyTune, magicCost, fishOdds, applyRecipes, normGrid, lastRegen, stillPicked, SDK, GRID_KEY, BUILD_RECIPE, matchGrid, gridKey, STATS, statsOf, MANA, MAGIC, MAGIC_BASE, MAGIC_HIDDEN, MAGIC_EL, MAGIC_TIER, magicEl, stoneKey, stoneName, hiddenOpen, magicPre, canLearn, RECIPES, RECIPE_BY, MATS, MAT_NAME, costOf, costText, plantKind, STORY, WEAPONS, JOBS, HAT_PRICE, TOOLS, weatherOf, FISH, COLORS, CROPS, BUILD, BUILD_BY, THEMES, normItems, tileItem, World, NUM, RACES, FRONTS, notorietyTier, notorietyBadge, frontName, terrName, nameAll, genSudoku, checkSudoku, genSlide, checkSlide, slideNext, minPerFront, okMin, portalSpot, teamColor, emptyState, sameAnswer, hash, treeKind, roadCells, makeTerrace, TERRACE_BOX, storageSpot, mineSpot, T };
 });

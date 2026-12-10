@@ -159,7 +159,7 @@ main > .wide, main > .danger-zone { column-span: all; }
       <div class="tablewrap"><table class="ruleT"><thead><tr><th>영역</th><th>🪓 채집</th><th>🏗 설치</th><th>🔄 거래</th><th>특징</th></tr></thead><tbody>
         <tr><td>중립 (광장·흙길)</td><td>✅</td><td>✋</td><td>✅</td><td>싸움 ✋ · 꾸미기 가게 · 밤엔 길 등불</td></tr>
         <tr><td>나라</td><td>✅</td><td>우리 땅만</td><td>✋</td><td>제단 · 저장소 · 수정</td></tr>
-        <tr><td>몬스터</td><td>✅</td><td>🌱 구덩이·묘목</td><td>✋</td><td>산에서 철 30% (보통 15%) · 마물 제단·둥지</td></tr>
+        <tr><td>몬스터</td><td>✅</td><td>🌱 구덩이·묘목</td><td>✋</td><td><span id="ruleOre">산에서 철 30% (보통 15%)</span> · 마물 제단·둥지</td></tr>
       </tbody></table></div>
       <p class="muted">🪓 나무 = 도끼를 <b>손에 들어야</b> 벰 (F·숫자키) · ⛏ 산 = 곡괭이 · 🧭 지도 안개 = 지나간 곳(둘레 12칸)만 밝아지고 같은 나라끼리 함께 봄 · 하늘 = 신전에서 모든 섬으로 걸어서 감</p>
     </section>
@@ -229,6 +229,12 @@ main > .wide, main > .danger-zone { column-span: all; }
   </section>
   <style>.stGrid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; } @media (max-width: 800px) { .stGrid { grid-template-columns: 1fr; } }
   .stContrib { max-height: 340px; overflow: auto; } .stNat { border: 1px solid #ddd; border-radius: 8px; padding: 6px 8px; margin-bottom: 8px; } .stNat table { width: 100%; font-size: 13px; } .stNat .gone { color: #aaa; }</style>
+
+  <section class="card" data-tab="game">
+    <h2>🔢 게임 규칙 숫자 <span class="hint">비워 두면 기본값 · 저장하면 접속 중인 학생에게도 바로 적용 · 게임 안 안내 글(철 확률 등)도 같이 바뀜</span></h2>
+    <div class="tablewrap"><table><thead><tr><th>무엇</th><th class="num">지금</th><th>바꿀 값</th><th class="num">기본</th></tr></thead><tbody id="numT"></tbody></table></div>
+    <div class="row"><button id="numSave" class="primary" type="button">숫자 저장</button><button id="numReset" type="button">전부 기본값</button><span class="muted" id="numMsg"></span></div>
+  </section>
 
   <section class="card">
     <h2>🎣 낚시 확률 <span class="hint">무게가 클수록 잘 잡혀요 · 비 오면 귀한 물고기 ×1.5, 완벽 타이밍이면 ×1.6</span></h2>
@@ -839,9 +845,13 @@ main > .wide, main > .danger-zone { column-span: all; }
   }
   async function load() { D = await api({ op: 'tuneGet' }); if (!D.ok) return; tune = JSON.parse(JSON.stringify(D.tune || {})); tune.fish = tune.fish || {}; tune.magic = tune.magic || {};
     const els = [...new Set(D.magic.map((m) => m.el))]; const sel = $('mgEl'), cur = sel.value; sel.innerHTML = '<option value="">전체</option>' + els.map((e) => { const m = D.magic.find((x) => x.el === e); return `<option value="${e}">${m.elName}</option>`; }).join(''); sel.value = cur;
-    paintFish(); paintMagic(); }
+    tune.num = tune.num || {}; paintNum(); { const g = (k) => { const d = (D.num || []).find((x) => x.k === k); return d ? (tune.num[k] != null ? tune.num[k] : d.def) : 0; }; if ($('ruleOre')) $('ruleOre').textContent = `산에서 철 ${Math.round(g('mineOreMon') * 1000) / 10}% (보통 ${Math.round(g('mineOre') * 1000) / 10}%)`; } paintFish(); paintMagic(); }
+  const numShow = (d, v) => d.pct ? Math.round(v * 1000) / 10 + '%' : v + (d.unit ? ' ' + d.unit : '');
+  function paintNum() { $('numT').innerHTML = (D.num || []).map((d) => { const v = tune.num[d.k]; const cur = v != null ? v : d.def; return `<tr><td>${d.name}</td><td class="num"><b>${numShow(d, cur)}</b></td><td><input id="nu_${d.k}" type="number" step="any" min="${d.pct ? d.min * 100 : d.min}" max="${d.pct ? d.max * 100 : d.max}" style="width:90px" placeholder="${d.pct ? d.def * 100 : d.def}" value="${v != null ? (d.pct ? Math.round(v * 1000) / 10 : v) : ''}"> ${d.unit}</td><td class="num muted">${numShow(d, d.def)}</td></tr>`; }).join(''); }
   const save = async (msgId) => { const fish = {}; for (const f of D.fish) { const v = $('fw_' + f.k).value; if (v !== '') fish[f.k] = +v; } tune.fish = fish;
     const r = await api({ op: 'tuneSet', tune }); $(msgId).textContent = r.ok ? '저장했어요 · 접속한 학생에게 바로 적용' : '저장 실패'; setTimeout(() => { $(msgId).textContent = ''; }, 3000); load(); };
+  $('numSave').onclick = () => { const num = {}; for (const d of D.num || []) { const v = $('nu_' + d.k).value; if (v !== '') num[d.k] = d.pct ? +v / 100 : +v; } tune.num = num; save('numMsg'); };
+  $('numReset').onclick = () => { if (!confirm('게임 규칙 숫자를 전부 기본값으로 돌릴까요?')) return; tune.num = {}; save('numMsg'); };
   $('fishSave').onclick = () => save('fishMsg'); $('mgSave').onclick = () => save('mgMsg');
   $('fishReset').onclick = () => { for (const f of D.fish) $('fw_' + f.k).value = ''; odds(); };
   $('mgReset').onclick = () => { if (!confirm('마법 쿨타임·마나를 전부 기본값으로 돌릴까요?')) return; tune.magic = {}; save('mgMsg'); };
