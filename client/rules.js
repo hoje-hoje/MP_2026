@@ -1187,6 +1187,71 @@
   // 예전 가방(개수)·도구(있음/없음) → 새 칸 가방. 넘치는 건 버림 (행사 전에 전체 초기화하니까)
   function invFromOld(bag, tools) { const inv = newInv(); for (const k of Object.keys(tools || {})) if (tools[k] && OLD_TOOL[k]) invAdd(inv, OLD_TOOL[k], 1); for (const [k, v] of Object.entries(bag || {})) if (v > 0) invAdd(inv, k, v); return inv; }
 
+  // ---------------------------------------------------------- 수식 던전 (12/10 · REDESIGN 3-2·3-3 · QUESTIONS 12/10 답)
+  // 비석마다 지하 33×33 미로(고정). 가운데 노란 구역(7×7 + 벽 + 네 변 문) · 네 모서리 파란 자리(3×3) · 조각 줍기(M) → 수식판 → 수정 공격
+  const DG = { N: 33, ring: [12, 20], door: 16, center: 16, day: 4, hp: 500, capHp: 1200, regenPerH: 30, quietMin: 10, quietPerMin: 6,
+    yellowSec: 30, yellowHurt: 0.1, banMin: 10, bag: 6, board: 9, pieces: 40, refillMin: 3, refillN: 10, fireCd: 15, targetMin: 2,
+    target: [10, 99], capTarget: [100, 300], exact: 100, maxDmg: 50, rareX: 1.5, crowd: [0, 0.2, 0.6, 1], alertSec: 60 };
+  const DG_RARE = ['²', '√', '!', 'Σ'], DG_OPS = ['+', '−', '×', '÷'];
+  const DG_SYM_NAME = { '²': '제곱', '√': '루트', '!': '팩토리얼', 'Σ': '1부터 더하기', '(': '괄호', ')': '괄호' };
+  const steleCount = (lands) => (lands >= 20 ? 4 : lands >= 15 ? 3 : lands >= 10 ? 2 : lands >= 1 ? 1 : 0); // 땅 수 → 비석 수
+  const dgSeed = (tid) => ((tid | 0) * 2654435761 + 20261217) >>> 0; // 비석마다 미로 고정
+  // 칸 값: 0 바닥 · 1 벽 · 2 노란 구역 · 3 파란 모서리 · 4 노란 구역 문
+  function dungeonMaze(seed) {
+    const N = DG.N, g = new Uint8Array(N * N).fill(1); let a = seed >>> 0;
+    const R = () => { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+    const [r0, r1] = DG.ring, box = (x, y) => x >= r0 && x <= r1 && y >= r0 && y <= r1, set = (x, y, v) => { g[y * N + x] = v; }, at = (x, y) => (x < 0 || y < 0 || x >= N || y >= N ? 1 : g[y * N + x]);
+    const st = [[1, 1]]; set(1, 1, 0); const D = [[2, 0], [-2, 0], [0, 2], [0, -2]];
+    while (st.length) { const [x, y] = st[st.length - 1], nb = D.map(([dx, dy]) => [x + dx, y + dy, dx, dy]).filter(([nx, ny]) => nx > 0 && ny > 0 && nx < N - 1 && ny < N - 1 && !box(nx, ny) && at(nx, ny) === 1);
+      if (!nb.length) { st.pop(); continue; } const [nx, ny, dx, dy] = nb[(R() * nb.length) | 0]; set(x + dx / 2, y + dy / 2, 0); set(nx, ny, 0); st.push([nx, ny]); }
+    for (let y = 1; y < N - 1; y++) for (let x = 1; x < N - 1; x++) { // 고리 길: 벽 몇 개를 터서 돌아가는 길을 만듦 (몰래 돌아가기 · 막기)
+      if (at(x, y) !== 1 || box(x, y) || (x % 2) === (y % 2)) continue;
+      const h = at(x - 1, y) !== 1 && at(x + 1, y) !== 1, v = at(x, y - 1) !== 1 && at(x, y + 1) !== 1; if ((h || v) && R() < 0.12) set(x, y, 0); }
+    for (let y = r0; y <= r1; y++) for (let x = r0; x <= r1; x++) set(x, y, x === r0 || x === r1 || y === r0 || y === r1 ? 1 : 2);
+    const d = DG.door; for (const [x, y, ox, oy] of [[d, r0, d, r0 - 1], [d, r1, d, r1 + 1], [r0, d, r0 - 1, d], [r1, d, r1 + 1, d]]) { set(x, y, 4); set(ox, oy, 0); }
+    const corners = [[2, 2], [N - 3, 2], [2, N - 3], [N - 3, N - 3]];
+    for (const [cx, cy] of corners) for (let y = cy - 1; y <= cy + 1; y++) for (let x = cx - 1; x <= cx + 1; x++) set(x, y, 3);
+    const dead = [], floor = [];
+    for (let y = 1; y < N - 1; y++) for (let x = 1; x < N - 1; x++) { if (at(x, y) !== 0) continue; floor.push([x, y]); if (x % 2 && y % 2 && [[1, 0], [-1, 0], [0, 1], [0, -1]].filter(([dx, dy]) => at(x + dx, y + dy) !== 1).length === 1) dead.push([x, y]); }
+    return { N, g, corners, dead, floor, center: [DG.center, DG.center], ladder: [r0 + 1, r0 + 1] };
+  }
+  const dgCell = (M, x, y) => (x < 0 || y < 0 || x >= M.N || y >= M.N ? 1 : M.g[y * M.N + x]);
+  const dgYellow = (M, px, py) => { const v = dgCell(M, Math.floor(px / 32), Math.floor(py / 32)); return v === 2; }; // 노란 구역 안 (문 칸은 밖으로 침)
+  // 수식 계산: 한 칸 = 숫자 한 자리 또는 기호. 숫자 붙이기 ✋ · 곱하기는 × 를 꼭 · 분수는 중간까지만 되고 답은 자연수
+  function formulaEval(toks) {
+    toks = (toks || []).map(String); let i = 0; const peek = () => toks[i];
+    const gcd = (x, y) => { x = Math.abs(x); y = Math.abs(y); while (y) [x, y] = [y, x % y]; return x || 1; };
+    const F = (n, d) => { if (d < 0) { n = -n; d = -d; } const k = gcd(n, d); n /= k; d /= k; if (Math.abs(n) > 1e9 || d > 1e9) throw '수가 너무 커요'; return [n, d]; };
+    const isInt = (q) => q[1] === 1;
+    const expr = () => { let A = term(); while (peek() === '+' || peek() === '−') { const op = toks[i++], B = term(); A = op === '+' ? F(A[0] * B[1] + B[0] * A[1], A[1] * B[1]) : F(A[0] * B[1] - B[0] * A[1], A[1] * B[1]); } return A; };
+    const term = () => { let A = factor(); while (peek() === '×' || peek() === '÷') { const op = toks[i++], B = factor(); if (op === '÷' && B[0] === 0) throw '0으로는 못 나눠요'; A = op === '×' ? F(A[0] * B[0], A[1] * B[1]) : F(A[0] * B[1], A[1] * B[0]); } return A; };
+    const factor = () => {
+      if (peek() === '−') { i++; const A = factor(); return [-A[0], A[1]]; }
+      if (peek() === '√') { i++; const A = factor(); const r = Math.round(Math.sqrt(A[0])); if (!isInt(A) || A[0] < 0 || r * r !== A[0]) throw '√ 는 딱 떨어지는 수만 (√9 = 3)'; return [r, 1]; }
+      if (peek() === 'Σ') { i++; const A = factor(); if (!isInt(A) || A[0] < 1 || A[0] > 30) throw 'Σ 는 1~30 자연수만 (Σ4 = 1+2+3+4 = 10)'; return [A[0] * (A[0] + 1) / 2, 1]; }
+      let A = primary();
+      while (peek() === '²' || peek() === '!') { const op = toks[i++]; if (op === '²') A = F(A[0] * A[0], A[1] * A[1]); else { if (!isInt(A) || A[0] < 0 || A[0] > 5) throw '! 는 0~5 만 (5! = 120)'; let f = 1; for (let k = 2; k <= A[0]; k++) f *= k; A = [f, 1]; } }
+      return A;
+    };
+    const primary = () => { const t = toks[i];
+      if (/^[0-9]$/.test(t || '')) { i++; if (/^[0-9]$/.test(peek() || '')) throw '숫자는 붙일 수 없어요 (9 9 → 99 ✋)'; return [+t, 1]; }
+      if (t === '(') { i++; const A = expr(); if (toks[i] !== ')') throw '괄호를 닫아요'; i++; return A; }
+      throw t == null ? '식이 덜 됐어요' : `'${t}' 자리가 이상해요`; };
+    try {
+      if (!toks.length) return { ok: false, err: '조각을 올려요' };
+      const v = expr(); if (i < toks.length) throw toks[i] === '(' || /^[0-9]$/.test(toks[i]) ? '사이에 + − × ÷ 가 필요해요' : `'${toks[i]}' 자리가 이상해요`;
+      const rare = toks.some((t) => DG_RARE.includes(t));
+      if (!isInt(v)) return { ok: false, err: `답이 분수예요 (${v[0]}/${v[1]})`, v: v[0] / v[1], rare };
+      if (v[0] <= 0) return { ok: false, err: '답이 0보다 커야 해요', v: v[0], rare };
+      return { ok: true, v: v[0], rare };
+    } catch (e) { return { ok: false, err: typeof e === 'string' ? e : '식이 이상해요' }; }
+  }
+  // 피해: 목표 수 = 100 · 아니면 만든 수 (최대 50) · 귀한 기호 ×1.5 · 판에 올린 사람 수 1명 ×0.2 / 2명 ×0.6 / 3명+ ×1
+  function formulaDamage(v, target, rare, people, bonus) {
+    const base = v === target ? DG.exact : Math.min(v, DG.maxDmg), crowd = DG.crowd[Math.min(3, Math.max(0, people | 0))];
+    return { base, exact: v === target, crowd, dmg: Math.max(1, Math.round((base * (rare ? DG.rareX : 1) + (bonus || 0)) * crowd)) }; // 맞는 식이면 적어도 1
+  }
+
   for (const o of [BUILD_BY, RECIPE_BY, MATS, TOOL_ITEMS, OLD_TOOL, CROPS, FISH, TOOLS, WEAPONS, JOBS, OLD_JOB, MAGIC]) Object.setPrototypeOf(o, null); // 이름표에 'constructor' 같은 걸 넣어도 아무것도 안 찾아짐 (서버 보호)
-  return { Z, isMonZone, ZONE_NAME, get MINE_ORE_MON() { return NUM.mineOreMon; }, get MINE_ORE() { return NUM.mineOre; }, get MINE_REST() { return NUM.mineRestSec * 1000; }, TUNE_NUM, pctText, LEVEL, xpTotal, levelOf, lvInfo, XP, XP_LIFE, XP_NAME, CONTRIB, CONTRIB_TEXT, BITS, BIT_MIN, groundBit, bitGone, INV, TOOL_ITEMS, OLD_TOOL, isTool, stackMax, newInv, normInv, invCount, invCounts, invRoom, invAdd, slotsAdd, invTake, invTakeMany, slotMove, slotSort, heldSlot, heldTool, invFromOld, MAGIC_COMBAT, MAGIC_PFX, MAGIC_PAL, GARDEN, LIGHT_OF, FISH_W0, applyTune, magicCost, fishOdds, applyRecipes, normGrid, lastRegen, stillPicked, SDK, GRID_KEY, BUILD_RECIPE, matchGrid, gridKey, STATS, statsOf, MANA, MAGIC, MAGIC_BASE, MAGIC_HIDDEN, MAGIC_EL, MAGIC_TIER, magicEl, stoneKey, stoneName, hiddenOpen, magicPre, canLearn, RECIPES, RECIPE_BY, MATS, MAT_NAME, costOf, costText, plantKind, STORY, WEAPONS, JOBS, JOB_LV, OLD_JOB, isJob, jobKey, FISH_HOT, fishHot, fishHotBlock, jobStage, jobLabel, jobFirstTitle, jobTitles, jobCond, jobStatOf, fishDexPct, jobMpMul, isBound, HAT_PRICE, TOOLS, weatherOf, FISH, COLORS, CROPS, BUILD, BUILD_BY, THEMES, normItems, tileItem, World, NUM, RACES, FRONTS, notorietyTier, notorietyBadge, frontName, terrName, nameAll, genSudoku, checkSudoku, genSlide, checkSlide, slideNext, minPerFront, okMin, portalSpot, teamColor, emptyState, sameAnswer, hash, treeKind, roadCells, makeTerrace, TERRACE_BOX, storageSpot, mineSpot, T };
+  return { DG, DG_RARE, DG_OPS, DG_SYM_NAME, steleCount, dgSeed, dungeonMaze, dgCell, dgYellow, formulaEval, formulaDamage, Z, isMonZone, ZONE_NAME, get MINE_ORE_MON() { return NUM.mineOreMon; }, get MINE_ORE() { return NUM.mineOre; }, get MINE_REST() { return NUM.mineRestSec * 1000; }, TUNE_NUM, pctText, LEVEL, xpTotal, levelOf, lvInfo, XP, XP_LIFE, XP_NAME, CONTRIB, CONTRIB_TEXT, BITS, BIT_MIN, groundBit, bitGone, INV, TOOL_ITEMS, OLD_TOOL, isTool, stackMax, newInv, normInv, invCount, invCounts, invRoom, invAdd, slotsAdd, invTake, invTakeMany, slotMove, slotSort, heldSlot, heldTool, invFromOld, MAGIC_COMBAT, MAGIC_PFX, MAGIC_PAL, GARDEN, LIGHT_OF, FISH_W0, applyTune, magicCost, fishOdds, applyRecipes, normGrid, lastRegen, stillPicked, SDK, GRID_KEY, BUILD_RECIPE, matchGrid, gridKey, STATS, statsOf, MANA, MAGIC, MAGIC_BASE, MAGIC_HIDDEN, MAGIC_EL, MAGIC_TIER, magicEl, stoneKey, stoneName, hiddenOpen, magicPre, canLearn, RECIPES, RECIPE_BY, MATS, MAT_NAME, costOf, costText, plantKind, STORY, WEAPONS, JOBS, JOB_LV, OLD_JOB, isJob, jobKey, FISH_HOT, fishHot, fishHotBlock, jobStage, jobLabel, jobFirstTitle, jobTitles, jobCond, jobStatOf, fishDexPct, jobMpMul, isBound, HAT_PRICE, TOOLS, weatherOf, FISH, COLORS, CROPS, BUILD, BUILD_BY, THEMES, normItems, tileItem, World, NUM, RACES, FRONTS, notorietyTier, notorietyBadge, frontName, terrName, nameAll, genSudoku, checkSudoku, genSlide, checkSlide, slideNext, minPerFront, okMin, portalSpot, teamColor, emptyState, sameAnswer, hash, treeKind, roadCells, makeTerrace, TERRACE_BOX, storageSpot, mineSpot, T };
 });
