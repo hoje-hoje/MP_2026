@@ -88,7 +88,7 @@ main > .wide, main > .danger-zone { column-span: all; }
 #tabDesc b { color: var(--ink); }
 #testBadge { background: var(--red); color: #fff; padding: 3px 10px; border: 2px solid #fff; font-weight: 700; cursor: pointer; }
 .ruleT { width: 100%; } .ruleT td, .ruleT th { white-space: normal; }
-@media (max-width: 620px) { main { grid-template-columns: 1fr; columns: 1; } }
+@media (max-width: 620px) { main { grid-template-columns: 1fr; columns: 1; } header { position: static; } #topTabs { top: 0 !important; } } /* 폰: 머리는 같이 올라가고 탭만 위에 붙음 */
 </style>
 </head>
 <body>
@@ -580,7 +580,7 @@ main > .wide, main > .danger-zone { column-span: all; }
 
     $('nations').innerHTML = S.nations.length ? S.nations.map((n) => `
       <tr class="${n.dead ? 'dead' : ''}">
-        <td><span class="dot" style="background:${esc(n.color)}"></span>${esc(n.name)}${n.dead ? ' (흡수됨)' : ` <button type="button" class="small" title="나라 이름 바꾸기" data-nren="${esc(n.id)}" data-nname="${esc(n.name)}">✏</button>`}</td>
+        <td><span class="dot" style="background:${esc(n.color)}"></span>${esc(n.name)}${n.dead ? ' (없어짐)' : ` <button type="button" class="small" title="나라 이름 바꾸기" data-nren="${esc(n.id)}" data-nname="${esc(n.name)}">✏</button>`}</td>
         <td>${esc(n.king)}</td>
         <td title="${esc(n.members.join(', '))}">${n.members.length}명 (${n.online})</td>
         <td class="num">${fmt(n.territories)}</td><td class="num">${fmt(n.wood)}</td><td class="num">${fmt(n.stone)}</td><td class="num">${fmt(n.ore)}</td>
