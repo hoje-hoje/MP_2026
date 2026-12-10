@@ -39,6 +39,7 @@ const STATIC = {
   '/texts.js': path.join(ROOT, 'client', 'texts.js'),
   '/magicfx.js': path.join(ROOT, 'client', 'magicfx.js'),
   '/nbld_art.js': path.join(ROOT, 'client', 'nbld_art.js'),
+  '/mobart.js': path.join(ROOT, 'client', 'mobart.js'),
   '/admin': path.join(ROOT, 'client', 'admin.html'),
   '/preview': path.join(ROOT, 'client', 'preview.html'),
   '/palette': path.join(ROOT, 'client', 'palette.html'),
@@ -1442,7 +1443,8 @@ wss.on('connection', (ws) => {
       }
       case 'atk': { // 공격: 바라보는 방향 앞 네모 (멀리 쏘는 무기는 직선) · 서버가 판정
         const inTrn = s.scene === 'inside' && (nbK(s.room) || {}).k === 'trn'; // 훈련소 안: 허수아비만 맞음
-        if (!NUM.pvp.on && s.scene !== 'dungeon' && !inTrn) return; // 플레이어끼리 싸우기 꺼 둠 (던전 안은 언제나 켬)
+        const mobZone = s.scene === 'ground' && s.x != null && zoneOf(s) >= 3; // 몬스터 영역: 싸우기 꺼 둬도 몬스터는 때림 (12/10 밤 11)
+        if (!NUM.pvp.on && s.scene !== 'dungeon' && !inTrn && !mobZone) return; // 플레이어끼리 싸우기 꺼 둠 (던전 안은 언제나 켬)
         if ((s.scene !== 'ground' && s.scene !== 'dungeon' && !inTrn) || s.x == null || (s.deadUntil || 0) > now() || jailed(s.acc)) return;
         const W2 = MPRules.WEAPONS[weaponOf(s)], lv = m.lv ? 1 : 0, cd = W2.cd * (lv ? 1.5 : 1);
         if (now() - (s.lastAtk || 0) < cd - 60) return; s.lastAtk = now(); s.invUntil = 0; s.atkW = weaponOf(s); s.atkLv = lv; { const hq = MPRules.heldSlot(ensureInv(s.acc)), JT = hq && MPRules.TOOL_ITEMS[hq.id]; s.atkName = JT && JT.w ? JT.wName || null : null; } // 때리면 무적 풀림
@@ -1453,7 +1455,10 @@ wss.on('connection', (ws) => {
           let xp = 0; if (hitsD.length) { const day = gameDayKey(); if (!s.acc.trnDay || s.acc.trnDay.day !== day) s.acc.trnDay = { day, xp: 0 }; const want = Math.min(hitsD.length * MPRules.TRN.xpHit, MPRules.TRN.xpDay - s.acc.trnDay.xp); if (want > 0) { xp = addXp(s.acc, want, false); s.acc.trnDay.xp += want; } stat(s.acc, 'dummyHits', hitsD.length); }
           areaSend(s, { t: 'fx', a: s.id, w: weaponOf(s), dir: m.dir | 0, lv, x: Math.round(s.x), y: Math.round(s.y), hits: [] }); areaSend(s, { t: 'dmy', a: s.id, hits: hitsD });
           if (hitsD.length) send(ws, { t: 'dmyXp', xp, left: Math.max(0, MPRules.TRN.xpDay - s.acc.trnDay.xp) }); break; }
-        const hits = [], targets = [...online.values()].filter((o) => canHurt(s, o));
+        const hits = [], targets = NUM.pvp.on || s.scene === 'dungeon' ? [...online.values()].filter((o) => canHurt(s, o)) : [], mh = [];
+        if (mobZone) { const ranged = !!W2.proj, wk2 = weaponOf(s), MT = mobTargets(s, Object.assign({}, W2, { ray: wk2 === 'bow' && lv }), D, cx, cy, k, lv); // 몬스터: 직업 보너스 (검사 근접 · 궁수 원거리 · 마법사 보스 · 도적 뒤치기)
+          for (const M of MT) { const SP = MPRules.MOBS[M.k], F = [[0, 1], [0, -1], [-1, 0], [1, 0]][M.face & 3], ax = s.x - M.x, ay = s.y - M.y, al = Math.hypot(ax, ay) || 1, back = !ranged && !M.tgt ? true : !ranged && (F[0] * ax + F[1] * ay) / al < -0.3;
+            const [d, c] = roll(), r = mobHurt(s, M, Math.max(1, Math.round(d * MPRules.mobDmgMul(jobOf(s), jobSt(s), SP.tier, { ranged, back, magic: !!W2.boom }))), c, { ranged, back }); if (r) { if (back && jobOf(s) === 'thief') r.back = 1; mh.push(r); } } }
         if (!W2.proj) {
           const reach = W2.reach * k, wide = W2.wide * k;
           for (const o of targets) { const dx = o.x - cx, dy = (o.y - 20) - cy, along = dx * D[0] + dy * D[1], side = Math.abs(dx * D[1] - dy * D[0]); if (along > -10 && along < reach + 14 && side < wide / 2 + 14) { const [d, c] = roll(); hits.push(hurt(s, o, d, c)); } }
@@ -1464,7 +1469,7 @@ wss.on('connection', (ws) => {
             if (W2.boom) { const ex = cx + dx0 * bd, ey = cy + dy0 * bd, r = W2.boom * (lv ? 2 : 1); for (const o of targets) if (Math.hypot(o.x - ex, o.y - 20 - ey) < r + 14 && !hits.some((h) => h.id === o.id)) { const [d, c] = roll(); hits.push(hurt(s, o, d, c)); } }
             else if (best && !hits.some((h) => h.id === best.id)) { const [d, c] = roll(); hits.push(hurt(s, best, d, c)); } }
         }
-        areaSend(s, { t: 'fx', a: s.id, w: weaponOf(s), dir: m.dir | 0, lv, x: Math.round(s.x), y: Math.round(s.y), hits });
+        areaSend(s, { t: 'fx', a: s.id, w: weaponOf(s), dir: m.dir | 0, lv, x: Math.round(s.x), y: Math.round(s.y), hits, mh });
         break;
       }
       case 'dgEnter': { // 비석 5×5 안에서 E → 던전 (우리 나라·동맹 = 노란 구역 · 다른 나라 = 파란 모서리)
@@ -1869,6 +1874,132 @@ setInterval(() => {
   }
   for (const o of online.values()) o.moved = false;
 }, TICK_MS);
+
+// ------------------------------------------------------------ 몬스터 (12/10 밤 11 · rules.js MOBS)
+// 몬스터 영역(3·4·5) 칸만 다님 = 밖으로 안 나옴 · 둘레에 사람이 있을 때만 움직임 (아무도 없으면 집에서 잠듦 · 체력 다 참)
+// 화면에는 이진 묶음 [2][수 u16] + 마리마다 [id u16][종 u8][x u16][y u16][체력% u8][상태 u8] = 9바이트 · 사라짐 = { t: 'mobGone' }
+const MOBR = MPRules.MOB, MW = MAP.width, MH = MAP.height;
+const MOB_WALK = new Uint8Array(MW * MH); // 1 = 걷는 몬스터 OK · 2 = 나는 몬스터만 (나무·물 위)
+for (let y = 1; y < MH - 1; y++) for (let x = 1; x < MW - 1; x++) { const i = y * MW + x, z = zoneAt(x, y); if (z < 3) continue; const t = TERRAIN[i];
+  if (walkableTerrain(t) && !TERRACE.wallRow(x, y)) MOB_WALK[i] = treeHere(x, y) ? 2 : 1; else if (t === TT.WATER || t === TT.FOREST) MOB_WALK[i] = 2; }
+for (const L of TOWN) for (const b of L) for (let y = b.y; y < b.y + b.h; y++) for (let x = b.x; x < b.x + b.w; x++) MOB_WALK[y * MW + x] = 0;
+const mobStand = (SP, x, y) => { const tx = Math.floor(x / 32), ty = Math.floor(y / 32); if (tx < 1 || ty < 1 || tx >= MW - 1 || ty >= MH - 1) return false; const w = MOB_WALK[ty * MW + tx]; return w === 1 || (w === 2 && !!SP.fly); };
+const mobStep = (SP, x0, y0, x1, y1) => { if (!mobStand(SP, x1, y1)) return false; if (SP.fly) return true; const a = Math.floor(x0 / 32), b = Math.floor(y0 / 32), c = Math.floor(x1 / 32), d = Math.floor(y1 / 32); return (a === c && b === d) || !TERRACE.blocked(a, b, c, d); };
+let mobRnd = 20261210; const mrand = () => { mobRnd = (mobRnd * 1103515245 + 12345) >>> 0; return mobRnd / 4294967296; }; // 자리 정하기용 (늘 같은 자리)
+const MOB_SLOTS = []; // { id, z, hx, hy, boss?, mob, respawnAt }
+(function mobSlots() {
+  const B = (MAP.zoneInfo || {}).bosses || [], near = (x, y, r) => MOB_SLOTS.some((q) => Math.abs(q.hx / 32 - x) < r && Math.abs(q.hy / 32 - y) < r);
+  const nearWalk = (cx, cy, r0 = 0) => { for (let r = r0; r < 14; r++) for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) { if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue; const x = cx + dx, y = cy + dy; if (x > 0 && y > 0 && x < MW && y < MH && MOB_WALK[y * MW + x] === 1 && MOB_WALK[(y + 1) * MW + x] === 1) return [x, y]; } return null; };
+  const lairs = B.map((b) => [b.x, b.y + 3]); // 보스 제단 3곳 (제단 바로 아래)
+  { let best = null, bs = -1; for (const bl of (MAP.zoneInfo || {}).blobs || []) { if (bl.kind !== 'monster' || B.some((b) => Math.hypot(b.x - bl.center[0], b.y - bl.center[1]) < 40)) continue; // 보스 없는 몬스터 숲 중 가장 큰 곳 → 4번째 보스
+    const cx = Math.round(bl.center[0]), cy = Math.round(bl.center[1]); let n = 0; for (let y = cy - 24; y <= cy + 24; y += 2) for (let x = cx - 24; x <= cx + 24; x += 2) if (zoneAt(x, y) >= 3) n++; if (n > bs) { bs = n; best = [cx, cy + 5]; } }
+    if (best) lairs.push(best); }
+  lairs.slice(0, MPRules.MOB_BOSS.length).forEach(([x, y], i) => { const p = nearWalk(x, y); if (p) MOB_SLOTS.push({ id: MOB_SLOTS.length, z: 5, hx: p[0] * 32 + 16, hy: p[1] * 32 + 16, boss: MPRules.MOB_BOSS[i], mob: null, respawnAt: 0 }); });
+  const cand = { 3: [], 4: [], 5: [] }; for (let y = 2; y < MH - 2; y += 2) for (let x = 2; x < MW - 2; x += 2) { const i = y * MW + x; if (MOB_WALK[i] === 1) { const z = zoneAt(x, y); if (cand[z]) cand[z].push(i); } }
+  for (const z of [5, 4, 3]) { const A = cand[z]; for (let i = A.length - 1; i > 0; i--) { const j = Math.floor(mrand() * (i + 1)); [A[i], A[j]] = [A[j], A[i]]; }
+    const want = z === 5 ? Math.min(30, Math.round(A.length * 4 / 300)) : Math.round(A.length * 4 / (z === 4 ? MOBR.per4 : MOBR.per3)); let got = 0;
+    for (const i of A) { if (got >= want || MOB_SLOTS.length >= MOBR.cap) break; const x = i % MW, y = Math.floor(i / MW); if (near(x, y, z === 3 ? 6 : 5)) continue; MOB_SLOTS.push({ id: MOB_SLOTS.length, z, hx: x * 32 + 16, hy: y * 32 + 16, mob: null, respawnAt: 0 }); got++; } }
+  console.log(`몬스터 자리 ${MOB_SLOTS.length}곳 (보스 ${MOB_SLOTS.filter((q) => q.boss).length})`);
+})();
+const MOBS = new Map(); let mobSeq = 0;
+function mobPick(sl) { if (sl.boss) return sl.boss; if (sl.z >= 4 && mrand() < MOBR.rare) return MPRules.MOB_RARE[Math.floor(Math.random() * MPRules.MOB_RARE.length)];
+  const L = MPRules.MOB_SPAWN[sl.z] || MPRules.MOB_SPAWN[3]; let s = 0; for (const [, w] of L) s += w; let r = Math.random() * s; for (const [k, w] of L) { r -= w; if (r <= 0) return k; } return L[0][0]; }
+function mobSpawn(sl) { const k = mobPick(sl), SP = MPRules.MOBS[k]; mobSeq = (mobSeq % 65000) + 1; while (MOBS.has(mobSeq)) mobSeq = (mobSeq % 65000) + 1;
+  const M = { id: mobSeq, k, si: MPRules.MOB_KEYS.indexOf(k), sl, x: sl.hx, y: sl.hy, hp: SP.hp, max: SP.hp, tgt: null, atkAt: 0, novaAt: now() + 3000, dir: 1, face: 0, moving: 0, goal: null, goalAt: 0, awake: false, seen: 0, by: new Map(), atkFx: 0, back: false, ch: 1 };
+  sl.mob = M; MOBS.set(M.id, M); return M; }
+{ const bt = (world.s.bossAt = world.s.bossAt || {}); for (const sl of MOB_SLOTS) { if (sl.boss && bt[sl.boss] && bt[sl.boss] > now()) sl.respawnAt = bt[sl.boss]; else mobSpawn(sl); } } // 보스 부활 시각은 저장 (서버를 다시 켜도 그대로)
+const mobOk = (o) => o && o.ws && o.ws.readyState === 1 && o.scene === 'ground' && o.x != null && !((o.deadUntil || 0) > now()) && !jailed(o.acc) && zoneAtPx(o.x, o.y) >= 3; // 몬스터가 노릴 수 있는 사람 (몬스터 영역 안)
+function mobHit(M, o, dmg, how) { // 몬스터 → 사람
+  if ((o.invUntil || 0) > now()) return; const SP = MPRules.MOBS[M.k], att = { mob: M, id: -M.id, acc: { name: SP.name }, token: null, atkName: SP.name };
+  const h = hurt(att, o, dmg, false, how || `${SP.name}에게 맞음`); M.atkFx = now(); M.ch = 1;
+  areaSend(o, { t: 'mobAtk', m: M.id, v: o.id, dmg, hp: h.hp, dead: !!h.dead, nova: how ? 1 : 0 });
+}
+function mobMove(M, SP, gx, gy, k) { // 목표 쪽으로 한 걸음 (막히면 옆으로 미끄러짐)
+  const dx = gx - M.x, dy = gy - M.y, L = Math.hypot(dx, dy); if (L < 2) { M.moving = 0; return true; }
+  const st = Math.min(L, SP.spd * k * MOBR.tick / 1000), ux = dx / L * st, uy = dy / L * st; let ok = false;
+  if (mobStep(SP, M.x, M.y, M.x + ux, M.y + uy)) { M.x += ux; M.y += uy; ok = true; }
+  else if (Math.abs(ux) > 0.3 && mobStep(SP, M.x, M.y, M.x + Math.sign(ux) * st, M.y)) { M.x += Math.sign(ux) * st; ok = true; }
+  else if (Math.abs(uy) > 0.3 && mobStep(SP, M.x, M.y, M.x, M.y + Math.sign(uy) * st)) { M.y += Math.sign(uy) * st; ok = true; }
+  if (ok) { M.moving = 1; if (Math.abs(ux) > 0.5) M.dir = ux < 0 ? -1 : 1; M.face = Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? 2 : 3) : (dy < 0 ? 1 : 0); M.ch = 1; } else { M.moving = 0; M.goal = null; }
+  return ok;
+}
+function mobWander(M, SP) { const r = MOBR.wander * 32; for (let i = 0; i < 6; i++) { const x = M.sl.hx + (Math.random() * 2 - 1) * r, y = M.sl.hy + (Math.random() * 2 - 1) * r; if (mobStand(SP, x, y)) { M.goal = [x, y]; return; } } M.goal = [M.sl.hx, M.sl.hy]; }
+function mobAI(M, SP, t, ppl) {
+  const home = Math.hypot(M.x - M.sl.hx, M.y - M.sl.hy), leash = (SP.tier >= 4 ? 9 : MOBR.leash) * 32;
+  if (M.back) { if (home < 24) { M.back = false; M.hp = M.max; M.by.clear(); M.ch = 1; } else { if (!mobMove(M, SP, M.sl.hx, M.sl.hy, 1.2)) { M.x = M.sl.hx; M.y = M.sl.hy; } return; } } // 집으로 돌아가는 중: 사람 무시 · 도착하면 체력 다 참
+  if (home > leash) { M.tgt = null; M.back = true; return; }
+  if (M.tgt && (!mobOk(M.tgt) || Math.hypot(M.tgt.x - M.sl.hx, M.tgt.y - M.sl.hy) > leash + 96)) M.tgt = null;
+  if (!M.tgt) { let best = null, bd = SP.see * 32; for (const o of ppl) { const d = Math.hypot(o.x - M.x, o.y - 16 - M.y); if (d < bd) { bd = d; best = o; } } if (best && !SP.flee) M.tgt = best; if (SP.flee && best) M.flee = best; else M.flee = null; }
+  if (SP.nova && t >= M.novaAt && ppl.some((o) => Math.hypot(o.x - M.x, o.y - 16 - M.y) < SP.nova.r * 1.8)) { // 보스: 둘레 공격 (빨간 원이 먼저 보이고 0.7초 뒤 터짐)
+    M.novaAt = t + SP.nova.every; areaSend(M.tgt || ppl[0], { t: 'mobNova', m: M.id, r: SP.nova.r, el: SP.el, ms: 700 });
+    setTimeout(() => { if (!MOBS.has(M.id)) return; for (const o of online.values()) if (mobOk(o) && Math.hypot(o.x - M.x, o.y - 16 - M.y) < SP.nova.r + 12) mobHit(M, o, SP.nova.dmg, `${SP.name}의 ${({ fire: '불꽃 폭발', ice: '얼음 폭풍', earth: '땅 울림', wind: '회오리' })[SP.el] || '둘레 공격'}`); }, 700); }
+  if (SP.flee && M.flee) { const o = M.flee, dx = M.x - o.x, dy = M.y - o.y, L = Math.hypot(dx, dy) || 1; if (!mobMove(M, SP, M.x + dx / L * 64, M.y + dy / L * 64, 1)) mobWander(M, SP); return; }
+  if (M.tgt) { const o = M.tgt, reach = (SP.reach || 30 + 10 * ((SP.look && SP.look.sz) || 1)), d = Math.hypot(o.x - M.x, o.y - M.y); // 발끼리 거리 · 옆에 서서 때림 (몸 위에 안 겹침)
+    if (d <= reach) { M.moving = 0; if (t - M.atkAt >= SP.cd) { M.atkAt = t; const k = M.k; setTimeout(() => { const P = M.tgt; if (MOBS.has(M.id) && M.k === k && P && mobOk(P) && Math.hypot(P.x - M.x, P.y - M.y) <= reach + 14) mobHit(M, P, Math.round(SP.dmg * (0.85 + Math.random() * 0.3))); }, 260); M.atkFx = t; M.ch = 1; } return; } // 때리기: 0.26초 앞 동작 → 아직 가까우면 맞음
+    if (!SP.still) mobMove(M, SP, o.x + (M.x < o.x ? -1 : 1) * reach * 0.7, o.y + (M.y < o.y - 8 ? -6 : 4), 1); return; }
+  if (SP.still) return;
+  if (!M.goal || t > M.goalAt) { if (Math.random() < 0.55) mobWander(M, SP); else M.goal = null; M.goalAt = t + 2500 + Math.random() * 3500; }
+  if (M.goal && mobMove(M, SP, M.goal[0], M.goal[1], 0.45)) M.goal = null;
+}
+setInterval(() => { // 몬스터 한 걸음 (MOB.tick ms)
+  const t = now(), ppl = [], wake = 30 * 32;
+  for (const o of online.values()) if (mobOk(o)) ppl.push(o);
+  for (const sl of MOB_SLOTS) {
+    const M = sl.mob;
+    if (!M) { if (t >= sl.respawnAt) { const N = mobSpawn(sl); N.ch = 1; N.fresh = 1; } continue; }
+    const SP = MPRules.MOBS[M.k], near = ppl.filter((o) => Math.abs(o.x - M.x) < wake && Math.abs(o.y - M.y) < wake);
+    if (!near.length) { if (M.awake && t - M.seen > MOBR.sleepSec * 1000) { M.awake = false; M.tgt = null; M.back = false; M.goal = null; M.x = sl.hx; M.y = sl.hy; M.hp = M.max; M.by.clear(); M.moving = 0; M.ch = 1; } continue; }
+    M.awake = true; M.seen = t; mobAI(M, SP, t, near);
+  }
+  for (const viewer of online.values()) { // 보이는 몬스터만 보냄 (바뀐 것 · 새로 보인 것)
+    if (viewer.ws.readyState !== 1) continue; const K = viewer.mobKnown || (viewer.mobKnown = new Set());
+    if (viewer.scene !== 'ground' || viewer.x == null) { if (K.size) { send(viewer.ws, { t: 'mobGone', ids: [...K] }); K.clear(); } continue; }
+    const out = [], seen = new Set();
+    for (const M of MOBS.values()) { if (Math.abs(M.x - viewer.x) > AOI_X || Math.abs(M.y - viewer.y) > AOI_Y) continue; seen.add(M.id); if (!K.has(M.id)) { K.add(M.id); out.push(M); } else if (M.ch) out.push(M); }
+    const gone = []; for (const id of K) if (!seen.has(id)) { K.delete(id); gone.push(id); } if (gone.length) send(viewer.ws, { t: 'mobGone', ids: gone });
+    if (!out.length) continue; const b = Buffer.allocUnsafe(3 + out.length * 9); b[0] = 2; b.writeUInt16LE(out.length, 1);
+    out.forEach((M, i) => { const q = 3 + i * 9; b.writeUInt16LE(M.id, q); b[q + 2] = M.si; b.writeUInt16LE(Math.max(0, Math.min(65535, Math.round(M.x))), q + 3); b.writeUInt16LE(Math.max(0, Math.min(65535, Math.round(M.y))), q + 5); b[q + 7] = Math.max(M.hp > 0 ? 1 : 0, Math.min(100, Math.round(M.hp / M.max * 100))); b[q + 8] = (M.dir < 0 ? 1 : 0) | (M.moving ? 2 : 0) | (t - M.atkFx < 320 ? 4 : 0) | (M.fresh ? 8 : 0) | ((M.face & 3) << 4) | (M.back ? 64 : 0); });
+    viewer.ws.send(b);
+  }
+  for (const M of MOBS.values()) { M.ch = 0; M.fresh = 0; }
+}, MOBR.tick);
+function mobHurt(s, M, dmg, crit, o = {}) { // 사람 → 몬스터. 돌려줌: 화면에 보낼 맞은 정보
+  const SP = MPRules.MOBS[M.k]; if (M.hp <= 0) return null;
+  M.hp = Math.max(0, M.hp - dmg); M.by.set(s.token, (M.by.get(s.token) || 0) + dmg); M.ch = 1; if (!M.back && !SP.flee) M.tgt = M.tgt && mobOk(M.tgt) ? M.tgt : s; M.awake = true; M.seen = now();
+  const out = { id: M.id, dmg, hp: Math.round(M.hp / M.max * 100), crit };
+  if (M.hp <= 0) { out.dead = true; mobKill(M, s, o); } return out;
+}
+function mobKill(M, killer, o = {}) {
+  const SP = MPRules.MOBS[M.k], sl = M.sl; MOBS.delete(M.id); sl.mob = null;
+  if (SP.tier >= 4) { sl.respawnAt = now() + MOBR.bossMin * 60e3; (world.s.bossAt = world.s.bossAt || {})[M.k] = sl.respawnAt; dirty = true; }
+  else sl.respawnAt = now() + (MOBR.respawnSec[0] + Math.random() * (MOBR.respawnSec[1] - MOBR.respawnSec[0])) * 1000;
+  for (const v of online.values()) if (v.mobKnown && v.mobKnown.has(M.id)) { v.mobKnown.delete(M.id); send(v.ws, { t: 'mobDie', id: M.id, k: M.k, x: Math.round(M.x), y: Math.round(M.y), by: killer.acc.name }); }
+  const total = [...M.by.values()].reduce((a, b) => a + b, 0) || 1;
+  for (const [tok, d] of M.by) { // 보상: 막타 = 다 · 도운 사람 = 경험치 절반 · 보스는 3% 넘게 때린 사람 모두 다
+    const p = [...online.values()].find((q) => q.token === tok); if (!p || !p.acc || p.scene !== 'ground' || p.x == null || Math.hypot(p.x - M.x, p.y - M.y) > 900) continue;
+    const isK = p === killer, full = isK || (SP.tier >= 4 && d / M.max >= MOBR.bossShare); if (!full && d / total < 0.1) continue;
+    const xp = addXp(p.acc, Math.round(SP.xp * (full ? 1 : MOBR.assistXp)), false), items = [];
+    let coin = 0; if (full) { coin = Math.round(SP.coin[0] + Math.random() * (SP.coin[1] - SP.coin[0])) + MPRules.mobGold(jobOf(p), jobSt(p)); if (coin > 0) addPcoin(p, coin, `${SP.name} 잡음`);
+      if (Math.random() < SP.drop) items.push(['mo_' + M.k, 1]); for (const [id, n, pr] of SP.mats || []) if (Math.random() < pr) items.push([id, n]);
+      for (const [id, n] of items) give(p, id, n); }
+    stat(p.acc, isK ? 'mobKills' : 'mobAssists'); if (isK || full) { p.acc.mobs = p.acc.mobs || {}; p.acc.mobs[M.k] = (p.acc.mobs[M.k] || 0) + 1; if (SP.tier >= 4) stat(p.acc, 'bossKills'); if (SP.tier === 3) stat(p.acc, 'rareKills'); }
+    if (isK && o.ranged) stat(p.acc, 'rangedKills'); if (isK && o.back) stat(p.acc, 'backKills');
+    dirty = true; send(p.ws, { t: 'mobLoot', k: M.k, xp, coin, items, kill: isK });
+  }
+  if (SP.tier >= 4) { const msg = JSON.stringify({ t: 'toast', text: `👑 ${killer.acc.name}${M.by.size > 1 ? ` 외 ${M.by.size - 1}명` : ''}이(가) ${SP.name}을(를) 쓰러뜨렸어요! (${MOBR.bossMin / 60}시간 뒤 다시 나타나요)` }); for (const v of online.values()) if (v.ws.readyState === 1) v.ws.send(msg); }
+}
+// 사람의 공격이 몬스터에 닿는지: 근접 = 앞 네모 · 멀리 = 직선 (가장 가까운 한 마리) · 폭발 = 둘레
+function mobTargets(s, W2, D, cx, cy, k, lv) {
+  const list = []; for (const M of MOBS.values()) if (M.hp > 0 && Math.abs(M.x - s.x) < 420 && Math.abs(M.y - s.y) < 420) list.push(M); if (!list.length) return [];
+  const rad = (M) => 14 * ((MPRules.MOBS[M.k].look || {}).sz || 1), out = [];
+  if (!W2.proj) { const reach = W2.reach * k, wide = W2.wide * k; for (const M of list) { const dx = M.x - cx, dy = M.y - 12 - cy, along = dx * D[0] + dy * D[1], side = Math.abs(dx * D[1] - dy * D[0]); if (along > -10 - rad(M) && along < reach + 10 + rad(M) && side < wide / 2 + 10 + rad(M)) out.push(M); } return out; }
+  const rays = W2.ray ? [-0.22, 0, 0.22] : [0];
+  for (const a of rays) { const ca = Math.cos(a), sa = Math.sin(a), dx0 = D[0] * ca - D[1] * sa, dy0 = D[0] * sa + D[1] * ca; let best = null, bd = W2.range * k;
+    for (const M of list) { const dx = M.x - cx, dy = M.y - 12 - cy, along = dx * dx0 + dy * dy0, side = Math.abs(dx * dy0 - dy * dx0); if (along > 0 && along < bd && side < 14 + rad(M)) { bd = along; best = M; } }
+    if (W2.boom) { const ex = cx + dx0 * bd, ey = cy + dy0 * bd, r = W2.boom * (lv ? 2 : 1); for (const M of list) if (Math.hypot(M.x - ex, M.y - 12 - ey) < r + rad(M) && !out.includes(M)) out.push(M); }
+    else if (best && !out.includes(best)) out.push(best); }
+  return out;
+}
 
 // ------------------------------------------------------------ 나라·전투 방송
 // ---- 수정: 영토마다 체력 (깨지면 영토를 잃고, 수도 수정이면 나라가 무너짐)
@@ -2290,7 +2421,7 @@ async function adminOp(m) {
       const ent = Object.entries(state.accounts).find(([, a]) => a && a.name === String(m.name || '')); if (!ent) return { ok: false, err: '그 이름의 사람이 없어요' };
       const acc = ent[1]; acc.admin = !!m.on;
       if (acc.admin) { acc.skills = acc.skills || {}; for (const [k, M] of Object.entries(MPRules.MAGIC)) acc.skills[k] = MPRules.MAGIC_TIER[M.tier].max;
-        const inv = ensureInv(acc); for (const id of ['t_axe2', 't_pick2', 't_shovel2', 't_hoe2', 't_rod2', 't_staff']) if (!MPRules.invCount(inv, id)) MPRules.invAdd(inv, id, 1); for (const k of Object.keys(MPRules.MATS)) { const c = MPRules.invCount(inv, k); if (c < 30) MPRules.invAdd(inv, k, 30 - c); } acc.mana = MPRules.MANA.max; }
+        const inv = ensureInv(acc); for (const id of ['t_axe2', 't_pick2', 't_shovel2', 't_hoe2', 't_rod2', 't_staff']) if (!MPRules.invCount(inv, id)) MPRules.invAdd(inv, id, 1); for (const k of Object.keys(MPRules.MATS)) { if (MPRules.MATS[k].mob || MPRules.MATS[k].potion) continue; const c = MPRules.invCount(inv, k); if (c < 30) MPRules.invAdd(inv, k, 30 - c); } acc.mana = MPRules.MANA.max; }
       dirty = true;
       for (const o of online.values()) if (o.token === ent[0]) { send(o.ws, { t: 'skills', skills: acc.skills || {}, slots: acc.slots || [null, null], text: acc.admin ? '🛠 관리자 계정이 켜졌어요 · 마법·도구 전부, 마나·쿨타임·재료 제한 없음' : '관리자 계정이 꺼졌어요' }); send(o.ws, invMsg(acc)); send(o.ws, { t: 'admin', on: acc.admin }); }
       return { ok: true, name: acc.name, admin: acc.admin }; }
@@ -2299,8 +2430,16 @@ async function adminOp(m) {
       const o = [...online.values()].find((x) => x.token === ent[0]); if (!o || o.scene !== 'ground' || o.x == null) return { ok: false, err: '그 사람이 땅에 접속해 있어야 해요' };
       const slots = Array(18).fill(null); for (const q of (Array.isArray(m.items) ? m.items : []).slice(0, 18)) { const k = String(q.k || ''); if (!/^(m_|ms_|fi_|f_|t_)\w+$/.test(k)) continue; MPRules.slotsAdd([slots], k, Math.max(1, Math.min(999, q.n | 0))); }
       const L = dropLoot(o.x, o.y + 20, { k: 'bundle', slots, who: '보물' }, 'ground'); return { ok: true, id: L && L.id }; }
+    case 'mobs': { // 관리자: 몬스터 자리 목록 (x·y 칸을 주면 가까운 순 20곳)
+      const L = MOB_SLOTS.map((sl) => ({ slot: sl.id, z: sl.z, x: Math.floor(sl.hx / 32), y: Math.floor(sl.hy / 32), boss: sl.boss || null, k: sl.mob ? sl.mob.k : null, id: sl.mob ? sl.mob.id : null, hp: sl.mob ? Math.round(sl.mob.hp) : 0, max: sl.mob ? sl.mob.max : 0, mx: sl.mob ? Math.round(sl.mob.x) : null, my: sl.mob ? Math.round(sl.mob.y) : null, respawnIn: sl.mob ? 0 : Math.max(0, Math.round((sl.respawnAt - now()) / 1000)) }));
+      if (m.x != null) L.sort((a, b) => Math.hypot(a.x - m.x, a.y - m.y) - Math.hypot(b.x - m.x, b.y - m.y));
+      const cnt = {}; for (const q of L) if (q.k) cnt[q.k] = (cnt[q.k] || 0) + 1; return { ok: true, total: MOB_SLOTS.length, alive: MOBS.size, count: cnt, list: m.x != null ? L.slice(0, 20) : L }; }
+    case 'mobPut': { // 관리자·시험: 그 자리 몬스터를 k 종류로 바꿔 다시 생기게 (k 없으면 같은 종류로 · all = 모든 자리 지금 다시)
+      if (m.all) { for (const sl of MOB_SLOTS) { if (sl.mob) MOBS.delete(sl.mob.id); sl.mob = null; sl.respawnAt = 0; } world.s.bossAt = {}; dirty = true; return { ok: true }; }
+      const sl = MOB_SLOTS[m.slot | 0]; if (!sl) return { ok: false, err: '그런 자리가 없어요' }; const k = m.k ? String(m.k) : null; if (k && !MPRules.MOBS[k]) return { ok: false, err: '그런 몬스터가 없어요' };
+      if (sl.mob) MOBS.delete(sl.mob.id); const keep = sl.boss; if (k) sl.boss = k; const M = mobSpawn(sl); sl.boss = keep; M.ch = 1; M.fresh = 1; if (world.s.bossAt && k) delete world.s.bossAt[k]; return { ok: true, id: M.id, k: M.k, x: Math.floor(sl.hx / 32), y: Math.floor(sl.hy / 32) }; }
     case 'giveBag': { // 관리자: 이름으로 찾은 사람 가방에 물건 넣기 (재료·마법석 시험용)
-      const name = String(m.name || ''), k = String(m.k || ''), n = Math.max(1, Math.min(999, m.n | 0)); if (!/^(m_|ms_|fi_|f_|t_)\w+$/.test(k)) return { ok: false, err: '물건 이름이 이상해요' };
+      const name = String(m.name || ''), k = String(m.k || ''), n = Math.max(1, Math.min(999, m.n | 0)); if (!/^(m_|ms_|fi_|f_|t_|p_|mo_)\w+$/.test(k)) return { ok: false, err: '물건 이름이 이상해요' };
       const ent = Object.entries(state.accounts).find(([, a]) => a && a.name === name); if (!ent) return { ok: false, err: '그 이름의 사람이 없어요' };
       const acc = ent[1], left = MPRules.invAdd(ensureInv(acc), k, n); dirty = true;
       for (const o of online.values()) if (o.token === ent[0]) send(o.ws, invMsg(acc)); return { ok: true, bag: MPRules.invCounts(acc.inv), left }; }

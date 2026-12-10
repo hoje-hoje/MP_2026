@@ -27,3 +27,6 @@
 
 ## NPC 그림 (`client/assets/npc/`)
 - silk.png = 꾸미기 신사 실크. **선생님이 직접 그린 그림** (그대로 씀). 원본 `tools/sprites/npc/silk_orig.png` → `silk_recolor.py`로 빈 곳 채우기·선 색 검정만 바꿈
+
+## 몬스터 그림 (`client/mobart.js`, 12/10 밤 11)
+- 17종 모두 **코드로 직접 그림** (원·곡선 경로 + 진한 테두리). 다른 그림·팩에서 가져온 픽셀 없음. 전리품 칸 그림도 같은 코드로 작게.
