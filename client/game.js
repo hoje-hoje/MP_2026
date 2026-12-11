@@ -3303,7 +3303,7 @@
     const camX = Math.round(RW + 64 <= sw ? RW / 2 - sw / 2 : Math.max(-32, Math.min(RW + 32 - sw, player.x - sw / 2)));
     const camY = Math.round(bot - top <= sh ? (top + bot) / 2 - sh / 2 : Math.max(top, Math.min(bot - sh, player.y - 40 - sh / 2)));
     ctx.setTransform(dpr * z, 0, 0, dpr * z, -camX * dpr * z, -camY * dpr * z); skyCam.x = camX; skyCam.y = camY;
-    { const gr = ctx.createLinearGradient(0, DY, 0, DY + 70); gr.addColorStop(0, 'rgba(255,226,160,0.45)'); gr.addColorStop(1, 'rgba(255,226,160,0)'); ctx.fillStyle = gr; ctx.fillRect(7 * TILE, RH, 3 * TILE, 70); } // 문 밖 빛
+    { const gr = ctx.createLinearGradient(0, RH, 0, RH + 70); gr.addColorStop(0, 'rgba(255,226,160,0.45)'); gr.addColorStop(1, 'rgba(255,226,160,0)'); ctx.fillStyle = gr; ctx.fillRect(7 * TILE, RH, 3 * TILE, 70); } // 문 밖 빛
     palBlit1(ctx, ART.x_b_palace_in, A.parts[0]); palCrests(ctx, A.parts[0], col);
     for (const [x, y] of A.flags) { // 현관 홀 큰 깃발 (나라 색)
       ctx.fillStyle = '#1c0e06'; ctx.fillRect(x - 14, y - 2, 28, 6); ctx.fillRect(x - 12, y + 2, 24, 50);
@@ -3391,7 +3391,7 @@
     const camX = Math.round(RW + 32 <= sw ? RW / 2 - sw / 2 : Math.max(-16, Math.min(RW + 16 - sw, player.x - sw / 2)));
     const camY = Math.round(RH + 80 <= sh ? RH / 2 - sh / 2 + 16 : Math.max(-40, Math.min(RH + 50 - sh, player.y - 30 - sh / 2)));
     ctx.setTransform(dpr * z, 0, 0, dpr * z, -camX * dpr * z, -camY * dpr * z); skyCam.x = camX; skyCam.y = camY;
-    { const gr = ctx.createLinearGradient(0, DY, 0, DY + 70); gr.addColorStop(0, 'rgba(255,236,170,0.5)'); gr.addColorStop(1, 'rgba(255,236,170,0)'); ctx.fillStyle = gr; ctx.fillRect(DX, DY - 4, DW, 74); } // 문 밖 빛
+    { const gr = ctx.createLinearGradient(0, RH, 0, RH + 70); gr.addColorStop(0, 'rgba(255,236,170,0.5)'); gr.addColorStop(1, 'rgba(255,236,170,0)'); ctx.fillStyle = gr; ctx.fillRect(DX, RH - 4, DW, 74); } // 문 밖 빛
     const im = ART['x_b_' + R.kind + '_in']; if (im) palBlit(ctx, im, A.parts[0], 0, 0); else { ctx.fillStyle = '#6a4e36'; ctx.fillRect(0, 0, RW, RH); }
     for (const [i, [lx, ly]] of A.lamps.entries()) { pxFire(ctx, lx * 2, ly * 2 + 4, 1, 2, 2, t, 80 + i); addLight(ctx, lx * 2, ly * 2, 'd_lantern', { r: 170 }); } // 벽 등불
     for (const [i, [gx, gy, r, c]] of A.glow.entries()) { // 가마 불 · 가마솥 빛
