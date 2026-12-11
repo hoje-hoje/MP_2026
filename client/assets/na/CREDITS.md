@@ -19,6 +19,7 @@
   - **12/10 밤 10 중립 마을 건물 바깥 = 선생님이 직접 그린 그림 (그대로 씀, 다시 그리지 않음):** 원본 `tools/sprites/nbld/user/b1_cottage.png · b2_brickhall.png · b3_timber.png · b4_shop.png`
     → `tools/sprites/nbld/cut_user_bld.py`가 3배 확대된 그림을 1배로 줄이고(3×3 가운데 점) 가장자리 바탕색만 투명하게 → `pot_out.png`(초가집) · `trn_out.png`(벽돌 회관 왼쪽) · `bld_out.png`(벽돌 회관 오른쪽 작은 집) · `frg_out.png`(목조 탑집) · `shop_out.png`(초록 나무 집)
   - **12/10 밤 10 실내 = 전부 코드로 직접 그림** (`tools/sprites/nbld/compose_nbld.py`, 다른 그림에서 가져온 픽셀 없음): `sto_in.png`(제작소 28×18) · `frg_in.png`(대장간 22×20) · `pot_in.png`(물약제작소 20×20) · `trn_in.png`(훈련소 28×20) · `bld_in.png`(건축 상점 20×16)
+  - **12/11 크게:** 같은 코드로 다시 그림 · `sto_in.png` 36×24 · `frg_in.png` 30×26 · `pot_in.png` 28×26 · `trn_in.png` 36×26 · `bld_in.png` 26×22 (외부 그림 없음)
   - palace1.png · palace2.png · palace3.png = 왕궁 바깥 레벨 1·2·3 (20×20 · 24×24 · 28×28칸 + 위로 8~11칸, 16px · 12/10 밤 둥글게 다시): 성 배치(둥근 망루·안뜰·높은 본관·정문)만 선생님이 준 설계도 스케치와 참고 그림의 '깔끔하고 웅장한 느낌'을 보고 참고, 픽셀은 하나도 가져오지 않고 전부 코드로 직접 그림 (둥근 망루 · 휜 원뿔 지붕 · 반원 박공과 장미창 · 아치 문·창 · 잔디 · 둥근 자갈 광장과 분수 · 동그란 꽃밭 · 둥근 나무 · 담쟁이 · 반원 계단). 부분별(바닥·뒤·본관·가운데 망루·나무·분수·앞)로 잘라 세로로 쌓음. 만드는 코드 = tools/sprites/palace/compose_palace_lv.py (옛 palace.png·compose_palace.py는 지움)
   - palace_in.png = 왕궁 실내 왕좌의 방 (18×13칸 + 위로 2칸): 왕좌·기둥·전략 테이블·책장·갑옷 석상·쓰레기통·화분·융단 모두 직접 그림. 만드는 코드 = tools/sprites/palace/compose_palace_in.py
   - house.png = TilesetHouse (0,0)-(64,48) 주황 초가집 → 중립 광장 집 (12/10 밤 10부터 안 씀 · 광장은 중립 마을 5채)

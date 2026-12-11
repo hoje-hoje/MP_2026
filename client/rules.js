@@ -1333,8 +1333,8 @@
     return { ok, walk };
   }
   function townAll(spawns, fns) { return (spawns || []).map(([sx, sy]) => townLayout(sx, sy, fns.ok, fns.walk)); } // [광장 번호] = 건물 목록
-  const NBLD_IN = { sto: [28, 18], frg: [22, 20], pot: [20, 20], trn: [28, 20], bld: [20, 16] }; // 실내 칸 수 (가로·세로)
-  const TRN_DUMMY = [[4, 7], [7, 6], [10, 7], [5, 12], [9, 12], [17, 7], [20, 6], [23, 7], [18, 12], [22, 12]]; // 훈련소 허수아비 칸
+  const NBLD_IN = { sto: [36, 24], frg: [30, 26], pot: [28, 26], trn: [36, 26], bld: [26, 22] }; // 실내 칸 수 (가로·세로) · 12/11 크게 (좀비고처럼 1.5배 + 카메라 따라감)
+  const TRN_DUMMY = [[5, 8], [9, 7], [13, 8], [6, 12], [12, 12], [7, 16], [11, 16], [30, 8], [26, 7], [22, 8], [29, 12], [23, 12], [28, 16], [24, 16]]; // 훈련소 허수아비 칸 14 (compose_nbld.py build_trn 과 같음)
   // 강화 (대장간 모루): 사람마다 1개 (직업을 바꿔도 그대로) · 실패해도 내려가지 않고 재료만 사라짐 · lv = 지금 강화 단계 → 다음 단계 비용
   const ENH = { max: 10, rate: [1, 1, 1, 0.9, 0.8, 0.7, 0.6, 0.5, 0.4, 0.3], dmg: 0.08, cost: (lv) => Object.assign({ m_ore: 1 + lv, m_stone: 3 + lv * 2 }, lv >= 5 ? { m_hide: lv - 4 } : {}) };
   const enhMul = (lv) => 1 + ENH.dmg * Math.max(0, Math.min(ENH.max, lv | 0));

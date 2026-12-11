@@ -1,7 +1,7 @@
 # 나라 건물 실내·바깥 그림 (12/10 밤 10) · 16px 그림 → 게임에서 2배
 # 선생님: "여러 명이 왕국을 이용할 테니까 무조건 큼직하게 · 거의 20×20이 기본 · 가로·세로에 변형 ·
 #         제작소는 제작대를 여러 개 두고 가로를 길게"
-# 건물: sto 제작소(=저장소) 28×18 · frg 대장간 22×20 · pot 물약제작소 20×20 · trn 훈련소 28×20
+# 건물 (12/11 크게): sto 제작소(=저장소) 36×24 · frg 대장간 30×26 · pot 물약제작소 28×26 · trn 훈련소 36×26 · bld 건축 상점 26×22
 # 바깥(지도 위 모습) = 선생님이 직접 그린 그림 그대로 (cut_user_bld.py) · 제작소 바깥은 원래 저장소 그림
 # 원칙 (docs/MAKER_STUDY.md · 꾸미기 가게·제작소와 같은 틀): 벽 3칸 · 벽 밑 그늘 · 가운데 길(문 3칸)은 비움 ·
 #   빛은 왼쪽 위 · "안 네모나게": 둥근 융단·창·통·모루·가마솥·허수아비
@@ -497,74 +497,82 @@ def bench_seat(cv, x0, x1, by):  # 긴 나무 의자 (둥근 끝)
             for y in range(by - 4, by + 1): cv.put(x, y, DW[3])
 
 # ═════════ 실내 4곳
-def build_sto():  # 제작소 28×18: 제작대 6개 (뒤 벽 4 + 가운데 길 양옆 2) · 나라 상자 2 · 통·자루·통나무
-    R = Room('sto', 28, 18, '제작소'); floor(R, 'plank'); rug(R, R.W / 2, 9.4 * T, 3.6 * T, 2.4 * T, TEAL, MUST); doormat(R)
-    walls(R, [T + 2, 7 * T, 14 * T, 21 * T, R.W - T - 4]); wall_deco(R, [3.5 * T, 10.5 * T, 17.5 * T, R.W - 3.5 * T], [7 * T, 14 * T, 21 * T])
-    benches = [(2, 3), (8, 3), (15, 3), (21, 3), (3, 9), (20, 9)]
+def build_sto():  # 제작소 36×24 (12/11 크게): 제작대 8개 (뒤 벽 4 + 양옆 4) · 나라 상자 2 (뒤 가운데) · 통·자루·통나무·숫돌
+    R = Room('sto', 36, 24, '제작소'); floor(R, 'plank'); rug(R, R.W / 2, 12.5 * T, 4.8 * T, 3.2 * T, TEAL, MUST); doormat(R)
+    walls(R, [T + 2, 9 * T, 18 * T, 27 * T, R.W - T - 4]); wall_deco(R, [5 * T, 13.5 * T, 22.5 * T, 31 * T], [9 * T, 18 * T, 27 * T])
+    benches = [(2, 3), (8, 3), (23, 3), (29, 3), (3, 10), (28, 10), (3, 16), (28, 16)]
     for i, (bx, by) in enumerate(benches):
         cv = R.cv(); x0, x1, yt = bx * T + 4, (bx + 5) * T - 4, by * T + 3; workbench(cv, x0, x1, yt, 15, 11); bench_top(cv, x0, yt, i % 3); R.commit(cv, 'bench%d' % i, by + 2)
         R.B(bx, by, bx + 4, by + 1); R.st('bench', bx + 2.5, by + 2.4, n=i)
-    for i, (cx0, cy0) in enumerate([(1, 6), (24, 6)]):
+    for i, (cx0, cy0) in enumerate([(14, 3), (19, 3)]):
         cv = R.cv(); chest(cv, cx0 * T + 3, (cx0 + 3) * T - 3, (cy0 + 2) * T - 2, 13); R.commit(cv, 'chest%d' % i, cy0 + 2)
         R.B(cx0, cy0, cx0 + 2, cy0 + 1); R.st('chest', cx0 + 1.5, cy0 + 2.4, n=i); R.FLAGS.append([cx0 + 1.5, cy0 + 0.2])
-    cv = R.cv(); barrel(cv, 1 * T + 10, 13 * T - 1, 6.5, 17); R.commit(cv, 'barrelA', 13); R.B(1, 12, 1, 12)
-    cv = R.cv(); barrel(cv, 26 * T + 6, 13 * T - 1, 6.5, 17); R.commit(cv, 'barrelB', 13); R.B(26, 12, 26, 12)
-    cv = R.cv(); sack(cv, 2 * T, 16 * T - 2, 6.5); sack(cv, 2 * T + 10, 16 * T + 1, 5.5); R.commit(cv, 'sacks', 16); R.B(1, 15, 2, 15)
-    cv = R.cv(); logs(cv, 25 * T + 4, 16 * T + 4); R.commit(cv, 'logs', 17); R.B(24, 15, 26, 16)
-    cv = R.cv(); grindstone(cv, 6 * T, 16 * T + 4); R.commit(cv, 'grind', 17); R.B(5, 15, 6, 16)
-    for i, px in enumerate((10, 17)): cv = R.cv(); plant(cv, px * T + 8, 17 * T - 1); R.commit(cv, 'plant%d' % i, 17); R.B(px, 16, px, 16)
+    for i, (bx, by) in enumerate([(1, 7), (34, 7), (1, 14), (34, 14)]):
+        cv = R.cv(); barrel(cv, bx * T + (10 if bx < 18 else 6), (by + 1) * T - 1, 6.5, 17); R.commit(cv, 'barrel%d' % i, by + 1); R.B(bx, by, bx, by)
+    cv = R.cv(); sack(cv, 2 * T, 22 * T - 2, 6.5); sack(cv, 2 * T + 10, 22 * T + 1, 5.5); R.commit(cv, 'sacks', 22); R.B(1, 21, 2, 21)
+    cv = R.cv(); logs(cv, 33 * T + 4, 22 * T + 4); R.commit(cv, 'logs', 23); R.B(32, 21, 34, 22)
+    cv = R.cv(); grindstone(cv, 7 * T, 22 * T + 4); R.commit(cv, 'grind', 23); R.B(6, 21, 7, 22)
+    cv = R.cv(); grindstone(cv, 29 * T, 22 * T + 4); R.commit(cv, 'grind2', 23); R.B(28, 21, 29, 22)
+    for i, px in enumerate((12, 23)): cv = R.cv(); plant(cv, px * T + 8, 23 * T - 1); R.commit(cv, 'plant%d' % i, 23); R.B(px, 22, px, 22)
     return R
-def build_frg():  # 대장간 22×20: 큰 가마 (뒤 벽 가운데) · 모루 4 · 무기 걸이 · 석탄 · 물통 · 숫돌
-    R = Room('frg', 22, 20, '대장간'); floor(R, 'stone'); doormat(R)
-    walls(R, [T + 2, 6 * T, 16 * T, R.W - T - 4], STONE); wall_deco(R, [], [6 * T, 16 * T])
-    cv = R.cv(); weapon_rack(cv, int(2.2 * T), 10); weapon_rack(cv, int(16.6 * T), 10); R.commit(cv)
-    cv = R.cv(); furnace(R, cv, 8 * T + 2, 14 * T - 2, 5 * T - 2); R.commit(cv, 'furnace', 5); R.B(8, 3, 13, 4)
-    for i, (ax, ay) in enumerate([(5, 8), (15, 8), (5, 13), (15, 13)]):
+def build_frg():  # 대장간 30×26 (12/11 크게): 큰 가마 (뒤 벽 가운데) · 모루 6 · 무기 걸이 4 · 석탄 2 · 물통 · 숫돌 2 · 통
+    R = Room('frg', 30, 26, '대장간'); floor(R, 'stone'); doormat(R)
+    walls(R, [T + 2, 9 * T, 21 * T, R.W - T - 4], STONE); wall_deco(R, [], [9 * T, 21 * T])
+    cv = R.cv(); weapon_rack(cv, int(2.2 * T), 10); weapon_rack(cv, int(5.4 * T), 10); weapon_rack(cv, int(22 * T), 10); weapon_rack(cv, int(25.2 * T), 10); R.commit(cv)
+    cv = R.cv(); furnace(R, cv, 12 * T + 2, 18 * T - 2, 5 * T - 2); R.commit(cv, 'furnace', 5); R.B(12, 3, 17, 4)
+    for i, (ax, ay) in enumerate([(6, 9), (22, 9), (6, 14), (22, 14), (6, 19), (22, 19)]):
         cv = R.cv(); anvil(cv, ax * T + 16, (ay + 1) * T + 6); R.commit(cv, 'anvil%d' % i, ay + 1)
         R.B(ax, ay, ax + 1, ay); R.st('anvil', ax + 1, ay + 1.6, n=i)
     cv = R.cv(); coal(cv, 2 * T + 6, 5 * T + 6); R.commit(cv, 'coal', 5); R.B(1, 3, 3, 4)
-    R.npc('smith', 11, 5)  # 12/10 하늘 상점가 → 중립 마을: 대장장이 볼트 (무기·작업대)
-    cv = R.cv(); barrel(cv, 19 * T + 8, 5 * T + 4, 7, 15, GLASS); R.commit(cv, 'quench', 5); R.B(19, 3, 20, 4)
-    cv = R.cv(); grindstone(cv, 2 * T + 6, 18 * T + 4); R.commit(cv, 'grind', 19); R.B(1, 17, 3, 18)
-    cv = R.cv(); barrel(cv, 19 * T + 8, 18 * T + 4, 6.5, 16); R.commit(cv, 'barrel', 19); R.B(19, 17, 20, 18)
+    cv = R.cv(); coal(cv, 9 * T + 6, 5 * T + 6); R.commit(cv, 'coal2', 5); R.B(8, 3, 10, 4)
+    R.npc('smith', 15, 5)  # 대장장이 볼트 (무기·작업대) · 가마 앞
+    cv = R.cv(); barrel(cv, 20 * T + 8, 5 * T + 4, 7, 15, GLASS); R.commit(cv, 'quench', 5); R.B(19, 3, 21, 4)
+    cv = R.cv(); barrel(cv, 27 * T + 8, 5 * T + 4, 6.5, 16); barrel(cv, 26 * T + 2, 5 * T + 6, 5.5, 13); R.commit(cv, 'barrels', 5); R.B(25, 3, 28, 4)
+    cv = R.cv(); grindstone(cv, 2 * T + 6, 24 * T + 4); R.commit(cv, 'grind', 25); R.B(1, 23, 3, 24)
+    cv = R.cv(); grindstone(cv, 27 * T + 6, 24 * T + 4); R.commit(cv, 'grind2', 25); R.B(26, 23, 28, 24)
+    cv = R.cv(); logs(cv, 2 * T + 8, 14 * T + 4); R.commit(cv, 'logs', 15); R.B(1, 13, 3, 14)
+    cv = R.cv(); barrel(cv, 27 * T + 8, 15 * T - 1, 6.5, 16); R.commit(cv, 'barrel', 15); R.B(27, 14, 28, 14)
     return R
-def build_pot():  # 물약제작소 20×20: 가마솥 4 · 병 선반 2 · 약초 탁자 · 화분
-    R = Room('pot', 20, 20, '물약제작소'); floor(R, 'plank'); rug(R, R.W / 2, 11 * T, 3.2 * T, 2.6 * T, PURP, GOLD); doormat(R)
-    walls(R, [T + 2, 10 * T, R.W - T - 4], PURP[1:]); wall_deco(R, [], [10 * T - 30, 10 * T + 30], BREW)
-    cv = R.cv(); shelf(cv, int(1.5 * T), int(8.3 * T), 6); shelf(cv, int(11.7 * T), int(18.5 * T), 6); R.commit(cv)
-    cv = R.cv(); herb_table(cv, 7 * T + 4, 13 * T - 4, 3 * T + 3); R.commit(cv, 'herbs', 5); R.B(7, 3, 12, 4)
-    for i, (ax, ay) in enumerate([(3, 8), (15, 8), (3, 14), (15, 14)]):
-        cv = R.cv(); cauldron(cv, ax * T + 16, (ay + 1) * T + 8, [BREW, PURP, RED, GLASS][i]); R.commit(cv, 'cauldron%d' % i, ay + 1)
-        R.B(ax, ay, ax + 1, ay); R.st('cauldron', ax + 1, ay + 1.7, n=i); R.GLOW.append([ax * T + 16, (ay + 1) * T - 8, 70, ['#7cf08a', '#c48cff', '#ff7a6a', '#8ac8ff'][i]])
-    for i, (px, py) in enumerate([(1, 4), (18, 4), (1, 17), (18, 17)]): cv = R.cv(); plant(cv, px * T + 8, (py + 1) * T - 1); R.commit(cv, 'plant%d' % i, py + 1); R.B(px, py, px, py)
-    cv = R.cv(); sack(cv, 2 * T + 12, 12 * T, 6); R.commit(cv, 'sack', 12); R.B(2, 11, 2, 11)
-    R.npc('seed', 10, 3)  # 정원 천사 플로라 (씨앗·작물 팔기) · 계산대 뒤
+def build_pot():  # 물약제작소 28×26 (12/11 크게): 가마솥 6 · 병 선반 2 · 약초 탁자 · 화분 4 · 자루 2
+    R = Room('pot', 28, 26, '물약제작소'); floor(R, 'plank'); rug(R, R.W / 2, 14 * T, 4.4 * T, 3.6 * T, PURP, GOLD); doormat(R)
+    walls(R, [T + 2, 14 * T, R.W - T - 4], PURP[1:]); wall_deco(R, [], [14 * T - 34, 14 * T + 34], BREW)
+    cv = R.cv(); shelf(cv, int(1.5 * T), int(10.5 * T), 6, 9); shelf(cv, int(17.5 * T), int(26.5 * T), 6, 9); R.commit(cv)
+    cv = R.cv(); herb_table(cv, 11 * T + 4, 17 * T - 4, 3 * T + 3); R.commit(cv, 'herbs', 5); R.B(11, 3, 16, 4)
+    AMBER = [C(x) for x in ['4a2c0c', '6e4412', '96601a', 'c08426', 'e0a838', 'f4cc5c', 'fff0a8']]   # 금빛 물약
+    LIQ = [BREW, PURP, RED, GLASS, AMBER, TEAL]; GC = ['#7cf08a', '#c48cff', '#ff7a6a', '#8ac8ff', '#ffd36a', '#6ae0d0']
+    for i, (ax, ay) in enumerate([(4, 9), (22, 9), (4, 14), (22, 14), (4, 19), (22, 19)]):
+        cv = R.cv(); cauldron(cv, ax * T + 16, (ay + 1) * T + 8, LIQ[i]); R.commit(cv, 'cauldron%d' % i, ay + 1)
+        R.B(ax, ay, ax + 1, ay); R.st('cauldron', ax + 1, ay + 1.7, n=i); R.GLOW.append([ax * T + 16, (ay + 1) * T - 8, 70, GC[i]])
+    for i, (px, py) in enumerate([(1, 4), (26, 4), (1, 23), (26, 23)]): cv = R.cv(); plant(cv, px * T + 8, (py + 1) * T - 1); R.commit(cv, 'plant%d' % i, py + 1); R.B(px, py, px, py)
+    for i, (sx, sy) in enumerate([(2, 12), (25, 12)]): cv = R.cv(); sack(cv, sx * T + 12, (sy + 1) * T, 6); R.commit(cv, 'sack%d' % i, sy + 1); R.B(sx, sy, sx, sy)
+    R.npc('seed', 14, 3)  # 정원 천사 플로라 (씨앗·작물 팔기) · 약초 탁자 뒤
     return R
-def build_trn():  # 훈련소 28×20: 모래 원 2 · 허수아비 10 · 무기 걸이 · 긴 의자
-    R = Room('trn', 28, 20, '훈련소'); floor(R, 'plank'); doormat(R)
-    walls(R, [T + 2, 9 * T, 19 * T, R.W - T - 4], RED[1:]); wall_deco(R, [14 * T], [11.5 * T, 16.5 * T])
-    cv = R.cv(); weapon_rack(cv, int(1.6 * T), 10); weapon_rack(cv, int(7 * T), 10); weapon_rack(cv, int(17.6 * T), 10); weapon_rack(cv, int(23 * T), 10); R.commit(cv)
-    sand_ring(R, 7 * T, 10.5 * T, 5.6 * T, 5 * T); sand_ring(R, R.W - 7 * T, 10.5 * T, 5.6 * T, 5 * T)
-    spots = [(4, 7), (7, 6), (10, 7), (5, 12), (9, 12), (17, 7), (20, 6), (23, 7), (18, 12), (22, 12)]
+def build_trn():  # 훈련소 36×26 (12/11 크게): 모래 원 2 · 허수아비 14 (rules.js TRN_DUMMY 와 같음) · 무기 걸이 4 · 긴 의자 2 · 통
+    R = Room('trn', 36, 26, '훈련소'); floor(R, 'plank'); doormat(R)
+    walls(R, [T + 2, 12 * T, 24 * T, R.W - T - 4], RED[1:]); wall_deco(R, [18 * T], [15 * T, 21 * T])
+    cv = R.cv(); weapon_rack(cv, int(1.6 * T), 10); weapon_rack(cv, int(7.2 * T), 10); weapon_rack(cv, int(R.W / T - 9.7) * T, 10); weapon_rack(cv, int(R.W - 4.1 * T), 10); R.commit(cv)
+    sand_ring(R, 9.5 * T, 12.8 * T, 7 * T, 6.4 * T); sand_ring(R, R.W - 9.5 * T, 12.8 * T, 7 * T, 6.4 * T)
+    spots = [(5, 8), (9, 7), (13, 8), (6, 12), (12, 12), (7, 16), (11, 16), (30, 8), (26, 7), (22, 8), (29, 12), (23, 12), (28, 16), (24, 16)]
     for i, (dx, dy) in enumerate(spots):
         cv = R.cv(); dummy(cv, dx * T + 8, (dy + 1) * T - 2); R.commit(cv, 'dummy%d' % i, dy + 1); R.B(dx, dy, dx, dy); R.st('dummy', dx + 0.5, dy + 0.5, n=i)
-    for i, (sx, sy) in enumerate([(2, 16), (22, 16)]): cv = R.cv(); bench_seat(cv, sx * T + 2, (sx + 4) * T - 2, (sy + 1) * T - 2); R.commit(cv, 'seat%d' % i, sy + 1); R.B(sx, sy, sx + 3, sy)
-    cv = R.cv(); barrel(cv, 13 * T + 4, 4 * T + 8, 6, 15); barrel(cv, 14 * T + 10, 4 * T + 8, 6, 15); R.commit(cv, 'barrels', 4); R.B(13, 3, 14, 3)
+    for i, (sx, sy) in enumerate([(2, 22), (30, 22)]): cv = R.cv(); bench_seat(cv, sx * T + 2, (sx + 4) * T - 2, (sy + 1) * T - 2); R.commit(cv, 'seat%d' % i, sy + 1); R.B(sx, sy, sx + 3, sy)
+    cv = R.cv(); barrel(cv, 17 * T + 4, 4 * T + 8, 6, 15); barrel(cv, 18 * T + 10, 4 * T + 8, 6, 15); R.commit(cv, 'barrels', 4); R.B(17, 3, 18, 3)
+    for i, px in enumerate((1, 34)): cv = R.cv(); plant(cv, px * T + 8, 4 * T - 1); R.commit(cv, 'plant%d' % i, 4); R.B(px, 3, px, 3)
     return R
 
-def build_bld():  # 건축 상점 20×16: 아라엘 계산대 · 벽 선반(자재 견본) · 상자 · 통나무 · 돌 · 통
-    R = Room('bld', 20, 16, '건축 상점'); floor(R, 'plank'); rug(R, R.W / 2, 10 * T, 3.4 * T, 2.2 * T, SLATE, MUST); doormat(R)
-    walls(R, [T + 2, 10 * T, R.W - T - 4], LW[1:]); wall_deco(R, [5 * T, R.W - 5 * T], [10 * T - 40, 10 * T + 40])
-    cv = R.cv(); tool_board(cv, int(1.4 * T), int(3.4 * T), 14, 40); tool_board(cv, int(16.6 * T), int(18.6 * T), 14, 40); R.commit(cv)
-    cv = R.cv(); workbench(cv, 7 * T + 4, 13 * T - 4, 4 * T + 3, 15, 11); bench_top(cv, 7 * T + 4, 4 * T + 3, 1); R.commit(cv, 'counter', 6); R.B(7, 4, 12, 5)
-    R.npc('build', 10, 3)  # 건축 천사 아라엘 · 계산대 뒤
-    for i, (cx0, cy0) in enumerate([(1, 4), (16, 4)]):
+def build_bld():  # 건축 상점 26×22 (12/11 크게): 아라엘 계산대 · 벽 공구판 2 · 상자 4 · 통나무 · 돌 · 통 2 · 화분 2
+    R = Room('bld', 26, 22, '건축 상점'); floor(R, 'plank'); rug(R, R.W / 2, 13 * T, 4.4 * T, 2.8 * T, SLATE, MUST); doormat(R)
+    walls(R, [T + 2, 13 * T, R.W - T - 4], LW[1:]); wall_deco(R, [6 * T, R.W - 6 * T], [13 * T - 44, 13 * T + 44])
+    cv = R.cv(); tool_board(cv, int(1.4 * T), int(4.2 * T), 14, 40); tool_board(cv, int(R.W - 4.2 * T), int(R.W - 1.4 * T), 14, 40); R.commit(cv)
+    cv = R.cv(); workbench(cv, 10 * T + 4, 16 * T - 4, 4 * T + 3, 15, 11); bench_top(cv, 10 * T + 4, 4 * T + 3, 1); R.commit(cv, 'counter', 6); R.B(10, 4, 15, 5)
+    R.npc('build', 13, 3)  # 건축 천사 아라엘 · 계산대 뒤
+    for i, (cx0, cy0) in enumerate([(1, 4), (22, 4), (1, 8), (22, 8)]):
         cv = R.cv(); chest(cv, cx0 * T + 3, (cx0 + 3) * T - 3, (cy0 + 2) * T - 2, 13); R.commit(cv, 'crate%d' % i, cy0 + 2); R.B(cx0, cy0, cx0 + 2, cy0 + 1)
-    cv = R.cv(); logs(cv, 2 * T + 8, 12 * T + 4); R.commit(cv, 'logs', 13); R.B(1, 11, 3, 12)
-    cv = R.cv(); coal(cv, 17 * T + 8, 12 * T + 4); R.commit(cv, 'stones', 13); R.B(16, 11, 18, 12)
-    cv = R.cv(); barrel(cv, 1 * T + 10, 15 * T - 1, 6.5, 17); R.commit(cv, 'barrelA', 15); R.B(1, 14, 1, 14)
-    cv = R.cv(); barrel(cv, 18 * T + 6, 15 * T - 1, 6.5, 17); R.commit(cv, 'barrelB', 15); R.B(18, 14, 18, 14)
-    for i, px in enumerate((6, 13)): cv = R.cv(); plant(cv, px * T + 8, 15 * T - 1); R.commit(cv, 'plant%d' % i, 15); R.B(px, 14, px, 14)
+    cv = R.cv(); logs(cv, 2 * T + 8, 16 * T + 4); R.commit(cv, 'logs', 17); R.B(1, 15, 3, 16)
+    cv = R.cv(); coal(cv, 23 * T + 8, 16 * T + 4); R.commit(cv, 'stones', 17); R.B(22, 15, 24, 16)
+    cv = R.cv(); barrel(cv, 1 * T + 10, 21 * T - 1, 6.5, 17); R.commit(cv, 'barrelA', 21); R.B(1, 20, 1, 20)
+    cv = R.cv(); barrel(cv, 24 * T + 6, 21 * T - 1, 6.5, 17); R.commit(cv, 'barrelB', 21); R.B(24, 20, 24, 20)
+    for i, px in enumerate((8, 17)): cv = R.cv(); plant(cv, px * T + 8, 21 * T - 1); R.commit(cv, 'plant%d' % i, 21); R.B(px, 20, px, 20)
     return R
 
 def pack(R):
