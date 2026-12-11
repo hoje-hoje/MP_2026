@@ -1,4 +1,4 @@
-# 꾸미기 가게 실내 (12/11 다시) · 19×21칸 · 16px 그림 → 게임에서 2배
+# 꾸미기 가게 실내 (12/11 다시 · 크게) · 32×36칸 · 16px 그림 → 게임에서 2배
 # 선생님: "그 꾸미기 상점 이런 구조로 해줘. 대신 옷 마네킹 두는걸로" (나무 가게 그림: 왼쪽 세로로 방 3개 + 오른쪽 날개 + 오른쪽 아래 문)
 #  → 구조만 따라 함: 위 방 = 재봉실(마네킹·재봉틀·화장대) · 가운데 = 큰 홀(옷걸이·촛대) + 오른쪽 날개(계산대·실크·모자 선반) · 아래 방 = 탈의실(커튼 칸 2·긴 의자)
 #  → 그림은 전부 코드로 새로 (옛 compose_shop_in.py 의 색·가구 함수를 이어 씀)
@@ -7,8 +7,8 @@ import sys, os, json, math, random
 from PIL import Image, ImageFilter, ImageChops
 
 OUT = sys.argv[1] if len(sys.argv) > 1 else '.'
-T = 16; GW, GH = 19, 21; W, H = GW * T, GH * T
-DOOR = (12, 14); DOOR_ROW = 15   # 오른쪽 날개 아래 벽 3칸
+T = 16; GW, GH = 32, 36; W, H = GW * T, GH * T
+DOOR = (22, 24); DOOR_ROW = 24   # 오른쪽 날개(계산대 방) 아래 벽 3칸
 def C(h, a=255): h = h.lstrip('#'); return (int(h[0:2], 16), int(h[2:4], 16), int(h[4:6], 16), a)
 FLOOR = [C(x) for x in ['3e2620', '50301f', '643c26', '78492c', '8c5832', 'a0683a', 'b27a46', 'c28c54', 'd09e64']]  # 꿀빛 나무
 DW = [C(x) for x in ['1e1418', '2a1c1e', '3a2626', '4c3230', '5e3e38', '724c42', '885c4c']]             # 짙은 가구 나무
@@ -162,9 +162,6 @@ def mirror_arch(cv, cx, top, w, h):  # 계산대 뒤 큰 금 테 거울 (가운�
         for dx in range(-2, 2): cv.put(cx + dx, yy, OUTL if dx > -2 else DW[2])
     for dx in range(-4, 4): cv.put(cx + dx, ty - 1, OUTL)
     for dx in range(-2, 2): cv.put(cx + dx, ty - 2, RED[4])
-cv = Cv()
-for wx in (2.5 * T, W - 2.5 * T):
-    arch_window(cv, wx, 10, 24, 24)
 def stadium_counter(cv, x0, x1, ytop, depth, front):  # 둥근 끝 계산대: 윗면(밝은 나무 + 금 테) + 앞면(짙은 나무 판)
     r = depth / 2
     for x in range(x0, x1 + 1):
@@ -355,32 +352,21 @@ def hat_tree(cv, cx, by):  # 모자 걸이 나무 (휜 갈고리 · 모자는 �
         hooks.append((cx + k * 6 + (1 if k > 0 else 0), hy))
     return hooks
 
-TABLE_HATS, TREE_HATS = [], []
-# 계산대 (가운데 축 끝 주인공 · 실크는 뒤 3줄)
+TABLE_HATS = []
 
-# ═════════ 칸 지도 (# 바깥·벽 윗면 · F 벽 면 · . 바닥 · D 문)
-MAP = ['###################',
-       '#FFFFFFFFF#########',
-       '#FFFFFFFFF#########',
-       '#.........#########',
-       '#.........#########',
-       '#.........#########',
-       '#.........#########',
-       '#.........#########',
-       '#FFF...FFFFFFFFFFF#',
-       '#FFF...FFFFFFFFFFF#',
-       '#.................#',
-       '#.................#',
-       '#.................#',
-       '#.................#',
-       '#.................#',
-       '#FFF...FFF##DDD####',
-       '#FFF...FFF#########',
-       '#.........#########',
-       '#.........#########',
-       '#.........#########',
-       '###################']
-assert all(len(r) == GW for r in MAP) and len(MAP) == GH
+# ═════════ 칸 지도 (# 바깥·벽 윗면 · F 벽 면 · . 바닥 · D 문) · 32×36
+#  왼쪽 세로 3방: 위 재봉실 A (16×9) · 가운데 큰 홀 B (16×10) · 아래 탈의실 C (16×9) · 방 사이 통로 4칸
+#  오른쪽 날개 D (14×10) = 계산대 방 · 홀 B와 이어짐 · 아래 벽 가운데 문 3칸
+MAP = (['#' * 32]
+       + ['#' + 'F' * 16 + '#' * 15] * 2
+       + ['#' + '.' * 16 + '#' * 15] * 9
+       + ['#' + 'F' * 6 + '.' * 4 + 'F' * 6 + 'F' * 14 + '#'] * 2
+       + ['#' + '.' * 30 + '#'] * 10
+       + ['#' + 'F' * 6 + '.' * 4 + 'F' * 6 + '#' * 5 + 'DDD' + '#' * 7]
+       + ['#' + 'F' * 6 + '.' * 4 + 'F' * 6 + '#' * 15]
+       + ['#' + '.' * 16 + '#' * 15] * 9
+       + ['#' * 32])
+assert all(len(r) == GW for r in MAP) and len(MAP) == GH, [len(r) for r in MAP]
 at = lambda c, r: MAP[r][c] if 0 <= c < GW and 0 <= r < GH else '#'
 isfloor = lambda c, r: at(c, r) in '.D'
 isroom = lambda c, r: at(c, r) in '.DF'
@@ -419,21 +405,26 @@ for y in range(H):
         cv.put(x, y, rc(FLOOR, ri(FLOOR, v)))
 commit(cv, edge=False)
 
-# ═════════ 융단: 재봉실 둥근 융단(자두색) · 홀 가운데 길(진홍) · 문 앞 초록 깔개
+# ═════════ 융단: 재봉실 둥근 융단(자두) · 홀 세로 길(진홍, 위 방 ↔ 아래 방) · 계산대 앞 둥근 융단(진홍) · 탈의실 둥근 융단(청록) · 문 앞 초록 깔개
 cv = Cv()
-PLUM = CLOTH['plum']
-fill_ell(cv, 5.5 * T, 5.4 * T, 2.6 * T, 1.3 * T, lambda x, y, nx, ny: GOLD[2] if 0.78 < nx * nx + ny * ny < 0.86 else rc(PLUM, 1 + (1 if (nx * nx + ny * ny) < 0.5 else 0) + (1 if (hsh(x // 2, y // 2) % 9 == 0) else 0)))
-for y in range(10 * T, 15 * T):   # 가운데 길 (위 문 ↔ 아래 문)
-    for x in range(4 * T + 3, 7 * T - 3):
-        e = min(x - (4 * T + 3), (7 * T - 4) - x)
+def oval_rug(cx, cy, rx, ry, P, ring=GOLD[2]):
+    fill_ell(cv, cx, cy, rx, ry, lambda x, y, nx, ny: ring if 0.78 < nx * nx + ny * ny < 0.86 else (P[0] if nx * nx + ny * ny >= 0.95 else rc(P, 1 + (1 if (nx * nx + ny * ny) < 0.5 else 0) + (1 if (hsh(x // 2, y // 2) % 9 == 0) else 0))))
+oval_rug(9 * T, 7.9 * T, 5.4 * T, 2.6 * T, CLOTH['plum'])
+oval_rug(24 * T, 20.2 * T, 4.6 * T, 1.9 * T, RED[0:5])
+oval_rug(9 * T, 31.4 * T, 4.4 * T, 2.2 * T, CLOTH['teal'])
+RX0, RX1 = 7 * T + 3, 11 * T - 4
+for y in range(12 * T, 29 * T):   # 가운데 세로 길 (재봉실 통로 → 홀 → 탈의실)
+    for x in range(RX0, RX1 + 1):
+        e = min(x - RX0, RX1 - x)
         c = RED[1] if e == 0 else GOLD[2] if e == 2 else RED[2] if e in (1, 3) else RED[3]
-        m = (y - 10 * T) % 14; cx2 = 5.5 * T
-        if e > 3 and abs(abs(x + 0.5 - cx2) + abs(m - 7) - 4) < 0.8: c = GOLD[2]
+        m = (y - 12 * T) % 14; cx2 = 9 * T
+        if e > 3 and abs(abs(x + 0.5 - cx2) + abs(m - 7) - 5) < 0.8: c = GOLD[2]
+        if y >= 29 * T - 2: c = RED[1] if y == 29 * T - 1 else GOLD[2]
         cv.put(x, y, c)
 GRN = [C(x) for x in ['1e3a24', '2a4e2e', '3a6638', '4e7e44', '6a9a56']]
-for y in range(13 * T + 2, 15 * T):  # 문 앞 초록 깔개
-    for x in range(12 * T + 1, 15 * T - 1):
-        e = min(x - (12 * T + 1), (15 * T - 2) - x, y - (13 * T + 2))
+for y in range(22 * T + 2, 24 * T):  # 문 앞 초록 깔개
+    for x in range(DOOR[0] * T + 1, (DOOR[1] + 1) * T - 1):
+        e = min(x - (DOOR[0] * T + 1), ((DOOR[1] + 1) * T - 2) - x, y - (22 * T + 2))
         c = GRN[0] if e == 0 else GRN[3] if e == 2 else GRN[1] if e == 1 else (GRN[2] if ((x // 3 + y // 3) % 2) else GRN[1])
         cv.put(x, y, c)
 commit(cv, edge=False)
@@ -488,19 +479,25 @@ for x in (DOOR[0] * T - 1, (DOOR[1] + 1) * T):   # 문틀
     for y in range(DOOR_ROW * T, DOOR_ROW * T + T): cv.put(x, y, GOLD[2] if y > DOOR_ROW * T + 1 else GOLD[3])
 commit(cv, edge=False)
 
-# ═════════ 벽 장식 (창 · 커튼 · 모자 선반 · 촛대 · 거울 · 천 두루마리 칸 · 그림)
-cv = Cv(); arch_window(cv, 2.5 * T, 20, 18, 22); arch_window(cv, 11 * T, 134, 14, 18); commit(cv, edge=True)
-cv = Cv(); curtains(cv, 2.5 * T, 20, 18, 22); curtains(cv, 11 * T, 134, 14, 18); commit(cv, edge=True)
+# ═════════ 벽 장식
+#  재봉실 벽(y 16~47): 창 · 모자 선반 2단 · 촛대 · 천 두루마리 칸 · 촛대 · 모자 선반 2단 · 창
+#  홀 벽(y 192~223): 액자 · 촛대 | 통로 | 촛대 · 액자  +  계산대 방 벽: 창 · 선반 2단 · 큰 금 거울 · 선반 2단 · 창
+#  탈의실 벽(y 384~415): 탈의 칸 사이 촛대 · 통로 옆 갈고리 옷
+AW_Y, HW_Y, CW_Y = 1 * T, 12 * T, 24 * T          # 벽 면 꼭대기
+WINS = [(3 * T, AW_Y + 4, 18, 22), (15 * T, AW_Y + 4, 18, 22), (19 * T, HW_Y + 6, 14, 18), (29 * T, HW_Y + 6, 14, 18)]
+cv = Cv(); [arch_window(cv, *w) for w in WINS]; commit(cv, edge=True)
+cv = Cv(); [curtains(cv, *w) for w in WINS]; commit(cv, edge=True)
 cv = Cv(); SHELVES = []
-for (x0, x1, y) in ((4 * T + 4, 6 * T + 12, 25), (4 * T + 4, 6 * T + 12, 37), (14 * T + 6, 16 * T + 14, 138), (14 * T + 6, 16 * T + 14, 149)):
+for (x0, x1, y) in ((4 * T + 6, 6 * T + 14, AW_Y + 9), (4 * T + 6, 6 * T + 14, AW_Y + 21), (11 * T + 2, 13 * T + 10, AW_Y + 9), (11 * T + 2, 13 * T + 10, AW_Y + 21),
+                    (20 * T + 2, 22 * T + 14, HW_Y + 10), (20 * T + 2, 22 * T + 14, HW_Y + 21), (25 * T + 2, 27 * T + 14, HW_Y + 10), (25 * T + 2, 27 * T + 14, HW_Y + 21)):
     shelf(cv, x0, x1, y); SHELVES.append([(x0 + x1) / 2, y])
 commit(cv, edge=True)
-cv = Cv(); mirror_arch(cv, 13 * T, 136, 16, 18); commit(cv, edge=True)
+cv = Cv(); mirror_arch(cv, 24 * T, HW_Y + 8, 16, 18); commit(cv, edge=True)
 cv = Cv()
-for (sx, sy) in ((7.5 * T, 22), (12 * T, 135), (17.4 * T, 135)): CANDLES += candelabra(cv, round(sx), sy)
+for (sx, sy) in ((7.5 * T, AW_Y + 6), (10.5 * T, AW_Y + 6), (5.5 * T, HW_Y + 6), (12.5 * T, HW_Y + 6), (3.5 * T, CW_Y + 6), (14.5 * T, CW_Y + 6)): CANDLES += candelabra(cv, round(sx), sy)
 commit(cv, edge=True)
-cv = Cv()   # 천 두루마리 칸 (재봉실 오른쪽 벽)
-bx0, bx1, by0, by1 = 8 * T + 2, 9 * T + 14, 18, 46
+cv = Cv()   # 천 두루마리 칸 (재봉실 벽 가운데)
+bx0, bx1, by0, by1 = 9 * T - 14, 9 * T + 14, AW_Y + 2, AW_Y + 30
 for y in range(by0, by1 + 1):
     for x in range(bx0, bx1 + 1):
         e = min(x - bx0, bx1 - x)
@@ -512,7 +509,7 @@ for i in range(9):
     fill_ell(cv, cx_, cy_, 3.6, 3.4, lambda x, y, nx, ny, P=P: rc(P, ri(P, 0.8 - 0.35 * nx - 0.35 * ny)))
     cv.put(cx_, cy_, P[0])
 commit(cv, edge=True)
-cv = Cv()   # 칸막이 벽 액자 (옷 그림) · 탈의실 벽 갈고리 옷
+cv = Cv()   # 홀 벽 액자 (옷 그림) · 탈의실 벽 갈고리 옷
 def frame(cv, cx, cy, w, h, P):
     for y in range(int(cy - h / 2), int(cy + h / 2) + 1):
         for x in range(int(cx - w / 2), int(cx + w / 2) + 1):
@@ -521,11 +518,11 @@ def frame(cv, cx, cy, w, h, P):
     for y in range(int(cy - h / 2) + 3, int(cy + h / 2) - 2):   # 드레스 실루엣
         u = (y - (cy - h / 2) - 3) / (h - 5); wd = 1.5 + u * (w / 2 - 3.5)
         for x in range(int(cx - wd), int(cx + wd) + 1): cv.put(x, y, rc(P, 2 + (1 if x < cx else 0)))
-frame(cv, 2 * T, 8 * T + 14, 12, 14, CLOTH['red']); frame(cv, 8.5 * T, 8 * T + 14, 12, 14, CLOTH['teal'])
-for (hx, P) in ((1.6 * T, CLOTH['mustard']), (2.6 * T, CLOTH['navy']), (7.8 * T, CLOTH['plum']), (8.8 * T, CLOTH['olive'])):   # 탈의실 벽 갈고리 + 걸린 옷
-    cv.put(hx, 15 * T + 9, GOLD[3]); cv.put(hx, 15 * T + 10, GOLD[2])
-    for y in range(15 * T + 11, 15 * T + 24):
-        u = (y - 15 * T - 11) / 13; wd = 2 + u * 2.5
+frame(cv, 3 * T, HW_Y + 14, 12, 14, CLOTH['red']); frame(cv, 15 * T, HW_Y + 14, 12, 14, CLOTH['teal'])
+for (hx, P) in ((6.4 * T, CLOTH['mustard']), (11.6 * T, CLOTH['plum'])):
+    cv.put(hx, CW_Y + 9, GOLD[3]); cv.put(hx, CW_Y + 10, GOLD[2])
+    for y in range(CW_Y + 11, CW_Y + 24):
+        u = (y - CW_Y - 11) / 13; wd = 2 + u * 2.5
         for x in range(int(hx - wd), int(hx + wd) + 1): cv.put(x, y, rc(P, 3 - (1 if x > hx else 0)))
 commit(cv, edge=True)
 
@@ -562,7 +559,7 @@ def vanity(cv, x0, x1, by):  # 화장대 + 둥근 거울
     fill_ell(cv, cx, top - 9, 5, 6, lambda x, y, nx, ny: rc(MIRR, ri(MIRR, 0.6 - 0.25 * ny + (0.3 if 0 <= (nx * 6 + ny * 5 + 2) % 7 < 1.2 else 0))))
     fill_ell(cv, x0 + 4, top - 1, 1.5, 1.5, lambda x, y, nx, ny: C('d888c0'))   # 향수병
     for y in range(top - 4, top): cv.put(x1 - 4, y, CREAM[4])
-def long_bench(cv, x0, x1, by):  # 탈의실 긴 벨벳 의자
+def long_bench(cv, x0, x1, by):  # 긴 벨벳 의자
     shadow_ell(cv, (x0 + x1) / 2 + 3, by, (x1 - x0) / 2 + 3, 2.2)
     for y in range(by - 9, by - 2):
         for x in range(x0, x1 + 1):
@@ -573,48 +570,81 @@ def long_bench(cv, x0, x1, by):  # 탈의실 긴 벨벳 의자
     for bx in range(x0 + 5, x1 - 3, 7): cv.put(bx, by - 7, RED[1])
     for x in (x0 + 1, x1 - 1):
         for y in range(by - 2, by): cv.put(x, y, GOLD[2])
+def part(k, base, fn, *a):
+    cv = Cv(); r = fn(cv, *a); commit(cv, k, base); return r
 
-cv = Cv(); sewing_table(cv, T + 4, 4 * T - 2, 4 * T + 2); commit(cv, 'sew', 4.2)
-cv = Cv(); vanity(cv, 6 * T + 4, 8 * T - 2, 4 * T + 1); commit(cv, 'vanity', 4.15)
+# ─ 재봉실 A (칸 1~16 · 줄 3~11)
+part('sewL', 4.2, sewing_table, T + 4, 4 * T - 2, 4 * T + 2)
+part('sewR', 4.2, sewing_table, 14 * T + 2, 17 * T - 4, 4 * T + 2)
+part('vanity', 4.15, vanity, 4 * T + 4, 6 * T - 2, 4 * T + 1)
+part('hatboxA', 3.9, hatboxes, 12 * T + 8, 4 * T - 2)
+part('tableL', 8.0, round_table, 2.5 * T, 8 * T, 12, 9, CLOTH['cream'])
+part('tableR', 8.0, round_table, 15.5 * T, 8 * T, 12, 9, CLOTH['mustard'])
+part('poufL', 9.2, cushion_pouf, 2.5 * T, 9 * T + 4, 5, 5)
+part('poufR', 9.2, cushion_pouf, 15.5 * T, 9 * T + 4, 5, 5)
+part('wardL', 11.9, wardrobe, T + 2, 4 * T - 2, 12 * T - 2, 34)
+part('wardR', 11.9, wardrobe, 14 * T + 2, 17 * T - 2, 12 * T - 2, 34)
 FLOOR_CANDLES = []
-for (k, x) in (('candL', 3 * T + 8), ('candR', 7 * T + 8)):
-    cv = Cv(); FLOOR_CANDLES.append([[round(a, 1), round(b, 1)] for a, b in floor_candelabra(cv, round(x), 11 * T - 4)]); commit(cv, k, 10.9)
-cv = Cv(); rack(cv, T + 4, 4 * T - 4, 13 * T - 2, ['red', 'cream', 'teal', 'mustard', 'plum']); commit(cv, 'rackA', 12.95)
-cv = Cv(); rack(cv, 7 * T + 4, 10 * T - 4, 13 * T - 2, ['navy', 'olive', 'red', 'cream', 'teal']); commit(cv, 'rackB', 12.95)
-TABLE_HATS = []
-cv = Cv(); stadium_counter(cv, 11 * T + 2, 17 * T - 2, 11 * T, 7, 11)
-for (bx, P) in ((12 * T + 4, CLOTH['teal']), (12 * T + 9, CLOTH['cream'])):   # 갠 옷
-    for y in range(11 * T - 1, 11 * T + 4):
+for (x, by) in ((6 * T + 8, 12 * T - 4), (11 * T + 8, 12 * T - 4), (6 * T + 8, 15 * T - 4), (11 * T + 8, 15 * T - 4), (6 * T + 8, 24 * T - 4), (11 * T + 8, 24 * T - 4), (21 * T + 8, 24 * T - 4), (25 * T + 8, 24 * T - 4)):
+    FLOOR_CANDLES.append([[round(a, 1), round(b, 1)] for a, b in part('cand%d' % len(FLOOR_CANDLES), by / T - 0.1, floor_candelabra, round(x), by)])
+# ─ 큰 홀 B (칸 1~16 · 줄 14~23)
+part('plantB1', 14.9, plant, 1 * T + 8, 15 * T - 2)
+part('plantB2', 14.9, plant, 16 * T + 8, 15 * T - 2, False)
+part('rackL1', 16.95, rack, 3 * T + 4, 6 * T - 4, 17 * T - 2, ['red', 'cream', 'teal', 'mustard', 'plum'])
+part('rackR1', 16.95, rack, 12 * T + 4, 15 * T - 4, 17 * T - 2, ['navy', 'olive', 'red', 'cream', 'teal'])
+part('rackL2', 20.95, rack, 3 * T + 4, 6 * T - 4, 21 * T - 2, ['plum', 'mustard', 'navy', 'red', 'olive'])
+part('rackR2', 20.95, rack, 12 * T + 4, 15 * T - 4, 21 * T - 2, ['teal', 'red', 'plum', 'mustard', 'cream'])
+part('hatboxB', 23.9, hatboxes, 1 * T + 8, 24 * T - 2)
+part('plantB3', 23.9, plant, 16 * T + 8, 24 * T - 2)
+# ─ 계산대 방 D (칸 17~30 · 줄 14~23)
+cv = Cv(); stadium_counter(cv, 19 * T + 2, 29 * T - 2, 16 * T, 7, 11)
+for (bx, P) in ((20 * T + 4, CLOTH['teal']), (20 * T + 10, CLOTH['cream']), (20 * T + 16, CLOTH['plum'])):   # 갠 옷
+    for y in range(16 * T - 1, 16 * T + 4):
         for x in range(bx - 3, bx + 3): cv.put(x, y, rc(P, 3 if (y % 2) else 2))
-fill_ell(cv, 15 * T + 6, 11 * T + 1, 4, 2.5, lambda x, y, nx, ny: rc(GOLD, ri(GOLD, 0.8 - 0.3 * nx - 0.3 * ny)))   # 금 계산기
-for x in range(15 * T + 3, 15 * T + 10): cv.put(x, 11 * T - 2, GOLD[2])
-hat_stand(cv, 14 * T, 11 * T - 3); TABLE_HATS.append([14 * T, 11 * T - 4])
-commit(cv, 'counter', 12.25)
-cv = Cv(); TREE_HATS = hat_tree(cv, 17 * T + 8, 12 * T - 2); commit(cv, 'hattree', 11.9)
-cv = Cv(); stand_mirror(cv, 17 * T + 8, 14 * T - 2); commit(cv, 'mirror', 13.9)
-cv = Cv(); plant(cv, 10 * T + 8, 15 * T - 2); commit(cv, 'plantD', 14.9)
-cv = Cv(); hatboxes(cv, 9 * T + 6, 11 * T - 2); commit(cv, 'hatbox', 10.9)
-cv = Cv(); booth(cv, T + 2, 3 * T - 2, 19 * T - 2, 40); commit(cv, 'boothL', 18.9)
-cv = Cv(); booth(cv, 8 * T + 2, 10 * T - 2, 19 * T - 2, 40); commit(cv, 'boothR', 18.9)
-cv = Cv(); long_bench(cv, 4 * T + 3, 7 * T - 3, 20 * T - 2); commit(cv, 'bench', 19.9)
-cv = Cv(); plant(cv, 9 * T + 4, 8 * T - 2, False); commit(cv, 'plantA', 7.9)
+fill_ell(cv, 28 * T - 2, 16 * T + 1, 4, 2.5, lambda x, y, nx, ny: rc(GOLD, ri(GOLD, 0.8 - 0.3 * nx - 0.3 * ny)))   # 금 계산기
+for x in range(28 * T - 5, 28 * T + 2): cv.put(x, 16 * T - 2, GOLD[2])
+for hx in (22 * T, 26 * T): hat_stand(cv, hx, 16 * T - 3); TABLE_HATS.append([hx, 16 * T - 4])
+commit(cv, 'counter', 17.25)
+TREE_HATS = [part('hattree0', 15.9, hat_tree, 17 * T + 8, 16 * T - 2), part('hattree1', 15.9, hat_tree, 30 * T + 8, 16 * T - 2)]
+part('mirrorL', 18.9, stand_mirror, 17 * T + 8, 19 * T - 2)
+part('mirrorR', 18.9, stand_mirror, 30 * T + 8, 19 * T - 2)
+part('plantD', 23.9, plant, 30 * T + 8, 24 * T - 2)
+part('poufD1', 21.1, cushion_pouf, 18 * T + 8, 22 * T, 5, 5)
+part('poufD2', 21.1, cushion_pouf, 29 * T + 8, 22 * T, 5, 5)
+# ─ 탈의실 C (칸 1~16 · 줄 26~34)
+for i, (x0, x1) in enumerate(((T + 2, 3 * T - 2), (4 * T + 2, 6 * T - 2), (12 * T + 2, 14 * T - 2), (15 * T + 2, 17 * T - 2))):
+    part('booth%d' % i, 27.9, booth, x0, x1, 28 * T - 2, 40)
+part('benchL', 30.9, long_bench, 1 * T + 3, 4 * T - 3, 31 * T - 2)
+part('benchR', 30.9, long_bench, 14 * T + 3, 17 * T - 3, 31 * T - 2)
+part('tableC', 32.0, round_table, 9 * T, 32 * T, 13, 10, CLOTH['plum'])
+part('poufC1', 32.2, cushion_pouf, 6.5 * T, 32 * T + 4, 5, 5)
+part('poufC2', 32.2, cushion_pouf, 11.5 * T, 32 * T + 4, 5, 5)
+part('mirrorC1', 34.9, stand_mirror, 1 * T + 8, 35 * T - 2)
+part('mirrorC2', 34.9, stand_mirror, 16 * T + 8, 35 * T - 2)
 
 # ═════════ 막힘 격자 (0 길 · 1 막힘 · D 문)
 G = [[0 if at(c, r) == '.' else ('D' if at(c, r) == 'D' else 1) for c in range(GW)] for r in range(GH)]
 def B(x0, y0, x1, y1):
     for y in range(y0, y1 + 1):
         for x in range(x0, x1 + 1): G[y][x] = 1
-B(1, 3, 3, 3); B(6, 3, 7, 3)              # 재봉틀 · 화장대
-B(8, 3, 9, 3)                              # 천 두루마리 밑 (벽에 붙은 칸)
-B(9, 7, 9, 7)                              # 작은 화분
-B(3, 10, 3, 10); B(7, 10, 7, 10)           # 촛대
-B(1, 12, 3, 12); B(7, 12, 9, 12)           # 옷걸이
-B(11, 10, 17, 10); B(11, 11, 16, 11)       # 계산대 + 실크 자리
-B(17, 11, 17, 11); B(17, 13, 17, 13)       # 모자 걸이 · 거울
-B(10, 14, 10, 14); B(9, 10, 9, 10)         # 화분 · 모자 상자
-B(1, 17, 2, 18); B(8, 17, 9, 18)           # 탈의실 2칸
-B(4, 19, 6, 19)                            # 긴 의자
-MANNEQ = [[2.5, 6.7], [5.5, 5.75], [8.5, 6.7], [1.5, 14.7], [9.5, 14.7], [15.7, 14.7], [3.5, 19.7], [7.5, 19.7]]
+B(1, 3, 3, 3); B(14, 3, 16, 3); B(4, 3, 5, 3); B(12, 3, 12, 3)   # 재봉틀 2 · 화장대 · 모자 상자
+B(1, 7, 3, 7); B(14, 7, 16, 7); B(2, 9, 2, 9); B(15, 9, 15, 9)   # 둥근 탁자 2 · 둥근 의자 2
+B(1, 11, 3, 11); B(14, 11, 16, 11)                               # 장식장 2
+for (x, by) in ((6, 11), (11, 11), (6, 14), (11, 14), (6, 23), (11, 23), (21, 23), (25, 23)): B(x, by, x, by)   # 큰 촛대 8
+B(1, 14, 1, 14); B(16, 14, 16, 14)                               # 홀 화분
+B(3, 16, 5, 16); B(12, 16, 14, 16); B(3, 20, 5, 20); B(12, 20, 14, 20)   # 옷걸이 4
+B(1, 23, 1, 23); B(16, 23, 16, 23)                               # 모자 상자 · 화분
+B(19, 15, 28, 16)                                                # 계산대 + 실크 자리
+B(17, 15, 17, 15); B(30, 15, 30, 15); B(17, 18, 17, 18); B(30, 18, 30, 18); B(30, 23, 30, 23)   # 모자 걸이 2 · 거울 2 · 화분
+B(18, 21, 18, 21); B(29, 21, 29, 21)                             # 둥근 의자 2
+B(1, 26, 2, 27); B(4, 26, 5, 27); B(12, 26, 13, 27); B(15, 26, 16, 27)   # 탈의 칸 4
+B(1, 30, 3, 30); B(14, 30, 16, 30)                               # 긴 의자 2
+B(8, 31, 9, 32); B(6, 32, 6, 32); B(11, 32, 11, 32)              # 둥근 탁자 · 둥근 의자 2
+B(1, 34, 1, 34); B(16, 34, 16, 34)                               # 서 있는 거울 2
+MANNEQ = [[5.5, 8.6], [7.5, 7.2], [10.5, 7.2], [12.5, 8.6],      # 재봉실: 자두 융단 위 반원
+          [4.5, 18.7], [13.5, 18.7], [1.5, 18.7], [16.5, 18.7],  # 홀: 옷걸이 사이
+          [20.5, 20.6], [27.5, 20.6],                            # 계산대 방: 융단 양끝
+          [5.5, 34.6], [12.5, 34.6]]                             # 탈의실: 아래
 for (mx, my) in MANNEQ: G[int(my)][int(mx)] = 1
 grid = ''.join(''.join(str(c) for c in row) for row in G)
 
@@ -630,12 +660,13 @@ for (k, im, base, dx, dy) in atlas_parts:
     atlas.paste(im, (0, sy)); meta_parts.append({'k': k, 'sy': sy, 'w': im.width, 'h': im.height, 'dx': dx, 'dy': dy, 'base': base}); sy += im.height + 1
 os.makedirs(OUT, exist_ok=True)
 atlas.save(os.path.join(OUT, 'shop_in.png'))
-meta = {'w': GW, 'h': GH, 'door': list(DOOR), 'doorRow': DOOR_ROW, 'enter': [13, DOOR_ROW - 2], 'parts': meta_parts, 'shelves': SHELVES, 'tableHats': TABLE_HATS, 'treeHats': [list(map(float, h)) for h in TREE_HATS],
-        'mannequins': MANNEQ, 'silk': [13.5, 10.85], 'mirror': [13 * T, 140], 'candles': [[round(a, 1), round(b, 1)] for a, b in CANDLES], 'floorCandles': FLOOR_CANDLES, 'grid': grid}
+meta = {'w': GW, 'h': GH, 'door': list(DOOR), 'doorRow': DOOR_ROW, 'enter': [(DOOR[0] + DOOR[1]) // 2, DOOR_ROW - 2], 'parts': meta_parts, 'shelves': SHELVES, 'tableHats': TABLE_HATS,
+        'treeHats': [[list(map(float, h)) for h in hs] for hs in TREE_HATS], 'mannequins': MANNEQ, 'silk': [24.0, 15.85], 'mirror': [24 * T, HW_Y + 12],
+        'candles': [[round(a, 1), round(b, 1)] for a, b in CANDLES], 'floorCandles': FLOOR_CANDLES, 'grid': grid}
 json.dump(meta, open(os.path.join(OUT, 'shop_in_meta.json'), 'w'), ensure_ascii=False, separators=(',', ':'))
 pv = Image.new('RGBA', (W, H), C('17131f')); pv.alpha_composite(BG)
 for (k, im, base) in sorted(PARTS, key=lambda p: p[2]): pv.alpha_composite(im)
-pv.resize((W * 3, H * 3), Image.NEAREST).save(os.path.join(OUT, 'preview.png'))
+pv.resize((W * 2, H * 2), Image.NEAREST).save(os.path.join(OUT, 'preview.png'))
 g2 = pv.copy(); px = g2.load()
 for y in range(GH):
     for x in range(GW):
@@ -643,5 +674,8 @@ for y in range(GH):
             for yy in range(y * T, y * T + T):
                 for xx in range(x * T, x * T + T):
                     if (xx + yy) % 4 == 0: px[xx, yy] = (255, 60, 60, 255) if G[y][x] == 1 else (60, 255, 120, 255)
-g2.resize((W * 3, H * 3), Image.NEAREST).save(os.path.join(OUT, 'preview_grid.png'))
-print('atlas', atlas.size, 'parts', len(meta_parts), 'candles', len(CANDLES), len(FLOOR_CANDLES))
+for (mx, my) in MANNEQ:   # 마네킹 자리 (게임이 그림) 표시
+    for yy in range(int(my * T) - 22, int(my * T)):
+        for xx in range(int(mx * T) - 5, int(mx * T) + 5): px[xx, yy] = (240, 220, 120, 255)
+g2.resize((W * 2, H * 2), Image.NEAREST).save(os.path.join(OUT, 'preview_grid.png'))
+print('atlas', atlas.size, 'parts', len(meta_parts), 'candles', len(CANDLES), len(FLOOR_CANDLES), 'floor tiles', sum(1 for ch in grid if ch == '0'))

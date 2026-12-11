@@ -574,7 +574,7 @@ function okJumpTarget(s, x, y) {
   return false;
 }
 // 꾸미기 가게 실내: 방 'shop<광장 번호>' (12×9칸). 문 앞 = 광장 가운데에서 위로 2칸
-const SHOP_W = 19 * 32, SHOP_H = 21 * 32; // 꾸미기 가게 실내 19×21칸 (12/11 새 구조: 재봉실 · 홀 + 계산대 방 · 탈의실)
+const SHOP_W = 32 * 32, SHOP_H = 36 * 32; // 꾸미기 가게 실내 32×36칸 (12/11 크게: 재봉실 · 홀 + 계산대 방 · 탈의실)
 const shopK = (room) => { const m = /^shop(\d{1,3})$/.exec(room || ''); return m && +m[1] < SPAWNS.length ? +m[1] : -1; };
 function shopDoor(room) { const k = shopK(room); if (k < 0) return null; const q = townK(room); return q ? townDoor(q.b) : { x: SPAWNS[k].x, y: SPAWNS[k].y - 64, scene: 'ground', room: null }; } // 문 앞 = 마을 배치 (rules.js townLayout)
 const nearShopDoor = (room, x, y) => { const d = shopDoor(room); return !!d && x != null && Math.hypot(x - d.x, y - d.y) <= 2.5 * 32; };

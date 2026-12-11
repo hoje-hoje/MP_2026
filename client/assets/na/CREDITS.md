@@ -13,7 +13,7 @@
   - shop.png = TilesetHouse (256,0)-(304,48) 파란 간판 가게 → 중립 광장 꾸미기 가게
   - shop_in.png = 꾸미기 가게 실내 (12×9칸, 16px 타일 조합): 벽 Interior/TilesetWallSimple (80,0) 주황 세트 · 바닥 Interior/TilesetInteriorFloor (192,16) · 초록 카펫 TilesetInteriorFloor (240,96)-(304,160) · 선반 TilesetElement (128,112)·(160,112) · 화분 (0,112) · 계산대 (176,16) · 바구니 (16,0) · 항아리 (48,0) · 옷걸이 (176,32)-(224,64) + 빨래 (224,36)-(256,64)
   - shop_in.png (12/10 다시): 14×11칸. 벽 위 Interior/TilesetWallSimple 주황 세트 · 옷 선반 TilesetElement (48,112)·(64,112) · 계산대 (176,16) · 옷걸이 (176,32)-(224,64) + 빨래 (224,36)-(256,64) · 액자 (128,160) · 화분 (0,112) · 바구니 (16,0) · 항아리 (48,0). 벽면(벽지·창문·커튼·모자 선반·거울)·나무 바닥·카펫·탈의실·전신 거울은 같은 색으로 직접 그림
-  - shop_in.png (12/11, 지금 쓰는 것): 19×21칸 · 선생님이 보내 준 나무 가게 그림의 **구조만** 참고 (왼쪽 세로 3방 + 오른쪽 계산대 방 + 오른쪽 아래 문) · **전부 코드로 직접 그림** (`tools/sprites/shop/compose_shop_in2.py`). 12/10 밤 23×19칸 판(옛 compose_shop_in.py)은 이걸로 바뀜. 위 두 줄의 닌자 어드벤처 타일 조합 판은 이걸로 바뀜
+  - shop_in.png (12/11 크게, 지금 쓰는 것): 32×36칸 · 선생님이 보내 준 나무 가게 그림의 **구조만** 참고 (왼쪽 세로 3방 + 오른쪽 계산대 방 + 오른쪽 아래 문) · **전부 코드로 직접 그림** (`tools/sprites/shop/compose_shop_in2.py`) · 외부 그림 없음
   - ~~store_in.png (12/10 밤 9) = 제작소 실내 15×12칸 (`tools/sprites/store/compose_store_in.py`)~~ → 12/10 밤 10에 지움 · 아래 sto_in.png로 바뀜
   - ~~shop_out.png = 꾸미기 가게 바깥 (5×5칸, 빨간 지붕 = TilesetHouse 조각 + 직접 그림)~~ → 12/10 밤 10부터 선생님 그림 (아래)
   - **12/10 밤 10 중립 마을 건물 바깥 = 선생님이 직접 그린 그림 (그대로 씀, 다시 그리지 않음):** 원본 `tools/sprites/nbld/user/b1_cottage.png · b2_brickhall.png · b3_timber.png · b4_shop.png`
