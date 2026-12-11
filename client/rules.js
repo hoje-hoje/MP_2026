@@ -175,7 +175,8 @@
   const stoneName = (el, n) => (el === 'root' ? '깨달음의 마법석' : `${(magicEl(el) || {}).name} 마법석 ${['', 'Ⅰ', 'Ⅱ', 'Ⅲ'][n]}`);
   const hiddenOpen = (skills, el) => { const e = magicEl(el); return !e.req || e.req.every((r) => (skills[r + '.ult'] | 0) > 0); };
   function magicPre(key) { const M = MAGIC[key]; if (!M) return []; const e = magicEl(M.el); if (M.tier === 'root') return []; if (M.tier === 't1') return e.req ? e.req.map((r) => r + '.ult') : ['root']; if (M.tier === 'ult') return [M.el + '.a', M.el + '.b']; return [M.el + '.t1']; }
-  function canLearn(skills, key) { const M = MAGIC[key]; if (!M) return '없는 마법이에요'; const lv = skills[key] | 0, T = MAGIC_TIER[M.tier]; if (lv >= T.max) return '다 배웠어요';
+  function canLearn(skills, key, jb) { const M = MAGIC[key]; if (!M) return '없는 마법이에요'; const lv = skills[key] | 0, T = MAGIC_TIER[M.tier]; if (lv >= T.max) return '다 배웠어요';
+    if (M.tier === 'ult' && jb && !(jb.job === 'mage' && jb.st >= 2)) return '궁극(Ⅲ) 마법은 마법사 각성2부터 배워요'; // jb = { job, st } (서버가 넘김 · 없으면 안 봄)
     if (M.tier === 'a' || M.tier === 'b') { if ((skills[M.el + '.' + (M.tier === 'a' ? 'b' : 'a')] | 0) > 0) return '다른 쪽을 골랐어요'; }
     const pre = magicPre(key); if (M.tier === 'ult' ? !pre.some((p) => skills[p]) : !pre.every((p) => skills[p])) return magicEl(M.el).req && !hiddenOpen(skills, M.el) ? '아직 알 수 없는 힘이에요' : '앞 마법을 먼저 배워요';
     return ''; }
@@ -941,7 +942,7 @@
   const JOB_LV = [10, 20, 40];
   const JOBS = {
     mage: { name: '마법사', icon: '🔮', tool: 'j_mage', stage: ['마법사 견습', '마법사', '대마법사'], mpMul: [0.9, 0.7, 0.5], natMp: 0.7, spellMob: [1, 1.15, 1.3], // 마법이 몬스터에게 피해 (마법사 ×1/1.15/1.3) · 각성3 = 우리 나라 모두 마나 −30%
-      now: ['마나 −10% · 마법이 몬스터에게 피해 · 보스 마법 +10%', '마나 −30% · 몬스터에게 마법 ×1.15 · 보스 마법 +20%', '마나 −50% · 몬스터 마법 ×1.3 · 보스 마법 +40% · 우리 나라 모두 마나 −30%'], later: '속성별 중급·궁극 마법 해금 (마법 트리와 묶기)',
+      now: ['마나 −10% · 마법이 몬스터에게 피해 · 보스 마법 +10%', '마나 −30% · 몬스터에게 마법 ×1.15 · 보스 마법 +20% · 궁극(Ⅲ) 마법 배우기', '마나 −50% · 몬스터 마법 ×1.3 · 보스 마법 +40% · 우리 나라 모두 마나 −30%'], // 12/11 궁극(Ⅲ) 마법 새로 배우기 = 마법사 각성2부터 (Ⅰ·Ⅱ 생활 마법은 누구나 · 이미 배운 Ⅲ는 그대로)
       c2: [[{ k: 'magic', n: 10, t: '마법 10번 쓰기 (숙련도)' }]], c3: [[{ k: 'magic', n: 30, t: '마법 30번 쓰기 (숙련도)' }, { k: 'troBoss', n: 1, t: '보스 전리품 (속성 몬스터 아이템) 1종' }]],
       titles: ['화마', '방화범', '흑백요리사', '인페르노', '김연아', '엘사', '올라프', '지각', '지진', '세계수', '어머니', '대모', '실프', '태풍'] },
     sword: { name: '검사', icon: '⚔️', tool: 'j_sword', stage: ['검사 견습', '기사', '소드마스터'], mobWide: [96, 160, 224], mobReach: [48, 64, 96], charge: [1.8, 2, 3], raid: { r: 8, dmg: 1.1, guard: 0.8 }, // 몬스터에게만: 근접 범위 3×1 → 5×2 → 7×3 칸 · 차징 최대 · 각성3 = 보스 둘레 8칸 우리 나라 사람 보스 피해 +10%·받는 피해 −20%
@@ -952,8 +953,8 @@
       now: ['내가 심은 묘목·작물 +20% 빨리', '작물 +50% 빨리 · 10×10 한 번에 수확·심기 · 심은 작물 5% 황금 (5배)', '작물 2배 빨리 · 우리 나라 다 자란 작물 한 번에 전부 수확 · 20×20 심기 · 황금 15% · 내가 심은 작물 1.25배 💎'], later: '',
       c2: [[{ k: 'plantDex', n: 30, pct: 1, t: '식물 도감 30%' }]], c3: [[{ k: 'plantDex', n: 65, pct: 1, t: '식물 도감 65%' }, { k: 'harvest', n: 10000, t: '누적 수확 10,000칸' }]],
       titles: ['식물인간', '이상해씨', '카더가든', '농부', '트랙터'] },
-    fisher: { name: '낚시꾼', icon: '🎣', tool: 'j_fisher', stage: ['낚시꾼 견습', '낚시꾼', '강태공'], fishMul: 2, skipQ: [0, 0.3, 0.6], goldFish: [0, 0.3, 0.5],
-      now: ['하루 낚시 2배 · 잘 낚이는 곳 보임 🫧', '낚시 2배 · 🫧 · 문제 없이 30% · 황금 손맛 30% (2마리)', '낚시 2배 · 🫧 · 문제 없이 60% · 황금 손맛 50% (2마리)'], later: '특수 아이템 · 미끼',
+    fisher: { name: '낚시꾼', icon: '🎣', tool: 'j_fisher', stage: ['낚시꾼 견습', '낚시꾼', '강태공'], fishMul: 2, skipQ: [0, 0.3, 0.6], goldFish: [0, 0.3, 0.5], pearl: [0.05, 0.08, 0.12], pearlCoin: [30, 50, 80], // 12/11 특수 아이템 = 🐚 진주 (낚을 때 가끔 · 내 코인) · 미끼는 안 만듦 (🫧 잘 낚이는 곳 + 비 = 미끼 역할)
+      now: ['하루 낚시 2배 · 잘 낚이는 곳 보임 🫧 · 🐚 진주 5% (+30코인)', '낚시 2배 · 🫧 · 문제 없이 30% · 황금 손맛 30% (2마리) · 🐚 진주 8% (+50)', '낚시 2배 · 🫧 · 문제 없이 60% · 황금 손맛 50% (2마리) · 🐚 진주 12% (+80)'],
       c2: [[{ k: 'fishDex', n: 30, pct: 1, t: '낚시 도감 30%' }]], c3: [[{ k: 'fishDex', n: 65, pct: 1, t: '낚시 도감 65%' }]],
       titles: ['이순신', '해상신', '포세이돈', '상어', '해녀', '해남', '수륙양용'] },
     mechanic: { name: '정비공', icon: '🔧', tool: 'j_mechanic', stage: ['정비공 견습', '대장장이', '명장'],
@@ -970,8 +971,8 @@
       c2: [[{ k: 'brew', n: 100, t: '물약 100개 만들기' }], [{ k: 'potDex', n: 30, pct: 1, t: '물약 도감 30%' }]], c3: [[{ k: 'brew', n: 500, t: '물약 500개 만들기' }, { k: 'potDex', n: 65, pct: 1, t: '물약 도감 65%' }, { k: 'troRare', n: 1, t: '희귀 몬스터 전리품 1종' }]],
       titles: ['약쟁이', '현자', '마녀', '마남', '중성마녀', '서남일T'] },
     thief: { name: '도적', icon: '🗡️', tool: 'j_thief', stage: ['좀도둑', '도적', '괴도'], stealMul: 2, coinTake: [0.3, 0.4, 0.5], speed: 1.05, sneak: [0, 0.8, 1], sneakSee: 40, // 은신 (각성2~): R 꾹 누른 채 움직이면 몬스터가 바로 옆(40px)이 아니면 못 알아챔 · 걸음 ×0.8 (각성3 ×1)
-      now: ['털기 2배 · 이동 +5% · 쓰러뜨린 사람 코인 30% · 몬스터 뒤치기 ×1.5 · 잡으면 +10코인', '털기 2배 · 이동 +5% · 코인 40% · 뒤치기 ×2 · +20코인 · 은신 (R 꾹 = 몬스터가 못 알아챔 · 걸음 −20%)', '털기 2배 · 이동 +5% · 코인 50% · 뒤치기 ×3 · +30코인 · 은신 (안 느려짐) · 보스 전리품 2개'], later: '현상금',
-      c2: [[{ k: 'steals', n: 10, t: '저장소 털기 10번' }], [{ k: 'backKills', n: 50, t: '몬스터 뒤치기로 50마리' }]], c3: [[{ k: 'steals', n: 50, t: '저장소 털기 50번' }], [{ t: '현상금 5번 받기' }]],
+      now: ['털기 2배 · 이동 +5% · 쓰러뜨린 사람 코인 30% · 몬스터 뒤치기 ×1.5 · 잡으면 +10코인', '털기 2배 · 이동 +5% · 코인 40% · 뒤치기 ×2 · +20코인 · 은신 (R 꾹 = 몬스터가 못 알아챔 · 걸음 −20%)', '털기 2배 · 이동 +5% · 코인 50% · 뒤치기 ×3 · +30코인 · 은신 (안 느려짐) · 보스 전리품 2개'],
+      c2: [[{ k: 'steals', n: 10, t: '저장소 털기 10번' }], [{ k: 'backKills', n: 50, t: '몬스터 뒤치기로 50마리' }]], c3: [[{ k: 'steals', n: 50, t: '저장소 털기 50번' }], [{ k: 'wantedSteals', n: 5, t: '현상금 걸린 채(악명 💀💀) 털기 5번' }]],
       titles: ['루팡', '쿠팡', '의적', '홍길동', '헤르메스'] },
   };
   const OLD_JOB = { knight: 'sword', rogue: 'thief', farmer: 'gardener', mage: 'mage', mechanic: 'mechanic', fisher: 'fisher' }; // 예전 직업 → 새 직업 (건축업자는 없어짐)
@@ -1139,7 +1140,7 @@
     t_rod: { tool: 'rod', name: '낚싯대', dur: 20 }, t_rod2: { tool: 'rod', name: '철 낚싯대', dur: 40, lv: 2 },
     t_staff: { tool: 'staff', name: '지팡이', dur: 10 },
     t_can: { tool: 'can', name: '물뿌리개', dur: 40 }, // (예전 밭용, 밭 건물이 생기면 없앰)
-    // 직업 도구 = 무기 = 직업: 내구도 무한(inf) · 버리기·상자·거래 안 됨(job) · w = 들고 J를 누르면 나가는 공격
+    // 직업 도구 = 무기 = 직업: 내구도 무한(inf) · 버리기·상자·거래 안 됨(job) · w = 들고 R을 누르면 나가는 공격
     j_mage: { tool: 'staff', name: '마법사의 지팡이', dur: 1, inf: 1, job: 'mage', w: 'magic', wName: '마력탄' },
     j_sword: { tool: 'sword', name: '검사의 칼', dur: 1, inf: 1, job: 'sword', w: 'sword' },
     j_gardener: { tool: 'hoe', name: '정원사의 괭이', dur: 1, inf: 1, job: 'gardener', w: 'spear', wName: '괭이 찍기' },

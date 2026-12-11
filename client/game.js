@@ -2544,7 +2544,7 @@
     h += `<div class="jbLv"><span>Lv ${lv}</span><div class="jbBar"><i style="width:${I.max ? 100 : ((I.cur / Math.max(1, I.need)) * 100).toFixed(1)}%"></i></div><span>${I.max ? 'MAX' : `${I.cur} / ${I.need}`}</span></div>`;
     h += `<div class="jbSteps">${[0, 1, 2].map((i) => `<div class="jbStep${st > i ? ' done' : ''}${st === i + 1 ? ' on' : ''}">각성${i + 1}<small>Lv${MPRules.JOB_LV[i]} · ${['견습 · 바꾸기 OK', '평생 직업', '칭호 고르기'][i]}</small></div>`).join('')}</div>`;
     if (J) {
-      h += `<h3>지금 효과</h3><p class="setNote">✅ ${esc(J.now[st - 1])}<br>🛠 ${esc(MPRules.TOOL_ITEMS[J.tool].name)} = 무기 (들고 J) · 내구도 무한${J.later ? `<br>🔜 나중에: ${esc(J.later)}` : ''}</p>`;
+      h += `<h3>지금 효과</h3><p class="setNote">✅ ${esc(J.now[st - 1])}<br>🛠 ${esc(MPRules.TOOL_ITEMS[J.tool].name)} = 무기 (들고 R) · 내구도 무한${J.later ? `<br>🔜 나중에: ${esc(J.later)}` : ''}</p>`;
       if (st < 3) { const nx = st + 1, need = MPRules.JOB_LV[nx - 1], C = JOBINFO && JOBINFO.job === MY_JOB ? JOBINFO['c' + nx] : null, ok = lv >= need && C && C.ok;
         h += `<h3>각성${nx} → ${esc(J.stage[nx - 1])}</h3>${jobCondHtml(C, lv >= need, need)}<div class="setBtns"><button type="button" id="jobUpBtn" ${ok ? '' : 'disabled'}>✨ 각성${nx} 하기</button></div>`; }
       if (MY_TITLES.length > 1) h += `<h3>칭호 <small>이름표에 보여요</small></h3><div class="jbTitles">${MY_TITLES.map((t) => `<button type="button" data-jtitle="${esc(t)}" aria-pressed="${t === MY_TITLE}">${esc(t)}</button>`).join('')}</div>`;
@@ -2553,7 +2553,7 @@
     $('jobMe').innerHTML = h;
     $('jobGrid').innerHTML = Object.entries(MPRules.JOBS).map(([k, Jb]) => { const mine = k === MY_JOB, T = MPRules.TOOL_ITEMS[Jb.tool];
       const btn = mine ? '<button type="button" disabled>✔ 지금 직업</button>' : lv < L0 ? `<button type="button" disabled>Lv${L0}부터</button>` : st >= 2 ? '<button type="button" disabled>각성2부터는 못 바꿈</button>' : `<button type="button" data-jpick="${k}">${MY_JOB ? '이걸로 바꾸기' : '고르기'}</button>`;
-      return `<div class="jbCard${mine ? ' mine' : ''}"><canvas data-jcv="${Jb.tool}" width="48" height="48"></canvas><b>${Jb.icon} ${esc(Jb.name)}</b><span class="jbPath">${Jb.stage.map(esc).join(' → ')}</span><p>🛠 ${esc(T.name)} · J ${esc(T.wName || MPRules.WEAPONS[T.w].name)}</p><p>✅ ${esc(Jb.now[0])}</p>${Jb.later ? `<p class="later">🔜 ${esc(Jb.later)}</p>` : ''}${btn}</div>`; }).join('');
+      return `<div class="jbCard${mine ? ' mine' : ''}"><canvas data-jcv="${Jb.tool}" width="48" height="48"></canvas><b>${Jb.icon} ${esc(Jb.name)}</b><span class="jbPath">${Jb.stage.map(esc).join(' → ')}</span><p>🛠 ${esc(T.name)} · R ${esc(T.wName || MPRules.WEAPONS[T.w].name)}</p><p>✅ ${esc(Jb.now[0])}</p>${Jb.later ? `<p class="later">🔜 ${esc(Jb.later)}</p>` : ''}${btn}</div>`; }).join('');
     for (const c of document.querySelectorAll('#jobGrid [data-jcv]')) slotIcon(c, c.dataset.jcv);
     { const c = $('jobBigCv'); if (J) slotIcon(c, J.tool); else { const g = c.getContext('2d'); g.clearRect(0, 0, 72, 72); g.font = '40px sans-serif'; g.textAlign = 'center'; g.fillText('❔', 36, 50); } }
   }

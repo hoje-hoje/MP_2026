@@ -441,6 +441,9 @@ function buildingNear(x, y, skip) {
 }
 // 플레이어가 그 칸 바로 옆(가로·세로·대각선 1칸 정도)에 있는지
 function nextTo(s, x, y, r = 1.6) { return s.scene === 'ground' && s.x != null && Math.hypot(s.x / 32 - (x + 0.5), s.y / 32 - (y + 0.5)) <= r; }
+// 12/11 가두리 막기: 제단(비석) 둘레 9×9 (가운데에서 4칸) 안엔 벽·수로 ✋ → 비석으로 가는 길을 벽으로 못 막음 (밖의 벽은 남이 5초 만에 부술 수 있음)
+const ALTARS = (MAP.territories || []).filter((t) => t && t.altar).map((t) => t.altar);
+const steleGuard = (x, y) => ALTARS.some((a) => Math.abs(a[0] - x) <= 4 && Math.abs(a[1] - y) <= 4);
 // 설치 금지: 제단·포털·저장소 둘레 1칸
 function reservedTile(x, y) {
   const t = world.t[terrAtTile(x, y)]; if (!t) return true;
@@ -1186,6 +1189,7 @@ wss.on('connection', (ws) => {
           if (!(n.items[B.id] > 0)) { why = '저장소에 남은 게 없어요 (하늘 건축 상점에서 사요)'; break; }
           if (!walkableTerrain(tileAt(x, y)) || treeHere(x, y) && !world.s.chopped[i]) { why = '놓을 수 없는 칸이 있어요'; continue; }
           if (reservedTile(x, y)) { why = palReserved(x, y) && !palAt(x, y) ? PAL_RES : '제단·포털·저장소 바로 옆엔 못 놓아요'; continue; }
+          if ((k === 'wall' || k === 'water') && steleGuard(x, y)) { why = '비석(제단) 둘레 9×9엔 벽·수로를 못 놓아요 (길 막기 ✋)'; continue; } // 12/11 가두리 막기
           const cur = world.s.tiles[i], mineFloor = cur && cur.k === 'floor' && cur.n === n.id;
           if ((k === 'farm' || k === 'water') && cur) { why = '빈 땅에만 놓을 수 있어요'; continue; }
           if (world.s.traps[i] || (cur && !mineFloor)) { why = '이미 뭔가 놓인 칸이 있어요'; continue; } // 우리 바닥 위엔 벽·기둥·장식을 올릴 수 있음
@@ -1228,8 +1232,9 @@ wss.on('connection', (ws) => {
         const list = Object.entries(FISH).map(([k, f]) => [k, f.w * (f.rare ? (F.rain ? 1.5 : 1) * (m.grade === 'perfect' ? 1.6 : 1) * (F.hot ? MPRules.FISH_HOT.rare : 1) : 1)]);
         let r = Math.random() * list.reduce((a, [, w]) => a + w, 0), pick = list[0][0]; for (const [k, w] of list) { if ((r -= w) <= 0) { pick = k; break; } }
         const gk = jobOf(s) === 'fisher' && Math.random() < (MPRules.JOBS.fisher.goldFish[jobSt(s) - 1] || 0); // 낚시꾼 각성2·3: 황금 손맛 = 2마리 (가치 2배)
+        const FJ = MPRules.JOBS.fisher, pearl = jobOf(s) === 'fisher' && Math.random() < (FJ.pearl[jobSt(s) - 1] || 0) ? FJ.pearlCoin[jobSt(s) - 1] : 0; if (pearl) { addPcoin(s, pearl, '🐚 물속 진주'); stat(s.acc, 'pearls'); } // 12/11 낚시꾼 특수 아이템
         give(s, 'fi_' + pick, gk ? 2 : 1); wearTool(s, 'rod'); s.acc.fished.n++; s.acc.dex = s.acc.dex || {}; s.acc.dex['fi_' + pick] = (s.acc.dex['fi_' + pick] | 0) + 1; stat(s.acc, 'fish'); statMax(s.acc, 'bigFish', FISH[pick].sell || 0); dirty = true; // 물고기는 내 가방
-        send(ws, { t: 'fished', fish: pick, rare: !!FISH[pick].rare, gold: gk || undefined, text: `${gk ? '✨ 황금 손맛! ' : FISH[pick].rare ? '✨ ' : ''}${FISH[pick].name}${gk ? ' 2마리를' : '을(를)'} 낚았어요! (오늘 ${s.acc.fished.n}/${NUM.fishPerDay * (jobOf(s) === 'fisher' ? MPRules.JOBS.fisher.fishMul : 1)}) → 내 가방` });
+        send(ws, { t: 'fished', fish: pick, rare: !!FISH[pick].rare, gold: gk || undefined, text: `${gk ? '✨ 황금 손맛! ' : FISH[pick].rare ? '✨ ' : ''}${FISH[pick].name}${gk ? ' 2마리를' : '을(를)'} 낚았어요! (오늘 ${s.acc.fished.n}/${NUM.fishPerDay * (jobOf(s) === 'fisher' ? MPRules.JOBS.fisher.fishMul : 1)}) → 내 가방${pearl ? ` · 🐚 진주! +${pearl}코인` : ''}` });
         if (FISH[pick].gold) notifyNation(n.id, `🎣 ${s.acc.name}님이 ${FISH[pick].name}을(를) 낚았어요!`);
         break;
       }
@@ -1282,7 +1287,7 @@ wss.on('connection', (ws) => {
       }
       case 'learnSkill': { // 마법석을 칸에 끼워서 배우기 / 강화
         const key = String(m.key || ''), M = MPRules.MAGIC[key]; if (!M) return; s.acc.skills = s.acc.skills || {};
-        const why = MPRules.canLearn(s.acc.skills, key); if (why) return send(ws, { t: 'err', text: why });
+        const why = MPRules.canLearn(s.acc.skills, key, s.acc.admin ? null : { job: jobOf(s), st: jobSt(s) }); if (why) return send(ws, { t: 'err', text: why });
         const sk = MPRules.stoneKey(M.el, MPRules.MAGIC_TIER[M.tier].n);
         if (!s.acc.admin && !(MPRules.invCount(ensureInv(s.acc), sk) > 0)) return send(ws, { t: 'err', text: `${MPRules.stoneName(M.el, MPRules.MAGIC_TIER[M.tier].n)}이(가) 필요해요` });
         if (!s.acc.admin) takeItems(s, { [sk]: 1 }); s.acc.skills[key] = (s.acc.skills[key] | 0) + 1; dirty = true;
@@ -1802,6 +1807,7 @@ wss.on('connection', (ws) => {
         const c = { from: V.id }; for (const k of LOOT_K) { c[k] = Math.min(NUM.stealMax.wood * rk, Math.floor((V[k] || 0) * NUM.stealPct * rk)); V[k] = (V[k] || 0) - c[k]; }
         if (!LOOT_K.some((k) => c[k])) return send(ws, { t: 'err', text: '저장소가 텅 비었어요' });
         s.acc.carry = c; s.acc.stoleAt[V.id] = Date.now(); dirty = true;
+        if (MPRules.notorietyTier(s.acc.notoriety | 0) >= 1) stat(s.acc, 'wantedSteals'); // 12/11 현상금 걸린 채(악명 200↑ = 잡히면 보상금) 털기 → 도적 각성3 조건
         addNotoriety(s.acc, NUM.notoriety.steal); stat(s.acc, 'steals');
         sendViews([V.id]); sendMeta(s);
         notifyNation(V.id, `💰 저장소를 털렸어요! ${lootText(c, '−')} · ${s.acc.name}을(를) 우리 땅에서 잡으면 돌려받아요`);
