@@ -3303,7 +3303,7 @@
     const camX = Math.round(RW + 64 <= sw ? RW / 2 - sw / 2 : Math.max(-32, Math.min(RW + 32 - sw, player.x - sw / 2)));
     const camY = Math.round(bot - top <= sh ? (top + bot) / 2 - sh / 2 : Math.max(top, Math.min(bot - sh, player.y - 40 - sh / 2)));
     ctx.setTransform(dpr * z, 0, 0, dpr * z, -camX * dpr * z, -camY * dpr * z); skyCam.x = camX; skyCam.y = camY;
-    { const gr = ctx.createLinearGradient(0, RH, 0, RH + 70); gr.addColorStop(0, 'rgba(255,226,160,0.45)'); gr.addColorStop(1, 'rgba(255,226,160,0)'); ctx.fillStyle = gr; ctx.fillRect(7 * TILE, RH, 3 * TILE, 70); } // 문 밖 빛
+    { const gr = ctx.createLinearGradient(0, DY, 0, DY + 70); gr.addColorStop(0, 'rgba(255,226,160,0.45)'); gr.addColorStop(1, 'rgba(255,226,160,0)'); ctx.fillStyle = gr; ctx.fillRect(7 * TILE, RH, 3 * TILE, 70); } // 문 밖 빛
     palBlit1(ctx, ART.x_b_palace_in, A.parts[0]); palCrests(ctx, A.parts[0], col);
     for (const [x, y] of A.flags) { // 현관 홀 큰 깃발 (나라 색)
       ctx.fillStyle = '#1c0e06'; ctx.fillRect(x - 14, y - 2, 28, 6); ctx.fillRect(x - 12, y + 2, 24, 50);
@@ -3391,7 +3391,7 @@
     const camX = Math.round(RW + 32 <= sw ? RW / 2 - sw / 2 : Math.max(-16, Math.min(RW + 16 - sw, player.x - sw / 2)));
     const camY = Math.round(RH + 80 <= sh ? RH / 2 - sh / 2 + 16 : Math.max(-40, Math.min(RH + 50 - sh, player.y - 30 - sh / 2)));
     ctx.setTransform(dpr * z, 0, 0, dpr * z, -camX * dpr * z, -camY * dpr * z); skyCam.x = camX; skyCam.y = camY;
-    { const gr = ctx.createLinearGradient(0, RH, 0, RH + 70); gr.addColorStop(0, 'rgba(255,236,170,0.5)'); gr.addColorStop(1, 'rgba(255,236,170,0)'); ctx.fillStyle = gr; ctx.fillRect(DX, RH - 4, DW, 74); } // 문 밖 빛
+    { const gr = ctx.createLinearGradient(0, DY, 0, DY + 70); gr.addColorStop(0, 'rgba(255,236,170,0.5)'); gr.addColorStop(1, 'rgba(255,236,170,0)'); ctx.fillStyle = gr; ctx.fillRect(DX, DY - 4, DW, 74); } // 문 밖 빛
     const im = ART['x_b_' + R.kind + '_in']; if (im) palBlit(ctx, im, A.parts[0], 0, 0); else { ctx.fillStyle = '#6a4e36'; ctx.fillRect(0, 0, RW, RH); }
     for (const [i, [lx, ly]] of A.lamps.entries()) { pxFire(ctx, lx * 2, ly * 2 + 4, 1, 2, 2, t, 80 + i); addLight(ctx, lx * 2, ly * 2, 'd_lantern', { r: 170 }); } // 벽 등불
     for (const [i, [gx, gy, r, c]] of A.glow.entries()) { // 가마 불 · 가마솥 빛
@@ -3786,10 +3786,10 @@
   if (/[?&]test=1/.test(location.search)) window.MP_DEBUG_DG = { tp: (tx, ty) => { if (player.scene !== 'dungeon') return false; player.x = tx * TILE + 16; player.y = ty * TILE + 16; netTp = true; step.on = false; return true; }, state: () => ({ tid: DGS.tid, side: DGS.side, hp: DGS.hp, bag: DGS.bag.slice(), pieces: DGS.pieces.size, board: DGS.board, inY: dgInY(), scene: player.scene, room: player.room && player.room.id, near: near && near.kind }), pieces: () => [...DGS.pieces.values()], tur: () => [...DGS.tur.values()].map((q) => ({ id: q.id, k: q.k, x: q.x, y: q.y, hp: q.hp, broken: q.broken, aim: q.aim })), face: (f) => { player.face = f; }, boost: (id, ms = 3000) => { const q = DGS.tur.get(id); if (q) q.boostUntil = performance.now() + ms; }, near: () => near && { kind: near.kind, text: near.text } };
 
   // ------------------------------------------------------------ 꾸미기 가게 실내 (장면 'inside', 방 'shop<광장 번호>')
-  // 그림: assets/na/bld/shop_in.png = 12/10 밤 다시 그림 (사용자: "크게크게 · 나무 바닥 · 세로로 길게") 22×19칸, 16px → 2배, 전부 코드로 직접 그림 (tools/sprites/shop/compose_shop_in.py)
+  // 그림: assets/na/bld/shop_in.png = 12/11 새 구조 (선생님 그림 구조: 왼쪽 세로 3방 + 오른쪽 계산대 방 · 문은 오른쪽 아래 · 옷 마네킹 8개) 19×21칸, 16px → 2배, 전부 코드로 직접 그림 (tools/sprites/shop/compose_shop_in2.py)
   //  참고 그림(좀비고 실내 화면)의 느낌만: 어두운 방 + 벽 촛대 빛 웅덩이 · 진홍 벨벳 · 무늬 융단 · 나무 바닥. 메이커 공부 원칙: 벽 3칸 · 벽 밑 그늘 · 가운데 축 끝 주인공(계산대+실크) · 대칭 · 가운데 길 비움
   //  부분: floor(벽·바닥·융단) + 가구마다 기준 줄(base)로 사람과 앞뒤 정렬 · 벽 선반·탁자·걸이 모자, 마네킹, 촛불은 게임에서 그림 · 0줄~2줄 = 벽 · 문 = 아래 가운데 2칸
-  const SHOPIN_ART = {"w":23,"h":19,"door":[10,12],"enter":[11,16],"parts":[{"k":"floor","sy":0,"w":368,"h":304,"dx":0,"dy":0,"base":null},{"k":"counter","sy":305,"w":103,"h":26,"dx":133,"dy":61,"base":5},{"k":"wardrobe","sy":332,"w":45,"h":40,"dx":17,"dy":40,"base":5},{"k":"booth","sy":373,"w":46,"h":50,"dx":306,"dy":46,"base":6},{"k":"rackA","sy":424,"w":51,"h":31,"dx":15,"dy":97,"base":8},{"k":"rackB","sy":456,"w":51,"h":31,"dx":15,"dy":145,"base":11},{"k":"rackC","sy":488,"w":51,"h":31,"dx":15,"dy":193,"base":14},{"k":"mirror","sy":520,"w":17,"h":35,"dx":320,"dy":94,"base":8},{"k":"hattree","sy":556,"w":14,"h":40,"dx":322,"dy":137,"base":11},{"k":"rackD","sy":597,"w":51,"h":31,"dx":303,"dy":193,"base":14},{"k":"tableL","sy":629,"w":30,"h":31,"dx":81,"dy":166,"base":12},{"k":"tableR","sy":661,"w":30,"h":31,"dx":257,"dy":166,"base":12},{"k":"sidetable","sy":693,"w":16,"h":15,"dx":59,"dy":249,"base":17},{"k":"poufA","sy":709,"w":16,"h":15,"dx":32,"dy":264,"base":17},{"k":"poufB","sy":725,"w":16,"h":15,"dx":92,"dy":266,"base":18},{"k":"hatbox","sy":741,"w":22,"h":28,"dx":307,"dy":252,"base":18},{"k":"plantL","sy":770,"w":22,"h":32,"dx":13,"dy":258,"base":18},{"k":"plantR","sy":803,"w":22,"h":32,"dx":333,"dy":258,"base":18},{"k":"candL","sy":836,"w":16,"h":34,"dx":129,"dy":254,"base":18},{"k":"candR","sy":871,"w":16,"h":34,"dx":225,"dy":254,"base":18}],"shelves":[[103.5,20],[103.5,31],[263.5,20],[263.5,31]],"tableHats":[[95.5,168],[271.5,168]],"treeHats":[[322.0,145.0],[335.0,150.0],[322.0,155.0]],"mannequins":[[6.5,4.8],[16.5,4.8],[6.5,15.8],[16.5,15.8]],"silk":[11.5,4.05],"candles":[[67.5,10],[72.5,6],[77.5,10],[137.5,10],[142.5,6],[147.5,10],[221.5,10],[226.5,6],[231.5,10],[291.5,10],[296.5,6],[301.5,10]],"floorCandles":[[[136.5,254],[131.5,257],[142.5,257]],[[232.5,254],[227.5,257],[238.5,257]]],"grid":"1111111111111111111111111111111111111111111111111111111111111111111111111001011111110100111111110010111111101001111100000000000000000011111000000000000000000000111110000000000000000111100000000000000000000011000000000000000000000111110110000000001100111100001100000000011000011000000000000000000000111110000000000000001111100000100000000010000011001101000000000100000111111010000000000011111111000101000001000111111111111111DDD1111111111"};
+  const SHOPIN_ART = {"w":19,"h":21,"door":[12,14],"doorRow":15,"enter":[13,13],"parts":[{"k":"floor","sy":0,"w":304,"h":336,"dx":0,"dy":0,"base":null},{"k":"sew","sy":337,"w":45,"h":21,"dx":19,"dy":46,"base":4.2},{"k":"vanity","sy":359,"w":29,"h":28,"dx":99,"dy":38,"base":4.15},{"k":"candL","sy":388,"w":16,"h":34,"dx":49,"dy":140,"base":10.9},{"k":"candR","sy":423,"w":16,"h":34,"dx":113,"dy":140,"base":10.9},{"k":"rackA","sy":458,"w":49,"h":31,"dx":16,"dy":176,"base":12.95},{"k":"rackB","sy":490,"w":49,"h":31,"dx":112,"dy":176,"base":12.95},{"k":"counter","sy":522,"w":95,"h":28,"dx":177,"dy":168,"base":12.25},{"k":"hattree","sy":551,"w":14,"h":40,"dx":274,"dy":152,"base":11.9},{"k":"mirror","sy":592,"w":17,"h":35,"dx":272,"dy":189,"base":13.9},{"k":"plantD","sy":628,"w":22,"h":32,"dx":157,"dy":209,"base":14.9},{"k":"hatbox","sy":661,"w":22,"h":28,"dx":139,"dy":150,"base":10.9},{"k":"boothL","sy":690,"w":31,"h":45,"dx":17,"dy":258,"base":18.9},{"k":"boothR","sy":736,"w":31,"h":45,"dx":129,"dy":258,"base":18.9},{"k":"bench","sy":782,"w":45,"h":11,"dx":66,"dy":308,"base":19.9},{"k":"plantA","sy":794,"w":16,"h":23,"dx":140,"dy":105,"base":7.9}],"shelves":[[88.0,25],[88.0,37],[250.0,138],[250.0,149]],"tableHats":[[224,172]],"treeHats":[[274.0,160.0],[287.0,165.0],[274.0,170.0]],"mannequins":[[2.5,6.7],[5.5,5.75],[8.5,6.7],[1.5,14.7],[9.5,14.7],[15.7,14.7],[3.5,19.7],[7.5,19.7]],"silk":[13.5,10.85],"mirror":[208,140],"candles":[[115.5,18],[120.5,14],[125.5,18],[187.5,131],[192.5,127],[197.5,131],[273.5,131],[278.5,127],[283.5,131]],"floorCandles":[[[56.5,140],[51.5,143],[62.5,143]],[[120.5,140],[115.5,143],[126.5,143]]],"grid":"111111111111111111111111111111111111111111111111111111111111100111111111111110000000001111111111000010000111111111101000001011111111110000000011111111111111000111111111111111100011111111111110010001010111111111000000000011111111111100011100000000110000000000000000111100000001100001001111100011111DDD111111110001111111111111110000011111111111111000001111111111110011111001111111111111111111111111111"}; // 12/11 새 구조 19×21 (tools/sprites/shop/compose_shop_in2.py): 위 재봉실 · 가운데 홀 + 오른쪽 계산대 방(문) · 아래 탈의실
   const SHOP_IN = { w: SHOPIN_ART.w, h: SHOPIN_ART.h, enter: SHOPIN_ART.enter }, INZ = 1.5; // 실내는 1.5배 크게
   const shopFitZ = () => crispZ(Math.min(zoom * INZ, vw / (SHOP_IN.w * TILE + 24), vh / (SHOP_IN.h * TILE + 70))); // 12/10 꾸미기 가게는 방 전체가 한 화면에 (위로 가도 화면이 안 밀림) · 배율은 화면 픽셀 0.5 단위로 딱 떨어지게 (1.13배처럼 어중간하면 걸을 때 픽셀이 들쭉날쭉 → 속도감 이상)
   const crispZ = (z0) => { const f = z0 * dpr, q = Math.floor(f * 2) / 2; return (q >= f * 0.85 ? q : f) / dpr; }; // 배율을 화면 픽셀 0.5 단위로 (어중간한 배율 = 걸을 때 픽셀 들쭉날쭉)
@@ -3801,30 +3801,44 @@
     return (SHOP_GRID = g);
   }
   const SHOP_HATS = ['tophat', 'party', 'wizard', 'beanie', 'cap', 'crown', 'chef', 'viking']; // 벽 선반 4판 × 2개
-  const SHOP_DOLLS = [['beanie', ['#548789', '#2d697b', '#ffcba9']], ['flower', ['#e0394c', '#a02238', '#ffe166']], ['bow', ['#6a4a8a', '#4a2f6a', '#f2d06a']], ['cat', ['#3a3a4a', '#25252f', '#e8e0d0']]]; // 마네킹 모자·옷
+  const SHOP_DOLLS = [['beanie', ['#548789', '#2d697b', '#ffcba9'], 0], ['flower', ['#e0394c', '#a02238', '#ffe166'], 1], ['tophat', ['#3a3a4a', '#25252f', '#e8e0d0'], 2], ['bow', ['#6a4a8a', '#4a2f6a', '#f2d06a'], 1], ['cat', ['#e8b04a', '#b07a2a', '#fff3d0'], 0], ['crown', ['#2f5aa0', '#1f3c70', '#f2d06a'], 2], ['party', ['#f08aa8', '#c05a7a', '#ffffff'], 1], ['cap', ['#5a8a4a', '#3a6a2e', '#f2e6c0'], 0]]; // 마네킹 모자 · 옷 3색 · 모양 (0 윗옷 · 1 드레스 · 2 긴 코트)
   function shopFlames(g, list, t, seed, r) { let sx = 0, sy = 0; for (const [i, [cx, cy]] of list.entries()) { pxFire(g, cx * 2 + 1, cy * 2 + 5, 1, 3, 2, t, seed + i); sx += cx; sy += cy; } addLight(g, sx / list.length * 2, sy / list.length * 2, 'candles', { r }); } // 촛대 하나 = 불 여러 개 + 빛 하나
   function shopPartExtra(g, k) { // 가구 위에 게임이 올리는 것: 탁자 모자 · 걸이 모자 · 큰 촛대 불
     const A = SHOPIN_ART, t = performance.now() / 1000;
-    if (k === 'tableL' || k === 'tableR') { const [hx, hy] = A.tableHats[k === 'tableL' ? 0 : 1]; drawHat(g, hx * 2 + 1, hy * 2 + 2, k === 'tableL' ? 'flower' : 'bow', 1.5); }
+    if (k === 'counter') A.tableHats.forEach(([hx, hy], i) => drawHat(g, hx * 2 + 1, hy * 2 + 2, ['flower', 'bow'][i % 2], 1.5)); // 계산대 위 모자 받침
     else if (k === 'hattree') A.treeHats.forEach(([hx, hy], i) => drawHat(g, hx * 2, hy * 2 + 4, ['cap', 'tophat', 'beanie'][i % 3], 1.2));
     else if (k === 'candL' || k === 'candR') shopFlames(g, A.floorCandles[k === 'candL' ? 0 : 1], t, k === 'candL' ? 70 : 80, 120);
   }
-  // 마네킹: 나무 받침 + 머리 + 모자 (픽셀)
-  function drawMannequin(g, x, y, hat, cloth) { // 옷 입힌 마네킹: 받침 · 몸통(천) · 목 · 머리 + 모자
-    g.fillStyle = 'rgba(20,27,27,0.18)'; ell(g, x, y, 11, 3);
-    g.fillStyle = '#141b1b'; g.fillRect(x - 9, y - 5, 18, 6); g.fillRect(x - 2, y - 15, 4, 11);
-    g.fillStyle = '#965340'; g.fillRect(x - 8, y - 4, 16, 4); g.fillStyle = '#e46d3a'; g.fillRect(x - 8, y - 4, 16, 1); g.fillRect(x - 1, y - 14, 2, 10);
-    g.fillStyle = '#141b1b'; g.fillRect(x - 9, y - 30, 18, 16); g.fillRect(x - 7, y - 32, 14, 2);
-    g.fillStyle = cloth[0]; g.fillRect(x - 8, y - 29, 16, 14); g.fillRect(x - 6, y - 31, 12, 2);
-    g.fillStyle = cloth[1]; g.fillRect(x + 3, y - 29, 5, 14); g.fillStyle = cloth[2]; g.fillRect(x - 6, y - 31, 12, 1); g.fillRect(x - 1, y - 28, 2, 2); g.fillRect(x - 1, y - 23, 2, 2);
-    g.fillStyle = '#141b1b'; g.fillRect(x - 2, y - 35, 4, 4); g.fillRect(x - 6, y - 46, 12, 12); g.fillStyle = '#ffcba9'; g.fillRect(x - 1, y - 34, 2, 3); g.fillRect(x - 5, y - 45, 10, 10); g.fillStyle = '#f1dbd3'; g.fillRect(x - 4, y - 44, 4, 3);
-    drawHat(g, x, y - 46, hat, 1.6);
+  // 마네킹: 나무 받침 + 옷(윗옷 · 드레스 · 긴 코트) + 머리 + 모자 (픽셀)
+  function drawMannequin(g, x, y, hat, cloth, style) {
+    const O = '#141b1b';
+    g.fillStyle = 'rgba(20,27,27,0.18)'; ell(g, x, y, style === 1 ? 15 : 11, 3);
+    if (style !== 1) { g.fillStyle = O; g.fillRect(x - 9, y - 5, 18, 6); g.fillRect(x - 2, y - 15, 4, 11); g.fillStyle = '#965340'; g.fillRect(x - 8, y - 4, 16, 4); g.fillStyle = '#e46d3a'; g.fillRect(x - 8, y - 4, 16, 1); g.fillRect(x - 1, y - 14, 2, 10); } // 받침 (드레스는 치마가 가림)
+    if (style === 1) { // 드레스: 몸통 + 아래로 퍼지는 치마
+      g.fillStyle = O; g.fillRect(x - 9, y - 32, 18, 12); g.fillRect(x - 7, y - 34, 14, 2);
+      for (let i = 0; i < 21; i++) { const hw = 8 + Math.round(i * 6 / 20); g.fillRect(x - hw - 1, y - 21 + i, hw * 2 + 2, 1); }
+      g.fillStyle = cloth[0]; g.fillRect(x - 8, y - 31, 16, 10); g.fillRect(x - 6, y - 33, 12, 2);
+      for (let i = 0; i < 19; i++) { const hw = 8 + Math.round(i * 6 / 20); g.fillStyle = cloth[0]; g.fillRect(x - hw, y - 20 + i, hw * 2, 1); g.fillStyle = cloth[1]; g.fillRect(x + Math.round(hw * 0.35), y - 20 + i, hw - Math.round(hw * 0.35), 1); if (i % 6 === 3) { g.fillStyle = cloth[1]; g.fillRect(x - Math.round(hw * 0.3), y - 20 + i, 1, 3); } }
+      g.fillStyle = cloth[2]; g.fillRect(x - 8, y - 22, 16, 2); g.fillRect(x - 13, y - 3, 26, 1); g.fillRect(x - 6, y - 33, 12, 1); g.fillRect(x - 1, y - 23, 2, 3); // 허리 띠 · 밑단 · 목선
+    } else if (style === 2) { // 긴 코트: 무릎까지 · 단추 · V 깃
+      g.fillStyle = O; g.fillRect(x - 10, y - 32, 20, 25); g.fillRect(x - 8, y - 34, 16, 2);
+      g.fillStyle = cloth[0]; g.fillRect(x - 9, y - 31, 18, 23); g.fillRect(x - 7, y - 33, 14, 2);
+      g.fillStyle = cloth[1]; g.fillRect(x + 4, y - 31, 5, 23); g.fillRect(x - 9, y - 9, 18, 1);
+      g.fillStyle = cloth[2]; g.fillRect(x - 2, y - 33, 4, 2); g.fillRect(x - 1, y - 31, 2, 2); // 셔츠 V
+      g.fillStyle = O; g.fillRect(x - 4, y - 33, 1, 5); g.fillRect(x + 3, y - 33, 1, 5); g.fillStyle = '#f2d06a'; g.fillRect(x - 1, y - 26, 2, 2); g.fillRect(x - 1, y - 20, 2, 2); g.fillRect(x - 1, y - 14, 2, 2); // 깃 · 금 단추
+    } else { // 윗옷
+      g.fillStyle = O; g.fillRect(x - 9, y - 30, 18, 16); g.fillRect(x - 7, y - 32, 14, 2);
+      g.fillStyle = cloth[0]; g.fillRect(x - 8, y - 29, 16, 14); g.fillRect(x - 6, y - 31, 12, 2);
+      g.fillStyle = cloth[1]; g.fillRect(x + 3, y - 29, 5, 14); g.fillStyle = cloth[2]; g.fillRect(x - 6, y - 31, 12, 1); g.fillRect(x - 1, y - 28, 2, 2); g.fillRect(x - 1, y - 23, 2, 2);
+    }
+    g.fillStyle = O; g.fillRect(x - 2, y - 37, 4, 4); g.fillRect(x - 6, y - 48, 12, 12); g.fillStyle = '#ffcba9'; g.fillRect(x - 1, y - 36, 2, 3); g.fillRect(x - 5, y - 47, 10, 10); g.fillStyle = '#f1dbd3'; g.fillRect(x - 4, y - 46, 4, 3);
+    drawHat(g, x, y - 48, hat, 1.6);
   }
   function shopRoom(k) {
     const A = SHOPIN_ART, sprites = [];
     sprites.push({ x: A.silk[0] * TILE, y: A.silk[1] * TILE, prop: { npc: 'stylist' }, draw: (g, x, y) => { drawAngel(g, NPCS.stylist.ch, x, y - 2); npcName(g, x, y - 46, 'stylist', false); } }); // 계산대 뒤 실크 (이름만 · 거울 앞)
     for (const q of A.parts) if (q.base != null) sprites.push({ x: (q.dx + q.w / 2) * 2, y: q.base * TILE - 2, draw: (g) => { palBlit(g, ART.x_b_shop_in, q, 0, 0); shopPartExtra(g, q.k); } });
-    for (const [i, [mx, my]] of A.mannequins.entries()) { const [hat, cloth] = SHOP_DOLLS[i % SHOP_DOLLS.length]; sprites.push({ x: mx * TILE, y: my * TILE, draw: (g, x, y) => drawMannequin(g, x, y, hat, cloth) }); }
+    for (const [i, [mx, my]] of A.mannequins.entries()) { const [hat, cloth, st] = SHOP_DOLLS[i % SHOP_DOLLS.length]; sprites.push({ x: mx * TILE, y: my * TILE, draw: (g, x, y) => drawMannequin(g, x, y, hat, cloth, st) }); }
     return { id: 'shop' + k, k, inside: true, name: '꾸미기 가게', w: SHOP_IN.w, h: SHOP_IN.h, grid: shopGrid(), doors: [], sprites };
   }
   const townDoorFront = (kind, k) => { const v = VILLAGE.find((q) => q.kind === kind && q.k === k); return v ? { x: Math.round(v.fx * TILE), y: v.fy * TILE + 16 } : null; }; // 문 앞 칸 (서버 townDoor와 같음)
@@ -3841,22 +3855,23 @@
     player.scene = 'ground'; player.room = null; player.x = f.x; player.y = f.y; player.face = 0;
     fadeT = 0.35; lastTerr = null; netTp = true; step.on = false; hold.on = false;
   }
+  const shopNearDoor = () => { const A = SHOPIN_ART; return player.y >= (A.doorRow - 1) * TILE && player.x >= (A.door[0] - 0.5) * TILE && player.x <= (A.door[1] + 1.5) * TILE; }; // 문(계산대 방 아래 3칸) 앞
   function drawInside(t) {
     if (player.room && player.room.kind === 'pal') { drawPalaceIn(t); return; }
     if (player.room && player.room.nb) { drawNbIn(t); return; }
-    const R = player.room, RW = R.w * TILE, RH = R.h * TILE, A = SHOPIN_ART, DX = A.door[0] * TILE, DW = (A.door[1] - A.door[0] + 1) * TILE; // 문 = 가운데 3칸
+    const R = player.room, RW = R.w * TILE, RH = R.h * TILE, A = SHOPIN_ART, DX = A.door[0] * TILE, DW = (A.door[1] - A.door[0] + 1) * TILE, DY = (A.doorRow + 1) * TILE; // 문 = 오른쪽 계산대 방 아래 벽 3칸
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.fillStyle = '#100c14'; ctx.fillRect(0, 0, vw, vh);
     const z = shopFitZ(), sw = vw / z, sh = vh / z; // 방 전체가 화면 안 → 카메라 고정 (가운데)
     const camX = Math.round(RW / 2 - sw / 2), camY = Math.round(RH / 2 - sh / 2 + 16);
     ctx.setTransform(dpr * z, 0, 0, dpr * z, -camX * dpr * z, -camY * dpr * z); skyCam.x = camX; skyCam.y = camY;
-    { const gr = ctx.createLinearGradient(0, RH, 0, RH + 70); gr.addColorStop(0, 'rgba(255,236,170,0.5)'); gr.addColorStop(1, 'rgba(255,236,170,0)'); ctx.fillStyle = gr; ctx.fillRect(DX, RH - 4, DW, 74); } // 문 밖 빛
+    { const gr = ctx.createLinearGradient(0, DY, 0, DY + 70); gr.addColorStop(0, 'rgba(255,236,170,0.5)'); gr.addColorStop(1, 'rgba(255,236,170,0)'); ctx.fillStyle = gr; ctx.fillRect(DX, DY - 4, DW, 74); } // 문 밖 빛
     if (ART.x_b_shop_in) palBlit(ctx, ART.x_b_shop_in, A.parts[0], 0, 0); else { ctx.fillStyle = '#8c5832'; ctx.fillRect(0, 0, RW, RH); }
     for (let i = 0; i < SHOP_HATS.length; i++) { const [sx, sy] = A.shelves[i >> 1]; drawHat(ctx, sx * 2 + (i % 2 ? 22 : -22), sy * 2 + 1, SHOP_HATS[i], 1.5); } // 벽 선반 위 진짜 모자
     for (let i = 0; i < A.candles.length; i += 3) shopFlames(ctx, A.candles.slice(i, i + 3), t, 10 + i, 165); // 벽 촛대
-    if (Math.sin(t * 2.2) > 0.7) { ctx.fillStyle = 'rgba(255,255,255,0.85)'; ctx.fillRect(RW / 2 - 14, 40, 2, 2); ctx.fillRect(RW / 2 + 8, 56, 2, 2); } // 거울 반짝
+    if (Math.sin(t * 2.2) > 0.7) { const [mx, my] = A.mirror; ctx.fillStyle = 'rgba(255,255,255,0.85)'; ctx.fillRect(mx * 2 - 10, my * 2 - 8, 2, 2); ctx.fillRect(mx * 2 + 6, my * 2 + 8, 2, 2); } // 거울 반짝
     const list = R.sprites.slice(); for (const b of others('inside', R)) list.push(b); list.push(player); drawActors(list, t);
     moodGrade(); nightTint(1, 0.3 + 0.3 * darkAmt(), 0.58); // 실내 = 늘 은은하게 어둡고 촛불 둘레만 밝게 (밤엔 조금 더)
-    if (player.y > (R.h - 3) * TILE) { ctx.font = `700 12px ${PFONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = 'rgba(43,35,64,0.75)'; ctx.fillRect(DX + DW / 2 - 40, RH + 14, 80, 18); ctx.fillStyle = '#fff8e0'; ctx.fillText('▼ 나가기', DX + DW / 2, RH + 23); } // 문 앞 안내
+    if (shopNearDoor()) { ctx.font = `700 12px ${PFONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = 'rgba(43,35,64,0.75)'; ctx.fillRect(DX + DW / 2 - 40, DY + 14, 80, 18); ctx.fillStyle = '#fff8e0'; ctx.fillText('▼ 나가기', DX + DW / 2, DY + 23); } // 문 앞 안내
   }
 
   // 하늘 소품
@@ -4434,7 +4449,7 @@
   let near = null, lastPKey = null;   // lastPKey = null: 다음 번에 꼭 새로 그림 ('' 로 하면 '안내 없음'과 같아서 주운 뒤에도 안내가 남던 버그) · { kind: 'portal'|'altar'|'board', t, text }
   function updatePrompt() {
     let best = null;
-    if (player.scene === 'inside' && player.y >= (player.room.kind === 'pal' ? MPRules.PALACE.inH - 2 : player.room.nb ? player.room.h - 2 : SHOP_IN.h - 2) * TILE) best = { kind: 'shopOut', text: '🚪 밖으로 나가기' }; // 꾸미기 가게 = 맨 아래 2줄 (23×19, 들어온 자리 바로 아래)
+    if (player.scene === 'inside' && (player.room.kind === 'pal' || player.room.nb ? player.y >= (player.room.kind === 'pal' ? MPRules.PALACE.inH - 2 : player.room.h - 2) * TILE : shopNearDoor())) best = { kind: 'shopOut', text: '🚪 밖으로 나가기' }; // 꾸미기 가게 = 계산대 방 아래 문 앞 (19×21)
     if (player.scene === 'dungeon') best = dgPrompt();
     else if (player.scene !== 'ground') {
       if (player.room.nb) { const st = nbStation(); if (st) best = st; }
@@ -4442,7 +4457,7 @@
         if (sp.board && Math.hypot(sp.x - player.x, sp.y + 16 - player.y) < 90) best = sp.prop && sp.prop.desk === 'wander' ? { kind: 'desk', text: '등록 창구 이용하기' } : { kind: 'board', text: '게시판 읽기' };
         if (sp.prop && sp.prop.bail && ONLINE && MY_NID && Math.hypot(sp.x - player.x, sp.y + 20 - player.y) < 100) best = { kind: 'bail', text: '면회실 · 우리 팀원 보석금 내기' };
         if (sp.prop && sp.prop.pal && Math.hypot(sp.x - player.x, sp.y - 20 - player.y) < 80) best = { kind: 'palProp', p: sp.prop.pal, text: sp.prop.pal === 'table' ? '🗺 전략 테이블' : sp.prop.pal === 'bin' ? '🗑 쓰레기통' : '👑 왕좌' };
-        if (sp.prop && sp.prop.npc && Math.hypot(sp.x - player.x, sp.y + 24 - player.y) < 96) best = { kind: 'npc', npc: sp.prop.npc, text: `${NPCS[sp.prop.npc].name}에게 말 걸기` };
+        if (sp.prop && sp.prop.npc && !(best && best.kind === 'shopOut') && Math.hypot(sp.x - player.x, sp.y + 24 - player.y) < 96) best = { kind: 'npc', npc: sp.prop.npc, text: `${NPCS[sp.prop.npc].name}에게 말 걸기` };
         if (sp.prop && sp.prop.shop && Math.hypot(sp.x - player.x, sp.y + 20 - player.y) < 100) best = ONLINE ? { kind: 'shop', text: sp.prop.shop === 'build' ? '바닥·방벽·덫 사기' : '물건 보기' } : sp.prop.shop === 'vaccine' ? { kind: 'vaccine', text: `백신 사기 · 코인 ${vaccinePrice().toLocaleString()}` } : null;
       }
     } else {
