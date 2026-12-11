@@ -1417,7 +1417,7 @@
     build: { name: '건축 천사 아라엘', ch: 'Woman', color: '#3d5fb8', shop: 'build', lines: ['어서 와요! 바닥 · 벽 · 기둥 · 장식이 있어요.', '테마 = 모양만 달라요 · 효과는 같아요', '산 물건 ➔ 나라 저장소 ➔ 설치(G)로 우리 땅에', '벽 · 기둥 내구도 100 · ⚔ 맞으면 닳아요'] },
     vaccine: { name: '치유 천사 세라', ch: 'Princess', color: '#d64f86', lines: ['어서 와요. 여기선 쉬어 가요.', '도구 = 가방 ➔ 🔨 만들기 (나뭇가지 · 돌)', '마지막 날 ➔ 레이드 · 미리 준비해요'] },
     seed: { name: '정원 천사 플로라', ch: 'Villager2', color: '#3fa37a', shop: 'seed', lines: ['어서 와요! 밭 · 수로 · 씨앗 · 비료가 있어요.', '우리 땅 풀밭 + 괭이 ➔ 밭 ➔ 씨앗 심기', '수로 2칸 안 ➔ 20% 빨리 · 비료 ➔ 남은 시간 ½', '다 자람 ➔ R 수확 ➔ 저한테 팔기', '물고기도 사요 · 🌧 비 ➔ 귀한 물고기 ↑'] },
-    smith: { name: '대장장이 천사 볼트', ch: 'Knight', color: '#c8503c', shop: 'weapon', from: 3, lines: ['대장간 불꽃으로 벼린 무기들이에요. 마음껏 골라 봐요!', '산 무기 ➔ 바로 들어요 · 여기서 바꿔 들기', '무기 없음 ➔ 맨주먹 · J 공격 · 꾹 = 차징'], closed: ['3일차에 문을 엽니다.', '그때 무기를 잔뜩 가져올게요!'] },
+    smith: { name: '대장장이 천사 볼트', ch: 'Knight', color: '#c8503c', shop: 'weapon', from: 3, lines: ['대장간 불꽃으로 벼린 무기들이에요. 마음껏 골라 봐요!', '산 무기 ➔ 바로 들어요 · 여기서 바꿔 들기', '무기 없음 ➔ 맨주먹 · R 공격 · 꾹 = 차징'], closed: ['3일차에 문을 엽니다.', '그때 무기를 잔뜩 가져올게요!'] },
     stylist: { name: '꾸미기 신사 실크', ch: 'Noble', color: '#b07ae6', shop: 'hat', art: 'silk', artFace: [0.06, 0.02, 0.77], lines: ['어서 오시죠, 손님. 꾸밈의 방에 온 걸 환영합니다.', '물고기와 작물을 가져오면, 하늘의 코인으로 바꿔 드릴게요.', '한 번 맞이한 모자는 늘 그대 곁에 · 꾸미기 창에서 언제든 바꿔 써요.'] },
     war: { name: '길잡이 천사 미카', ch: 'KnightGold', color: '#c22f53', rules: true, lines: ['모르는 게 있으면 나한테 와.', '아래 [📖 게임 방법] · 아무 데서나 H'] },
     clerk: { name: '등록 천사 노엘', ch: 'Villager', color: '#277a58', desk: true, lines: ['나라가 없나요? ➔ 귀화 · 용병 · 건국 등록', '나라가 있나요? ➔ 인재 모집 올리기'] },
@@ -1648,11 +1648,11 @@
   function guideBook() {
     const N = MPRules.NUM, C = N.crystal, T2 = MPRules.INV;
     return [
-      ['🎮 조작', G_TBL(['키', '하는 일'], [['WASD · 방향키', '걷기'], ['<kbd>R</kbd>', '손에 든 것 쓰기 · 빈손 = 줍기'], ['<kbd>F</kbd> · <kbd>0</kbd>~<kbd>6</kbd> · 휠', '도구칸 바꾸기'], ['<kbd>M</kbd>', '말 걸기 · 열기'], ['<kbd>J</kbd>', '공격 · 꾹 눌렀다 떼기 = 차징'], ['<kbd>E</kbd>', '제단 · 비석 던전'], ['<kbd>I</kbd> · <kbd>Tab</kbd>', '가방'], ['<kbd>Q</kbd>', '든 물건 1개 버리기'], ['<kbd>N</kbd> · <kbd>T</kbd>', '지도 · 집(수도)으로'], ['<kbd>B</kbd> · <kbd>K</kbd> · <kbd>G</kbd>', '나라 · 마법 · 설치'], ['<kbd>C</kbd>', '옆 사람과 거래'], ['<kbd>L</kbd>', '레벨 · 직업'], ['<kbd>H</kbd>', '이 책']])],
+      ['🎮 조작', G_TBL(['키', '하는 일'], [['WASD · 방향키', '걷기'], ['<kbd>R</kbd>', '줍기 · 손에 든 것 쓰기 · 몬스터 공격 (꾹 = 차징)'], ['<kbd>F</kbd> · <kbd>0</kbd>~<kbd>6</kbd> · 휠', '도구칸 바꾸기'], ['<kbd>M</kbd>', '말 걸기 · 열기'], ['<kbd>E</kbd>', '제단 · 비석 던전'], ['<kbd>I</kbd> · <kbd>Tab</kbd>', '가방'], ['<kbd>Q</kbd>', '든 물건 1개 버리기'], ['<kbd>N</kbd> · <kbd>T</kbd>', '지도 · 집(수도)으로'], ['<kbd>B</kbd> · <kbd>K</kbd> · <kbd>G</kbd>', '나라 · 마법 · 설치'], ['<kbd>C</kbd>', '옆 사람과 거래'], ['<kbd>L</kbd>', '레벨 · 직업'], ['<kbd>H</kbd>', '이 책']])],
       ['🔁 하루 흐름', G_FLOW(['바닥 재료 줍기 (빈손 <kbd>R</kbd>)', '가방 ➔ 🔨 만들기 = 도구', '도구 손에 들기 (<kbd>F</kbd>)', '나무 · 산 · 물 앞에서 <kbd>R</kbd>', '저장소에 넣기 ➔ ⭐ 기여도 · 팔기 ➔ 코인'])],
       ['⭐ 레벨 · 직업', G_IF([['채집 · 낚시 · 농사 · 만들기', `경험치 ➔ 레벨 (최대 Lv${MPRules.LEVEL.max})`], ['└ 이런 생활 일', `하루 ${N.xpLifeCap}까지`], ['퍼즐 · 점령 · 수정 · 털기', '경험치 많이 · 제한 없음']]) + G_TBL(['레벨', '직업 (<kbd>L</kbd> · 폰: ⭐ 경험치 줄)'], [[`Lv${MPRules.JOB_LV[0]}`, '견습 · 8직업 중 고르기 · 바꾸기 ✅'], [`Lv${MPRules.JOB_LV[1]}`, '각성2 · 평생 이 직업 · 조건 더'], [`Lv${MPRules.JOB_LV[2]}`, '각성3 · 칭호 고르기 · 서버 처음 = 「최초의 ○○」']]) + `<p class="gNote">직업 도구 = 내구도 무한 · 버리기 · 거래 · 상자 ✋</p>`],
       ['🏘 중립 마을 (광장마다 5채)', G_TBL(['건물', '안에서'], [['🎩 꾸미기 가게', '모자'], ['⚒ 대장간', '무기 사기 · 모루 = 강화 +1~+10 (공격 +8%씩) · 던전 터렛 만들기 (우리 비석 던전에 R)'], ['⚗ 물약제작소', '가마솥 = 물약 · 씨앗 사기 · 작물·물고기 팔기'], ['🎯 훈련소', '허수아비 때리기 = 경험치 (하루 한도)'], ['🧱 건축 상점', '건축물 사기 · 빛·가구 만들기']]) + `<p class="gNote">문 앞 <kbd>M</kbd> = 들어가기 · 아래 문 = 나가기</p>`],
-      ['👾 몬스터 · 싸움', G_IF([['몬스터 영역에서 <kbd>J</kbd>', '몬스터 때리기 (사람끼리 싸우기 꺼져도 ✅)'], ['막타', '경험치 · 코인 · 전리품 · 재료'], ['10% 넘게 도움', '경험치 절반'], ['보스 (빨간 원 = 곧 터짐)', '여럿이 · 3% 넘게 때리면 모두 보상 · 3시간 뒤 다시'], ['중립 · 나라 땅', '몬스터가 안 때림 · 나도 못 때림'], ['몬스터 영역에서 쓰러짐', '가방 그대로']]) + G_TBL(['직업', '몬스터에게'], [['⚔ 검사', '근접 넓게 · 차징 세게 · 보스 레이드'], ['🏹 궁수', '활 빠르게 · 가만히 = 사거리 +'], ['🔮 마법사', '마법이 몬스터에게 피해'], ['🗡 도적', '뒤치기 · 각성2 = <kbd>J</kbd> 꾹 은신'], ['⚗ 연금술사', '회복·독 물약 던지기 · 부활 물약']]) + `<p class="gNote">강화 · 힘 물약 = 공격 세짐 · 체력 = 회복 물약 (도구칸에 놓고 <kbd>R</kbd>)</p>`],
+      ['👾 몬스터 · 싸움', G_IF([['몬스터 영역에서 <kbd>R</kbd>', '몬스터 때리기 (꾹 = 차징 · 맨주먹은 약해요)'], ['막타', '경험치 · 코인 · 전리품 · 재료'], ['10% 넘게 도움', '경험치 절반'], ['보스 (빨간 원 = 곧 터짐)', '여럿이 · 3% 넘게 때리면 모두 보상 · 3시간 뒤 다시'], ['중립 · 나라 땅', '몬스터가 안 때림 · 나도 못 때림'], ['몬스터 영역에서 쓰러짐', '가방 그대로']]) + G_TBL(['직업', '몬스터에게'], [['⚔ 검사', '근접 넓게 · 차징 세게 · 보스 레이드'], ['🏹 궁수', '활 빠르게 · 가만히 = 사거리 +'], ['🔮 마법사', '마법이 몬스터에게 피해'], ['🗡 도적', '뒤치기 · 각성2 = <kbd>R</kbd> 꾹 은신'], ['⚗ 연금술사', '회복·독 물약 던지기 · 부활 물약']]) + `<p class="gNote">강화 · 힘 물약 = 공격 세짐 · 체력 = 회복 물약 (도구칸에 놓고 <kbd>R</kbd>)</p>`],
       ['🗺 세 영역', G_TBL(['영역', '🪓 채집', '🏗 설치', '🔄 거래', '특징'], [['중립 (광장·길)', '✅', '✋', '✅', '싸움 ✋ · 모자 가게'], ['나라', '✅', '우리 땅만', '✋', '제단 · 저장소'], ['몬스터', '✅', '🌱 구덩이·묘목', '✋', `산에서 철 ${MPRules.pctText(MPRules.MINE_ORE_MON)} (보통 ${MPRules.pctText(MPRules.MINE_ORE)})`]])],
       ['🛠 도구', G_TBL(['손에 들고', '어디서 <kbd>R</kbd>', '얻는 것'], [['🪓 도끼', '나무', '목재'], ['⛏ 곡괭이', '산 · 바위', '돌 2 (+철 가끔)'], ['🪏 삽', '풀밭', '구덩이 ➔ 묘목 심기'], ['괭이', '우리 땅 풀밭', '밭'], ['🎣 낚싯대', '물', '물고기'], ['🚿 물뿌리개', '밭 · 묘목', '빨리 자람'], ['🪄 지팡이', '어디서나', '마법']]) + `<p class="gNote">내구도 · 돌 20 · 철 40 · 지팡이 10 ➔ 0 되면 사라져요</p>`],
       ['🎒 가방', G_IF([[`가방 ${T2.bag}칸 + 도구칸 ${T2.hot}칸`, `1칸 = ${T2.stack}개 (도구는 1개)`], ['바닥에 떨어진 물건', `${N.dropMin}분 ➔ 사라짐`], ['⚔ 적 나라 땅에서 쓰러짐', '가방 18칸 ➔ 보자기로 떨어짐'], ['도구칸 · 코인', '🛡 그대로'], ['꾹 누르기 (칸)', '개수 고르기']])],
@@ -1933,7 +1933,7 @@
   }
 
 
-  // ------------------------------------------------------------ 실시간 전투 (땅 어디서나): J 누르면 공격, 꾹 눌렀다 떼면 차징
+  // ------------------------------------------------------------ 실시간 전투 (땅 어디서나): R 누르면 공격 (줍기·베기 같은 할 일이 없을 때), 꾹 눌렀다 떼면 차징
   const WPN_SPR = { sword: 'sword', dagger: 'dagger', axe: 'axe', spear: 'spear', bow: 'bow', magic: 'staff', fist: 'fist' };
   const WPN_FX = { sword: ['sword-slash', 'spin-slash'], axe: ['heavy-cleave', 'hammer-smash'], spear: ['thrust', 'thrust'], dagger: ['dagger-flurry', 'double-slash'], fist: ['blunt-hit', 'cartoon-pow'] };
   let MY_WEAPONS = {}, MY_WEAPON = null;
@@ -1982,7 +1982,7 @@
     ws.send(JSON.stringify({ t: 'equipWeapon', w: next })); SND.play('place');
   }
   function swapIcon() { const cv = $('swapCv'); if (!cv) return; const g = cv.getContext('2d'), w = myWeapon(), S2 = TOOL[WPN_SPR[w]]; g.clearRect(0, 0, cv.width, cv.height); g.imageSmoothingEnabled = false; if (!S2) return; const k = w === 'fist' ? 5 : Math.max(1, Math.min(30 / S2.cv.width, 30 / S2.cv.height) | 0); g.save(); g.translate(cv.width / 2, cv.height / 2); g.rotate(S2.noRot ? 0 : 0.6); g.drawImage(S2.cv, -S2.cv.width * k / 2, -S2.cv.height * k / 2, S2.cv.width * k, S2.cv.height * k); g.restore(); }
-  let SNEAK = false; function sneakSet(on) { on = !!on && MPRules.canSneak(MY_JOB, MY_JS) && inMobZone(); if (on === SNEAK) return; SNEAK = on; netSend({ t: 'sneak', on: on ? 1 : 0 }); } // 도적 각성2~: J 꾹 = 은신 (몬스터가 바로 옆이 아니면 못 알아챔)
+  let SNEAK = false; function sneakSet(on) { on = !!on && MPRules.canSneak(MY_JOB, MY_JS) && inMobZone(); if (on === SNEAK) return; SNEAK = on; netSend({ t: 'sneak', on: on ? 1 : 0 }); } // 도적 각성2~: R 꾹 = 은신 (몬스터가 바로 옆이 아니면 못 알아챔)
   function atkDown() { if (ATK.down || !canAttack()) return; loadPfxW(); ATK.down = true; ATK.t0 = performance.now(); sneakSet(true); }
   function atkUp() {
     if (!ATK.down) return; ATK.down = false; if (ATK.chFx) { ATK.chFx.f.stop(); ATK.chFx.stopped = true; ATK.chFx = null; } SNEAK = false; // 은신은 서버가 공격 때 풀어 줌
@@ -3723,7 +3723,7 @@
     if (!(player.scene === 'dungeon' && player.room && player.room.tid === m.terr)) { player.scene = 'dungeon'; player.room = dungeonRoom(m.terr); }
     if (build.on) setBuild(false);
     toast(DGS.side === 'att' ? `⚔ ${m.nation} ${m.name} 비석 던전 · 조각 줍기(M) ➔ 가운데 노란 구역 수정 앞 = 수식판` : `🛡 우리 ${m.name} 비석 던전 · 조각 먼저 줍기 · 적 막기`);
-    lastPKey = ''; SND.play('open');
+    lastPKey = null; SND.play('open');
   }
   function dgOnShot(m) {
     DGS.hp = m.hp; DGS.max = m.max; DGS.hitAt = performance.now(); if (m.target) { DGS.target = m.target; DGS.tEnd = Date.now() + (m.targetLeft || 0) * 1000; }
@@ -4068,7 +4068,6 @@
     if ((k === 'e' || k === ' ') && FISHING.on) { e.preventDefault(); if (!e.repeat) fishPress(); return; } // 낚시 중: E(스페이스)로 당기기
     if (k === 'e' && !e.repeat && !modalOpen()) { if (near && (near.kind === 'altar' || near.kind === 'dgEnter')) pressE(); else if (near && !R_KINDS.has(near.kind) && near.kind !== 'info') toast('말 걸기는 M'); } // E = 비석 (던전은 나중에)
     if (MQ.on && k >= '1' && k <= '4') { if (!e.repeat) answerQuiz(+k - 1); return; }
-    if (k === 'j' && !e.repeat) atkDown();
     if (k === 'q' && !e.repeat) { if (!$('invBox').hidden) $('ivDrop').click(); else if (!modalOpen() && !TITLE.on && !OP.on && hand() > 0 && heldQ() && netOn) { const q = heldQ(); ws.send(JSON.stringify({ t: 'drop', c: 'h', i: hand() - 1, n: e.shiftKey || MPRules.TOOL_ITEMS[q.id] ? q.n : 1 })); SND.play('place'); } } // Q = 버리기 (Shift+Q = 한 칸 통째로)
     if (k === 'g' && ONLINE) setBuild(!build.on);
     if (/^Digit[0-6]$/.test(e.code) && !e.shiftKey && !TITLE.on && !OP.on && !modalOpen()) setHand(+e.code.slice(5));
@@ -4077,7 +4076,7 @@
     if ((k === '[' || k === ']') && !ONLINE) { location.hash = 'day' + Math.max(1, Math.min(15, DAY + (k === ']' ? 1 : -1))); }
     if (k === 'escape') { if (BP.open) { BP.closed = true; BP.open = false; $('boardPanel').hidden = true; } $('fragBook').hidden = true; $('pmenu').hidden = true; $('barracks').hidden = true; $('bagBox').hidden = true; if (!$('invBox').hidden) closeInv(); closeTalk(); $('rulebook').hidden = true; $('bigmap').hidden = true; $('closet').hidden = true; $('coupon').hidden = true; $('wanderBox').hidden = true; $('war').hidden = true; $('puzzle').hidden = true; $('reinBox').hidden = true; $('bailBox').hidden = true; $('warCast').hidden = true; $('storeBox').hidden = true; $('shopBox').hidden = true; $('jobBox').hidden = true; $('nbBox').hidden = true; $('craftBox').hidden = true; if (!$('setBox').hidden) $('setClose').click(); if (!$('profile').hidden) closeProfile(); if (build.on) setBuild(false); } // 제작대·설정·내 정보도 Esc로 닫힘
   });
-  addEventListener('keyup', (e) => { const k = e.key.toLowerCase(); keys.delete(k); if (k === 'e') releaseE(); if (k === 'r') releaseR(); if (k === 'j') atkUp(); });
+  addEventListener('keyup', (e) => { const k = e.key.toLowerCase(); keys.delete(k); if (k === 'e') releaseE(); if (k === 'r') releaseR(); });
   $('sk0').addEventListener('pointerdown', (e) => { e.preventDefault(); castSkill(0); }); $('sk1').addEventListener('pointerdown', (e) => { e.preventDefault(); castSkill(1); });
   $('btnSkill').addEventListener('click', openSkills); $('skillClose').addEventListener('click', closeSkills);
   $('craftClose').addEventListener('click', () => { $('craftBox').hidden = true; }); $('storeCraft').addEventListener('click', () => { $('storeBox').hidden = true; openCraft(); });
@@ -4233,7 +4232,7 @@
   function heldKinds() { const q = heldQ(); return q && MPRules.TOOL_ITEMS[q.id] ? { [MPRules.TOOL_ITEMS[q.id].tool]: 1 } : {}; } // 손에 든 도구만 '가진 도구'로 셈
   function handTip(t) { const el = $('handTip'); if (!el || !t) return; el.textContent = t; el.hidden = true; void el.offsetWidth; el.hidden = false; placeFloat(); clearTimeout(handTip.tm); handTip.tm = setTimeout(() => { el.hidden = true; }, 1100); }
   function setHand(i, quiet) {
-    i = ((i % 7) + 7) % 7; if (i === hand()) return; MY_INV.hand = i; MY_TOOLS = heldKinds(); renderHotbar(); lastPKey = '';
+    i = ((i % 7) + 7) % 7; if (i === hand()) return; MY_INV.hand = i; MY_TOOLS = heldKinds(); renderHotbar(); lastPKey = null;
     if (netOn) ws.send(JSON.stringify({ t: 'hand', i })); SND.play('ok');
     if (!quiet) { const q = heldQ(); handTip(q ? itemName(q.id) : i ? '' : '빈손'); }
   }
@@ -4285,7 +4284,7 @@
     el.hidden = false;
   }
   setInterval(() => { maybeTips(); updateSteps(); }, 700);
-  function onInv() { MY_TOOLS = heldKinds(); renderHotbar(); if (!$('invBox').hidden) renderInvBox(); if (!$('nbBox').hidden) renderNb(); lastPKey = ''; }
+  function onInv() { MY_TOOLS = heldKinds(); renderHotbar(); if (!$('invBox').hidden) renderInvBox(); if (!$('nbBox').hidden) renderNb(); lastPKey = null; }
   // ---- R · M
   const R_KINDS = new Set(['place', 'pickup', 'mine', 'chop', 'harvest', 'water', 'till', 'steal', 'sapling', 'repairB', 'plant', 'node', 'hitB', 'gather', 'fish', 'fillCan', 'fert', 'dig', 'arrest', 'loot', 'bit', 'hole']);
   const keyOf = (n) => (!n || n.kind === 'info' ? '' : n.kind === 'dgEnter' ? 'E' : n.kind === 'equip' ? 'F' : R_KINDS.has(n.kind) ? 'R' : 'M'); // 그냥 알림(info)은 키 없음 · 도구 들기 = F
@@ -4307,7 +4306,7 @@
     if (QT && QT.tool === 'staff' && !QT.job && player.scene !== 'inside') { castSkill(0); return; }
     if (near && R_KINDS.has(near.kind)) { rDown = true; pressE(); if (!hold.on) rUse(420); return; }
     if (QT && QT.w && canAttack()) { rAtk = true; atkDown(); return; } // 직업 도구 = 무기: R로도 공격 (꾹 = 차징)
-    if (!q && inTrnRoom() && canAttack()) { rAtk = true; atkDown(); return; } // 훈련소: 빈손 = 주먹으로 허수아비
+    if (!(QT && QT.job) && canAttack()) { rAtk = true; atkDown(); return; } // 공격도 R 하나로 (J 없앰): 몬스터 영역·던전·훈련소에서 할 일이 없으면 맨주먹 (직업 도구는 위에서 그 무기로)
     if (QT && QT.job && !MPRules.NUM.pvp.on) { handTip(`${QT.wName || MPRules.WEAPONS[QT.w].name} · 싸우기는 아직 꺼져 있어요`); return; }
     if (q && MPRules.TOOL_ITEMS[q.id]) handTip(TOOL_USE[MPRules.TOOL_ITEMS[q.id].tool] || '');
   }
@@ -4419,7 +4418,7 @@
   const LOOT_ART = new Map();
   function lootArt(id) { if (LOOT_ART.has(id)) return LOOT_ART.get(id); const c = document.createElement('canvas'); c.width = c.height = 32; slotIcon(c, id); if (!MPRules.TOOL_ITEMS[id] || TOOL_IM[id] || JOB_CV.has(id)) LOOT_ART.set(id, c); return c; }
   const BUNDLE_CV = pxRows(['......KK......', '.....KppK.....', '....KpPPpK....', '...KKKppKKK...', '..KpppKKpppK..', '.KpPPppppPPpK.', 'KpPPPpppppPPpK', 'KppPppPPppPppK', 'KpppppPPpppppK', 'KppppppppppppK', '.KppppppppppK.', '..KKKKKKKKKK..'], { K: '#2b2340', p: '#c2486a', P: '#ff8fb0' });
-  let near = null, lastPKey = '';   // { kind: 'portal'|'altar'|'board', t, text }
+  let near = null, lastPKey = null;   // lastPKey = null: 다음 번에 꼭 새로 그림 ('' 로 하면 '안내 없음'과 같아서 주운 뒤에도 안내가 남던 버그) · { kind: 'portal'|'altar'|'board', t, text }
   function updatePrompt() {
     let best = null;
     if (player.scene === 'inside' && player.y >= (player.room.kind === 'pal' ? 11 : player.room.nb ? player.room.h - 2 : SHOP_IN.h - 2) * TILE) best = { kind: 'shopOut', text: '🚪 밖으로 나가기' }; // 꾸미기 가게 = 맨 아래 2줄 (23×19, 들어온 자리 바로 아래)
@@ -4945,6 +4944,7 @@
   if (/[?&]test=1/.test(location.search)) window.__mpDead = (m) => onDead(m); // 화면 시험용: 죽는 창
   if (/[?&]test=1/.test(location.search)) window.__mpArt = { slotIcon, itemIcon, persName }; // 시험용: 디자인 표 (아이템 그림 모아 보기)
   if (/[?&]test=1/.test(location.search)) window.__mpTp = (tx, ty, face) => { teleportTo(tx, ty); if (face != null) player.face = face; }; // 화면 시험용
+  if (/[?&]test=1/.test(location.search)) window.__mpNear = () => near && { kind: near.kind, x: near.x, y: near.y, text: near.text, gone: near.kind === 'bit' ? bitGoneC(near.y * W + near.x) : undefined, me: [Math.floor(player.x / TILE), Math.floor(player.y / TILE)] }; // 시험용: 지금 안내가 가리키는 것
   if (/[?&]test=1/.test(location.search)) window.__mpProbe = (what, zoneWant, r = 60) => { // 시험용: 가까운 나무(아래에 서서 위 보기) · 바닥 재료 칸 찾기
     const cx = Math.floor(player.x / TILE), cy = Math.floor(player.y / TILE); let best = null, bd = 1e9;
     for (let y = cy - r; y <= cy + r; y++) for (let x = cx - r; x <= cx + r; x++) { if (x < 1 || y < 1 || x >= W - 1 || y >= H - 1 || (zoneWant && zoneAt(x, y) !== zoneWant)) continue;
@@ -5186,7 +5186,7 @@
       case 'emote': { const r = m.id === myId ? player : remotes.get(m.id); if (r) { r.emote = m.text; r.emoteT = 3; } break; }
       case 'wander': wanderList = m.list || []; renderWander(); break;
       case 'pal': applyPalaces(m.list); break;
-      case 'enh': MY_ENH = m.lv | 0; toast(m.text); SND.play(m.ok ? 'coin' : 'fail'); if (!$('nbBox').hidden) renderNb(); lastPKey = ''; break;
+      case 'enh': MY_ENH = m.lv | 0; toast(m.text); SND.play(m.ok ? 'coin' : 'fail'); if (!$('nbBox').hidden) renderNb(); lastPKey = null; break;
       case 'drank': onDrank(m); break;
       case 'dmy': onDmy(m); break;
       case 'dmyXp': { if (m.xp > 0) NB_NUMS.push({ x: player.x, y: player.y - 70, t0: performance.now(), text: `+${m.xp} 경험치`, col: '#9fe8ff' }); if (!m.left && !onDmy.full) { onDmy.full = true; toast('🎯 오늘 허수아비 경험치는 다 받았어요 (내일 또)'); } break; }
@@ -5214,8 +5214,8 @@
       case 'treeBack': for (const i of m.list || []) { noTree[i] = 0; dirtyTile(i); GROW.set(i, performance.now()); } break; // 자연 마법: 다시 자람 // 쓰러지는 그림은 나무가 사라지기 전에 기억
       case 'picked': PICKED.set(m.i, Date.now()); dirtyTile(m.i); SND.play('place'); break;
       case 'contribList': CONTRIB_LIST = { at: Date.now(), nid: m.nid, rows: m.rows || [] }; if (!$('war').hidden && warTab === 'contrib') renderWar(); break;
-      case 'bit': bitPicked(m.i, Date.now()); lastPKey = ''; break;
-      case 'rock': ROCK_AT.set(m.i, Date.now()); lastPKey = ''; SND.play('chop'); break;
+      case 'bit': bitPicked(m.i, Date.now()); lastPKey = null; break;
+      case 'rock': ROCK_AT.set(m.i, Date.now()); lastPKey = null; SND.play('chop'); break;
       case 'dug': GCLEAR.add(m.i); invalidateChunks(); mapSig = ''; SND.play('chop'); break;
       case 'weapons': MY_WEAPONS = m.weapons || {}; MY_WEAPON = m.weapon || null; swapIcon.w = null; if (m.pcoin != null) { MY_PCOIN = m.pcoin; renderInv(); } if (m.text) toast(m.text); SND.play('coin'); if (!$('shopBox').hidden) renderShop(); break;
       case 'hitfx': HITFX.set(m.terr, performance.now() + 120); break;
@@ -5228,15 +5228,15 @@
       case 'tuShot': tuOnShot(m); break;
       case 'tuHit': tuOnHit(m); break;
       case 'tuBoost': { const nw = performance.now(); for (const id of m.ids || []) { const q = DGS.tur.get(id); if (q) q.boostUntil = nw + m.ms; } SND.play('chargeFull'); break; } // 명장 차징: 터렛 빠르게
-      case 'dgPieces': if (m.add) for (const q of m.add) DGS.pieces.set(q[0], { id: q[0], x: q[1], y: q[2], s: q[3] }); if (m.del) for (const id of m.del) DGS.pieces.delete(id); lastPKey = ''; break;
-      case 'dgBag': DGS.bag = m.bag || []; if (m.got) SND.play('coin'); lastPKey = ''; dgRender(); break;
+      case 'dgPieces': if (m.add) for (const q of m.add) DGS.pieces.set(q[0], { id: q[0], x: q[1], y: q[2], s: q[3] }); if (m.del) for (const id of m.del) DGS.pieces.delete(id); lastPKey = null; break;
+      case 'dgBag': DGS.bag = m.bag || []; if (m.got) SND.play('coin'); lastPKey = null; dgRender(); break;
       case 'dgBoard': DGS.board = m; if (m.target) DGS.target = m.target; dgRender(); break;
       case 'dgShot': dgOnShot(m); break;
       case 'dgTarget': DGS.target = m.target; DGS.tEnd = Date.now() + (m.left || 0) * 1000; toast(`🎯 새 목표 수 ${m.target}`); dgRender(); break;
       case 'dgHp': DGS.hp = m.hp; DGS.max = m.max; break;
-      case 'dgZone': DGS.inY = !!m.in; DGS.yEnd = Date.now() + (m.left || 0) * 1000; if (!m.in) $('dgBox').hidden = true; if (m.text) toast(m.text); else if (m.in && DGS.side === 'att') toast(`노란 구역 · ${m.left}초 · 수정 앞에서 M = 수식판`); lastPKey = ''; break;
+      case 'dgZone': DGS.inY = !!m.in; DGS.yEnd = Date.now() + (m.left || 0) * 1000; if (!m.in) $('dgBox').hidden = true; if (m.text) toast(m.text); else if (m.in && DGS.side === 'att') toast(`노란 구역 · ${m.left}초 · 수정 앞에서 M = 수식판`); lastPKey = null; break;
       case 'dgOut': dgReset(); break;
-      case 'dgh': { const N = nationsPub[m.nid], q = N && N.steles && N.steles.find((a) => a[0] === m.terr); if (q) { q[1] = m.hp; q[2] = m.max; } lastPKey = ''; break; }
+      case 'dgh': { const N = nationsPub[m.nid], q = N && N.steles && N.steles.find((a) => a[0] === m.terr); if (q) { q[1] = m.hp; q[2] = m.max; } lastPKey = null; break; }
       case 'chp': if (m.hp >= m.max) CHP.delete(m.terr); else CHP.set(m.terr, m.hp); HITFX.set(m.terr, performance.now() + 150); break; // 수정 체력
       case 'crystalBreak': { CHP.delete(m.terr); const t = terrs[m.terr]; if (t) { const X = (t.altar[0] + 0.5) * TILE, Y = (t.altar[1] + 1) * TILE; GFX.cast('fire.ult', { x: X - 150, y: Y, dir: [1, 0] }); } SND.play('boom'); shakeT = 0.6; break; }
       case 'nationLost': toast('💥 ' + m.text + ' · 이제 유랑민이에요'); break;

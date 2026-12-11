@@ -1110,7 +1110,7 @@ wss.on('connection', (ws) => {
         s.acc.weapons = s.acc.weapons || {}; if (s.acc.weapons[w]) return send(ws, { t: 'err', text: '이미 가지고 있어요' });
         if ((s.acc.pcoin || 0) < W4.price) return send(ws, { t: 'err', text: `내 코인이 ${W4.price - (s.acc.pcoin || 0)} 모자라요` });
         s.acc.pcoin -= W4.price; s.acc.weapons[w] = 1; s.acc.weapon = w; dirty = true;
-        send(ws, { t: 'weapons', weapons: s.acc.weapons, weapon: s.acc.weapon, pcoin: s.acc.pcoin, text: `⚔ ${W4.name}을(를) 샀어요! 바로 들었어요 (J로 공격)` }); sendMeta(s); break;
+        send(ws, { t: 'weapons', weapons: s.acc.weapons, weapon: s.acc.weapon, pcoin: s.acc.pcoin, text: `⚔ ${W4.name}을(를) 샀어요! 바로 들었어요 (R로 공격)` }); sendMeta(s); break;
       }
       case 'equipWeapon': { const w = String(m.w || ''); if (w && !(s.acc.weapons || {})[w]) return; s.acc.weapon = w || null; dirty = true; send(ws, { t: 'weapons', weapons: s.acc.weapons || {}, weapon: s.acc.weapon, text: w ? `${MPRules.WEAPONS[w].name}을(를) 들었어요` : '무기를 내려놓았어요 (맨주먹)' }); sendMeta(s); break; }
       case 'mineStart': { if (!needTool(s, 'pick')) return send(ws, { t: 'err', text: '곡괭이가 있어야 캐요 · 작업대에서 재료로 만들어요' }); s.mining = { tid: m.terr | 0, at: now() }; return; } // 곡괭이질 시작 (꾹 누르기)
@@ -1493,7 +1493,7 @@ wss.on('connection', (ws) => {
         areaSend(s, Object.assign({ t: 'fx', a: s.id, w: weaponOf(s), dir: m.dir | 0, lv, x: Math.round(s.x), y: Math.round(s.y), hits, mh }, rgOut ? { rg: rgOut } : null));
         break;
       }
-      case 'sneak': { // 도적 각성2~: J 꾹 누른 동안 은신 (몬스터가 바로 옆이 아니면 못 알아챔)
+      case 'sneak': { // 도적 각성2~: R 꾹 누른 동안 은신 (몬스터가 바로 옆이 아니면 못 알아챔)
         const on = !!m.on && MPRules.canSneak(jobOf(s), jobSt(s)) && s.scene === 'ground' && s.x != null && !((s.deadUntil || 0) > now());
         if (!!s.sneak === on) return; s.sneak = on; areaSend(s, { t: 'sneak', id: s.id, on: on ? 1 : 0 }); break;
       }
@@ -2230,14 +2230,14 @@ setInterval(() => { // 터렛 쏘기 · 덫 (0.2초마다 · 던전에 공격팀
         t.armAt = t0 + T.rearm / ((t.fastUntil || 0) > t0 ? MPRules.JOBS.mechanic.boost.mul : 1); t.trigAt = t0; const r = turHurt(t, T, o, S.dmg); if (!(r && r.dead)) { o.acc.stunUntil = t0 + T.stun; send(o.ws, { t: 'stun', ms: T.stun, text: '가시 덫! 잠깐 못 움직여요' }); } dgSend(tid, { t: 'tuShot', id: t.id, v: o.id, hit: r, spike: 1 }); ch = true; } }
     if (ch) { dirty = true; turSend(tid); setTimeout(() => turSend(tid), 1600); } } // 덫: 밟힌 뒤 1.5초만 공격팀에게 보임
 }, 200);
-function turBoost(s) { // 명장 차징 스킬: 던전에서 망치 J 꾹 → 이 던전의 내 터렛 3초 동안 공격 속도 2배 (5분에 한 번)
+function turBoost(s) { // 명장 차징 스킬: 던전에서 망치 R 꾹 → 이 던전의 내 터렛 3초 동안 공격 속도 2배 (5분에 한 번)
   const B = MPRules.JOBS.mechanic.boost; if (jobOf(s) !== 'mechanic' || jobSt(s) < B.st) return; const hq = MPRules.heldSlot(ensureInv(s.acc)); if (!hq || hq.id !== 'j_mechanic') return;
   const tid = dgTid(s.room); if (tid < 0) return; const L = turOf(tid).filter((t) => t.by === s.token && !t.broken); if (!L.length) return send(s.ws, { t: 'err', text: '⚡ 이 던전에 내가 놓은 터렛이 없어요' });
   const left = (s.acc.tuBoostAt || 0) + B.cdMs - now(); if (left > 0) { const sec = Math.ceil(left / 1000); return send(s.ws, { t: 'err', text: `⚡ 터렛 차징 스킬: ${sec >= 60 ? Math.floor(sec / 60) + '분 ' : ''}${sec % 60}초 뒤` }); }
   const t0 = now(); s.acc.tuBoostAt = t0; for (const t of L) { t.fastUntil = t0 + B.ms; t.next = Math.min(t.next || 0, t0); t.armAt = Math.min(t.armAt || 0, t0); }
   dirty = true; stat(s.acc, 'turretBoosts'); dgSend(tid, { t: 'tuBoost', ids: L.map((t) => t.id), ms: B.ms }); send(s.ws, { t: 'ok', text: `⚡ 내 터렛 ${L.length}개 · ${B.ms / 1000}초 동안 공격 속도 ×${B.mul}!` });
 }
-function turHitBy(s, W2, D, cx, cy, k, roll) { // 공격팀이 J로 터렛 때리기 (근접 = 앞 네모 · 멀리 = 직선 가장 가까운 것)
+function turHitBy(s, W2, D, cx, cy, k, roll) { // 공격팀이 R로 터렛 때리기 (근접 = 앞 네모 · 멀리 = 직선 가장 가까운 것)
   const tid = dgTid(s.room); if (s.scene !== 'dungeon' || tid < 0 || dgSide(s, tid) !== 'att') return; const L = turOf(tid).filter((t) => !t.broken); if (!L.length) return; let hitT = [];
   if (!W2.proj) { const reach = W2.reach * k, wide = W2.wide * k; for (const t of L) { const dx = t.x * 32 + 16 - cx, dy = t.y * 32 + 16 - cy, along = dx * D[0] + dy * D[1], side = Math.abs(dx * D[1] - dy * D[0]); if (along > -10 && along < reach + 18 && side < wide / 2 + 18) hitT.push(t); } }
   else { let best = null, bd = W2.range * k; for (const t of L) { const dx = t.x * 32 + 16 - cx, dy = t.y * 32 + 16 - cy, along = dx * D[0] + dy * D[1], side = Math.abs(dx * D[1] - dy * D[0]); if (along > 0 && along < bd && side < 20) { bd = along; best = t; } } if (best) hitT = [best]; }
