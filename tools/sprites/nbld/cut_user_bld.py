@@ -19,7 +19,7 @@ SPEC = {
     'frg': dict(src='b3_timber.png', bg=[(90, 84, 78)], crop=(48, 17, 163, 226), sc=2, w=8, h=4, door=[2, 3], dcx=81.5, foot=221, smoke=(70, 26)),
     'trn': dict(src='b2_brickhall.png', bg=[(90, 84, 78)], crop=(12, 11, 151, 146), sc=3, w=13, h=6, door=[2, 3], dcx=46, foot=144),
     'bld': dict(src='b2_brickhall.png', bg=[(90, 84, 78)], crop=(150, 64, 231, 162), sc=3, w=8, h=4, door=[5, 6], dcx=216, foot=160),
-    'shop': dict(src='b4_shop.png', bg=[(144, 172, 105)], crop=(28, 0, 142, 106), sc=2, w=7, h=3, door=[2, 2], dcx=68.5, foot=100),
+    'shop': dict(src='b4_shop.png', bg=[(144, 172, 105)], crop=(28, 0, 142, 106), sc=3, w=10, h=4, door=[3, 3], dcx=68.5, foot=100),  # 12/11 선생님: "외양 좀 더 크게" → 2배 → 3배 (바닥 7×3 → 10×4 · rules.js TOWN_SHOP 도 같이)
     'pot': dict(src='b1_cottage.png', bg=[(168, 191, 87), (174, 184, 103)], crop=(0, 0, 77, 64), sc=4, w=10, h=5, door=[6, 7], dcx=56.5, foot=62),
 }
 

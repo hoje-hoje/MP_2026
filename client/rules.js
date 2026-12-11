@@ -1286,7 +1286,7 @@
     trn: { name: '훈련소', icon: '🎯', w: 13, h: 6, top: 7, door: [2, 3], does: '허수아비 때리기 = 경험치 (하루 한도)' },
     bld: { name: '건축 상점', icon: '🧱', w: 8, h: 4, top: 6, door: [5, 6], does: '건축 천사 아라엘 · 바닥·방벽·덫' },
   };
-  const TOWN_SHOP = { w: 7, h: 3, top: 4, door: [2, 2] }; // 꾸미기 가게 (방 'shop<광장>')
+  const TOWN_SHOP = { w: 10, h: 4, top: 6, door: [3, 3] }; // 꾸미기 가게 (방 'shop<광장>') · 12/11 선생님 "외양 좀 더 크게" → 그림 3배 (바닥 7×3 → 10×4)
   // 놓는 차례: 꾸미기 가게는 광장 위 가운데 · 나머지는 광장에서 걸어서 가까운 빈 땅부터 (광장 윗줄 거리면 덤) → 서버·화면 같은 함수 = 같은 자리
   const TOWN_ORDER = ['shop', 'frg', 'pot', 'trn', 'bld'];
   function townLayout(sx, sy, ok, walk) { // ok(x, y) = 지을 수 있는 땅 (걸을 수 있음 · 중립 · 흙길 아님) · walk(x, y) = 걸을 수 있는 땅 (흙길 포함)
@@ -1315,7 +1315,7 @@
       taken.push([x0 - 1, y0 - D.top, x0 + D.w + 1, yb + 3]);
       for (let y = y0; y <= yb; y++) for (let x = x0; x < x0 + D.w; x++) solid[bi(x, y)] = 1; };
     for (const k of TOWN_ORDER) { const D = geo(k);
-      if (k === 'shop' && fits(D, sx - 2, sy - 3)) { place(k, sx - 2, sy - 3); continue; }
+      if (k === 'shop') { const d = [0, -1, 1, -2, 2, -3, 3, -4, 4].find((d) => fits(D, sx - D.door[0] + d, sy - 3)); if (d != null) { place(k, sx - D.door[0] + d, sy - 3); continue; } } // 광장 바로 위 · 문은 되도록 가운데 줄 (흙길에 걸리면 옆으로 조금)
       flood(); let best = null, bd = 1e9;
       for (let yb = sy - RY + D.h + D.top; yb <= sy + RY - 3; yb++) for (let x0 = sx - RX + 1; x0 <= sx + RX - D.w; x0++) {
         const fx = x0 + D.door[0], d0 = dist[bi(fx, yb + 1)], d1 = dist[bi(x0 + D.door[1], yb + 1)];
