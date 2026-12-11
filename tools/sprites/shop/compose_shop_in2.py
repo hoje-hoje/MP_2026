@@ -634,7 +634,7 @@ for (x, by) in ((6, 11), (11, 11), (6, 14), (11, 14), (6, 23), (11, 23), (21, 23
 B(1, 14, 1, 14); B(16, 14, 16, 14)                               # 홀 화분
 B(3, 16, 5, 16); B(12, 16, 14, 16); B(3, 20, 5, 20); B(12, 20, 14, 20)   # 옷걸이 4
 B(1, 23, 1, 23); B(16, 23, 16, 23)                               # 모자 상자 · 화분
-B(19, 15, 28, 16)                                                # 계산대 + 실크 자리
+B(19, 15, 28, 16); B(27, 17, 27, 17)                             # 계산대 · 실크 (계산대 오른쪽 앞, 금 계산기 옆 · 12/11: 뒤에선 몸이 가려져서 옮김)
 B(17, 15, 17, 15); B(30, 15, 30, 15); B(17, 18, 17, 18); B(30, 18, 30, 18); B(30, 23, 30, 23)   # 모자 걸이 2 · 거울 2 · 화분
 B(18, 21, 18, 21); B(29, 21, 29, 21)                             # 둥근 의자 2
 B(1, 26, 2, 27); B(4, 26, 5, 27); B(12, 26, 13, 27); B(15, 26, 16, 27)   # 탈의 칸 4
@@ -661,7 +661,7 @@ for (k, im, base, dx, dy) in atlas_parts:
 os.makedirs(OUT, exist_ok=True)
 atlas.save(os.path.join(OUT, 'shop_in.png'))
 meta = {'w': GW, 'h': GH, 'door': list(DOOR), 'doorRow': DOOR_ROW, 'enter': [(DOOR[0] + DOOR[1]) // 2, DOOR_ROW - 2], 'parts': meta_parts, 'shelves': SHELVES, 'tableHats': TABLE_HATS,
-        'treeHats': [[list(map(float, h)) for h in hs] for hs in TREE_HATS], 'mannequins': MANNEQ, 'silk': [24.0, 15.85], 'mirror': [24 * T, HW_Y + 12],
+        'treeHats': [[list(map(float, h)) for h in hs] for hs in TREE_HATS], 'mannequins': MANNEQ, 'silk': [27.5, 17.9], 'mirror': [24 * T, HW_Y + 12],
         'candles': [[round(a, 1), round(b, 1)] for a, b in CANDLES], 'floorCandles': FLOOR_CANDLES, 'grid': grid}
 json.dump(meta, open(os.path.join(OUT, 'shop_in_meta.json'), 'w'), ensure_ascii=False, separators=(',', ':'))
 pv = Image.new('RGBA', (W, H), C('17131f')); pv.alpha_composite(BG)

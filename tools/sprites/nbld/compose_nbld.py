@@ -533,7 +533,7 @@ def build_frg():  # 대장간 30×26 (12/11 크게): 큰 가마 (뒤 벽 가운�
     cv = R.cv(); logs(cv, 2 * T + 8, 14 * T + 4); R.commit(cv, 'logs', 15); R.B(1, 13, 3, 14)
     cv = R.cv(); barrel(cv, 27 * T + 8, 15 * T - 1, 6.5, 16); R.commit(cv, 'barrel', 15); R.B(27, 14, 28, 14)
     return R
-def build_pot():  # 물약제작소 28×26 (12/11 크게): 가마솥 6 · 병 선반 2 · 약초 탁자 · 화분 4 · 자루 2
+def build_pot():  # 물약제작소 28×26 (12/11 크게): 가마솥 6 · 병 선반 2 · 약초 탁자(플로라는 오른쪽 앞) · 화분 4 · 자루 2
     R = Room('pot', 28, 26, '물약제작소'); floor(R, 'plank'); rug(R, R.W / 2, 14 * T, 4.4 * T, 3.6 * T, PURP, GOLD); doormat(R)
     walls(R, [T + 2, 14 * T, R.W - T - 4], PURP[1:]); wall_deco(R, [], [14 * T - 34, 14 * T + 34], BREW)
     cv = R.cv(); shelf(cv, int(1.5 * T), int(10.5 * T), 6, 9); shelf(cv, int(17.5 * T), int(26.5 * T), 6, 9); R.commit(cv)
@@ -545,7 +545,7 @@ def build_pot():  # 물약제작소 28×26 (12/11 크게): 가마솥 6 · 병 �
         R.B(ax, ay, ax + 1, ay); R.st('cauldron', ax + 1, ay + 1.7, n=i); R.GLOW.append([ax * T + 16, (ay + 1) * T - 8, 70, GC[i]])
     for i, (px, py) in enumerate([(1, 4), (26, 4), (1, 23), (26, 23)]): cv = R.cv(); plant(cv, px * T + 8, (py + 1) * T - 1); R.commit(cv, 'plant%d' % i, py + 1); R.B(px, py, px, py)
     for i, (sx, sy) in enumerate([(2, 12), (25, 12)]): cv = R.cv(); sack(cv, sx * T + 12, (sy + 1) * T, 6); R.commit(cv, 'sack%d' % i, sy + 1); R.B(sx, sy, sx, sy)
-    R.npc('seed', 14, 3)  # 정원 천사 플로라 (씨앗·작물 팔기) · 약초 탁자 뒤
+    R.npc('seed', 17, 5)  # 정원 천사 플로라 (씨앗·작물 팔기) · 약초 탁자 오른쪽 앞 (12/11: 탁자 뒤에선 몸이 가려져서 옮김)
     return R
 def build_trn():  # 훈련소 36×26 (12/11 크게): 모래 원 2 · 허수아비 14 (rules.js TRN_DUMMY 와 같음) · 무기 걸이 4 · 긴 의자 2 · 통
     R = Room('trn', 36, 26, '훈련소'); floor(R, 'plank'); doormat(R)
@@ -560,12 +560,12 @@ def build_trn():  # 훈련소 36×26 (12/11 크게): 모래 원 2 · 허수아�
     for i, px in enumerate((1, 34)): cv = R.cv(); plant(cv, px * T + 8, 4 * T - 1); R.commit(cv, 'plant%d' % i, 4); R.B(px, 3, px, 3)
     return R
 
-def build_bld():  # 건축 상점 26×22 (12/11 크게): 아라엘 계산대 · 벽 공구판 2 · 상자 4 · 통나무 · 돌 · 통 2 · 화분 2
+def build_bld():  # 건축 상점 26×22 (12/11 크게): 계산대(아라엘은 오른쪽 앞) · 벽 공구판 2 · 상자 4 · 통나무 · 돌 · 통 2 · 화분 2
     R = Room('bld', 26, 22, '건축 상점'); floor(R, 'plank'); rug(R, R.W / 2, 13 * T, 4.4 * T, 2.8 * T, SLATE, MUST); doormat(R)
     walls(R, [T + 2, 13 * T, R.W - T - 4], LW[1:]); wall_deco(R, [6 * T, R.W - 6 * T], [13 * T - 44, 13 * T + 44])
     cv = R.cv(); tool_board(cv, int(1.4 * T), int(4.2 * T), 14, 40); tool_board(cv, int(R.W - 4.2 * T), int(R.W - 1.4 * T), 14, 40); R.commit(cv)
     cv = R.cv(); workbench(cv, 10 * T + 4, 16 * T - 4, 4 * T + 3, 15, 11); bench_top(cv, 10 * T + 4, 4 * T + 3, 1); R.commit(cv, 'counter', 6); R.B(10, 4, 15, 5)
-    R.npc('build', 13, 3)  # 건축 천사 아라엘 · 계산대 뒤
+    R.npc('build', 16, 6)  # 건축 천사 아라엘 · 계산대 오른쪽 앞 (12/11: 계산대 뒤에선 몸이 가려져서 옮김)
     for i, (cx0, cy0) in enumerate([(1, 4), (22, 4), (1, 8), (22, 8)]):
         cv = R.cv(); chest(cv, cx0 * T + 3, (cx0 + 3) * T - 3, (cy0 + 2) * T - 2, 13); R.commit(cv, 'crate%d' % i, cy0 + 2); R.B(cx0, cy0, cx0 + 2, cy0 + 1)
     cv = R.cv(); logs(cv, 2 * T + 8, 16 * T + 4); R.commit(cv, 'logs', 17); R.B(1, 15, 3, 16)
