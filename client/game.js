@@ -3211,7 +3211,7 @@
   // ------------------------------------------------------------ 왕궁 (나라마다 1개 · 20×20칸). 성 안뜰은 걸어 다님 · 본관 문 → 실내 'pal<나라>' (우리 나라·동맹)
   // 그림 = assets/na/bld/palace1~3.png (Lv1·2·3 = 20·24·28칸 · 부분: 바닥 · 뒤 · 본관 · 옆벽 · (Lv3 옆 망루) · 앞). 부분마다 '기준 줄'로 사람과 앞뒤를 정함 (16px 그림 → 2배)
   const PAL_ARTS = {"1":{"w":20,"h":20,"oy":12,"parts":[{"k":"floor","w":256,"h":237,"dx":32,"dy":76,"base":null},{"k":"back","w":320,"h":272,"dx":0,"dy":-31,"base":5},{"k":"keep","w":146,"h":197,"dx":87,"dy":-81,"base":7},{"k":"tree0","w":42,"h":44,"dx":35,"dy":68,"base":7},{"k":"tree1","w":39,"h":44,"dx":245,"dy":68,"base":7},{"k":"fount","w":41,"h":42,"dx":140,"dy":159,"base":13},{"k":"south","w":320,"h":139,"dx":0,"dy":170,"base":19}],"flags":[[32,-30,"back"],[288,-30,"back"],[160,-80,"keep"],[110,-30,"keep"],[209,-30,"keep"],[134,90,"keep"],[186,90,"keep"],[114,171,"south"],[206,171,"south"]],"glow":[[160,178,40,"fount"],[32,50,52,"back"],[288,50,52,"back"],[160,12,60,"keep"],[124,72,44,"keep"],[195,72,44,"keep"],[110,54,52,"keep"],[209,54,52,"keep"],[114,257,52,"south"],[206,257,52,"south"]],"torch":[[135,282],[184,282]],"brazier":[[5,7],[14,7]]},"2":{"w":24,"h":24,"oy":14,"parts":[{"k":"floor","w":320,"h":301,"dx":32,"dy":76,"base":null},{"k":"back","w":384,"h":366,"dx":0,"dy":-61,"base":5},{"k":"keep","w":178,"h":241,"dx":103,"dy":-109,"base":8},{"k":"tree0","w":45,"h":46,"dx":33,"dy":82,"base":8},{"k":"tree1","w":45,"h":48,"dx":305,"dy":80,"base":8},{"k":"fount","w":47,"h":57,"dx":169,"dy":186,"base":15},{"k":"south","w":384,"h":149,"dx":0,"dy":224,"base":23}],"flags":[[32,-42,"back"],[352,-42,"back"],[192,-108,"keep"],[128,-34,"keep"],[255,-34,"keep"],[166,106,"keep"],[218,106,"keep"],[146,225,"south"],[238,225,"south"]],"glow":[[192,218,40,"fount"],[32,44,52,"back"],[352,44,52,"back"],[192,2,60,"keep"],[159,76,44,"keep"],[139,76,44,"keep"],[224,76,44,"keep"],[244,76,44,"keep"],[128,58,52,"keep"],[255,58,52,"keep"],[146,317,52,"south"],[238,317,52,"south"]],"torch":[[167,346],[216,346]],"brazier":[[6,8],[17,8],[9,17],[14,17]]},"3":{"w":28,"h":28,"oy":16,"parts":[{"k":"floor","w":384,"h":365,"dx":32,"dy":76,"base":null},{"k":"back","w":448,"h":441,"dx":0,"dy":-72,"base":5},{"k":"keep","w":210,"h":286,"dx":119,"dy":-138,"base":9},{"k":"midW","w":41,"h":103,"dx":0,"dy":139,"base":15},{"k":"midE","w":40,"h":103,"dx":408,"dy":139,"base":15},{"k":"tree0","w":50,"h":50,"dx":31,"dy":94,"base":9},{"k":"tree1","w":49,"h":52,"dx":367,"dy":92,"base":9},{"k":"tree2","w":47,"h":51,"dx":33,"dy":301,"base":22},{"k":"tree3","w":48,"h":50,"dx":369,"dy":302,"base":22},{"k":"fount","w":53,"h":60,"dx":198,"dy":224,"base":18},{"k":"south","w":448,"h":159,"dx":0,"dy":278,"base":27}],"flags":[[32,-54,"back"],[416,-54,"back"],[224,-137,"keep"],[146,-40,"keep"],[301,-40,"keep"],[198,122,"keep"],[250,122,"keep"],[16,140,"midW"],[432,140,"midE"],[178,279,"south"],[270,279,"south"]],"glow":[[224,258,40,"fount"],[32,38,52,"back"],[416,38,52,"back"],[224,-10,60,"keep"],[187,78,44,"keep"],[161,78,44,"keep"],[260,78,44,"keep"],[286,78,44,"keep"],[146,60,52,"keep"],[301,60,52,"keep"],[178,377,52,"south"],[270,377,52,"south"]],"torch":[[199,410],[248,410]],"brazier":[[7,9],[20,9],[11,21],[16,21]]}}; // Lv1·2·3 그림 부분 (palace1~3.png)
-  const PALIN_ART = {"w":18,"h":13,"parts":[{"k":"floor","sy":0,"w":288,"h":240,"dx":0,"dy":-32,"base":null},{"k":"throne","sy":241,"w":44,"h":47,"dx":122,"dy":16,"base":4},{"k":"pil0","sy":289,"w":18,"h":58,"dx":79,"dy":52,"base":7},{"k":"pil1","sy":348,"w":18,"h":58,"dx":191,"dy":52,"base":7},{"k":"pil2","sy":407,"w":18,"h":58,"dx":79,"dy":100,"base":10},{"k":"pil3","sy":466,"w":18,"h":58,"dx":191,"dy":100,"base":10},{"k":"table","sy":525,"w":44,"h":28,"dx":18,"dy":98,"base":8},{"k":"shelfL","sy":554,"w":30,"h":35,"dx":17,"dy":29,"base":4},{"k":"knightR","sy":590,"w":18,"h":38,"dx":239,"dy":25,"base":4},{"k":"bin","sy":629,"w":16,"h":22,"dx":240,"dy":104,"base":8},{"k":"plantL","sy":652,"w":19,"h":27,"dx":15,"dy":164,"base":12},{"k":"plantR","sy":680,"w":19,"h":27,"dx":255,"dy":164,"base":12},{"k":"knightL2","sy":708,"w":18,"h":38,"dx":15,"dy":137,"base":11},{"k":"knightR2","sy":747,"w":18,"h":38,"dx":255,"dy":137,"base":11}],"banners":[[112,9],[176,9]],"brazier":[[5,3],[12,3]],"sconce":[[63,22],[223,22]],"enter":[8.5,11],"table":[1,6,3,7],"bin":[15,7],"throne":[8,3]};
+  const PALIN_ART = {"w":17,"h":34,"sc":1,"parts":[{"k":"floor","sy":0,"w":544,"h":1088,"dx":0,"dy":0,"base":null},{"k":"throne","sy":1089,"w":60,"h":90,"dx":242,"dy":136,"base":222,"prop":"throne"},{"k":"statL","sy":1180,"w":37,"h":65,"dx":213,"dy":192,"base":254},{"k":"statR","sy":1246,"w":37,"h":65,"dx":297,"dy":192,"base":254},{"k":"chairL","sy":1312,"w":32,"h":70,"dx":194,"dy":280,"base":346},{"k":"chairR","sy":1383,"w":32,"h":70,"dx":322,"dy":280,"base":346},{"k":"grifL","sy":1454,"w":22,"h":31,"dx":230,"dy":273,"base":302},{"k":"grifR","sy":1486,"w":20,"h":31,"dx":296,"dy":273,"base":302},{"k":"tableL","sy":1518,"w":64,"h":83,"dx":84,"dy":289,"base":368,"prop":"table"},{"k":"tableR","sy":1602,"w":57,"h":83,"dx":403,"dy":289,"base":368},{"k":"palm0","sy":1686,"w":48,"h":34,"dx":24,"dy":191,"base":222},{"k":"palm1","sy":1721,"w":51,"h":31,"dx":470,"dy":194,"base":222},{"k":"palm2","sy":1753,"w":47,"h":32,"dx":27,"dy":351,"base":380},{"k":"palm3","sy":1786,"w":50,"h":32,"dx":471,"dy":351,"base":380},{"k":"palm4","sy":1819,"w":47,"h":32,"dx":25,"dy":769,"base":798},{"k":"palm5","sy":1852,"w":46,"h":32,"dx":475,"dy":769,"base":798},{"k":"palm6","sy":1885,"w":47,"h":31,"dx":25,"dy":1024,"base":1052},{"k":"palm7","sy":1917,"w":47,"h":32,"dx":472,"dy":1023,"base":1052},{"k":"urnL","sy":1950,"w":26,"h":37,"dx":37,"dy":220,"base":254},{"k":"urnR","sy":1988,"w":26,"h":37,"dx":485,"dy":220,"base":254},{"k":"pilL","sy":2026,"w":75,"h":134,"dx":177,"dy":370,"base":500},{"k":"pilR","sy":2161,"w":90,"h":134,"dx":292,"dy":370,"base":500},{"k":"stubL","sy":2296,"w":32,"h":34,"dx":178,"dy":542,"base":574},{"k":"stubR","sy":2331,"w":32,"h":34,"dx":342,"dy":542,"base":574},{"k":"cban","sy":2366,"w":102,"h":55,"dx":221,"dy":578,"base":640},{"k":"hpil0","sy":2422,"w":41,"h":134,"dx":177,"dy":796,"base":926},{"k":"hpil1","sy":2557,"w":41,"h":134,"dx":341,"dy":796,"base":926},{"k":"arch","sy":2692,"w":113,"h":46,"dx":216,"dy":662,"base":772},{"k":"knL","sy":2739,"w":32,"h":65,"dx":193,"dy":988,"base":1050},{"k":"knR","sy":2805,"w":32,"h":65,"dx":321,"dy":988,"base":1050},{"k":"lgL","sy":2871,"w":75,"h":38,"dx":67,"dy":896,"base":930},{"k":"lgR","sy":2910,"w":75,"h":38,"dx":403,"dy":896,"base":930},{"k":"bin","sy":2949,"w":25,"h":31,"dx":462,"dy":990,"base":1018,"prop":"bin"}],"enter":[8,32],"split":[21.25,21.9],"flames":[[252,78,1.0],[256,76,1.0],[264,75,1.0],[272,74,1.0],[280,75,1.0],[288,76,1.0],[292,78,1.0],[48,218,1.3],[496,218,1.3],[106,895,1.0],[442,895,1.0],[184,119,1.1],[192,119,1.1],[200,119,1.1],[344,119,1.1],[352,119,1.1],[360,119,1.1],[192,705,1.1],[200,705,1.1],[208,705,1.1],[336,705,1.1],[344,705,1.1],[352,705,1.1],[40,285,1.2],[503,285,1.2],[40,889,1.2],[503,889,1.2]],"lights":[[272,100,"chand"],[192,116,"torch"],[352,116,"torch"],[48,226,"torch"],[496,226,"torch"],[40,284,"torch"],[503,284,"torch"],[200,702,"torch"],[344,702,"torch"],[40,888,"torch"],[503,888,"torch"],[106,895,"candle"],[442,895,"candle"]],"crests":[[192,69],[352,69],[236,412],[308,412],[237,601],[307,601]],"flags":[[176,690],[368,690]],"archCrest":[272,674]}; // 12/11 왕궁 실내 (32px 그대로 · compose_palace_in2.py)
   { let y = 0; for (const A of [...Object.values(PAL_ARTS), PALIN_ART]) { y = 0; for (const q of A.parts) { q.sy = y; y += q.h + 1; } } } // 그림 안 세로 위치
   const palA = (p) => PAL_ARTS[p && p.lv] || PAL_ARTS[1], palGeo = (p) => MPRules.PALACE.of(p && p.lv), palIm = (p) => ART['x_b_palace' + (PAL_ARTS[p && p.lv] ? p.lv : 1)]; // 레벨마다 그림·칸
   const PALACES = new Map(); let PAL_PENDING = null; // nid → { nid, x, y, lv, save }
@@ -3273,13 +3273,17 @@
       const nm = natName(p.nid); if (palSeen(p, x0 + 200, x1 - 200, y0, y1 - 100)) list.push({ x: (p.x + G.w / 2) * TILE, y: (p.y + G.h - 1) * TILE + 30, draw: (g) => sign(g, (p.x + G.w / 2) * TILE, (p.y + G.h) * TILE + 30, p.nid === MY_NID ? '우리 왕궁' : `${nm} 왕궁`) }); }
   }
   let PALIN_GRID = null;
+  function palBlit1(g, im, q) { if (!im) return; const pv = g.imageSmoothingEnabled; g.imageSmoothingEnabled = false; g.drawImage(im, 0, q.sy, q.w, q.h, q.dx, q.dy, q.w, q.h); g.imageSmoothingEnabled = pv; } // 12/11 실내는 32px 그대로 (1배)
+  function palCrests(g, q, col) { // 깃발 방패 가운데 = 나라 색 (그 부분 안에 있는 것만)
+    for (const [cx, cy] of PALIN_ART.crests) { if (cx < q.dx || cx > q.dx + q.w || cy < q.dy || cy > q.dy + q.h) continue;
+      g.fillStyle = col; g.fillRect(cx - 4, cy, 8, 7); g.fillStyle = 'rgba(255,255,255,0.22)'; g.fillRect(cx - 4, cy, 8, 1); g.fillStyle = '#fbe7a6'; g.fillRect(cx - 1, cy, 2, 9); }
+  }
   function palaceRoom(nid) {
     const G = MPRules.PALACE;
     if (!PALIN_GRID) { PALIN_GRID = new Uint8Array(G.inW * G.inH); for (let i = 0; i < PALIN_GRID.length; i++) { const c = G.inGrid[i]; PALIN_GRID[i] = c === 'D' ? 10 : +c; } }
-    const sprites = [], PROP = { table: 'table', bin: 'bin', throne: 'throne' };
-    for (const q of PALIN_ART.parts) if (q.base != null) sprites.push({ x: (q.dx + q.w / 2) * 2, y: q.base * TILE - 2, prop: PROP[q.k] ? { pal: PROP[q.k] } : null, draw: (g) => palBlit(g, ART.x_b_palace_in, q, 0, 0) });
-    for (const [i, [bx, by]] of PALIN_ART.brazier.entries()) sprites.push({ x: bx * TILE + 16, y: by * TILE + 28, draw: (g, X, Y) => palBrazier(g, X, Y, performance.now() / 1000, 20 + i) });
-    return { id: 'pal' + nid, nid, kind: 'pal', inside: true, name: '왕궁', w: G.inW, h: G.inH, grid: PALIN_GRID, doors: [], sprites };
+    const sprites = [], col = natColor(nid);
+    for (const q of PALIN_ART.parts) if (q.base != null) sprites.push({ x: q.dx + q.w / 2, y: q.base, prop: q.prop ? { pal: q.prop } : null, draw: (g) => { palBlit1(g, ART.x_b_palace_in, q); palCrests(g, q, col); } });
+    return { id: 'pal' + nid, nid, kind: 'pal', inside: true, name: '왕궁', w: G.inW, h: G.inH, grid: PALIN_GRID, doors: [], sprites, sec: null };
   }
   function enterPalace(p) {
     if (player.carry) { toast('훔친 걸 든 동안 ➔ 왕궁 ✋'); return; }
@@ -3289,25 +3293,34 @@
     fadeT = 0.35; lastTerr = null; netTp = true; step.on = false; hold.on = false; SND.play('open');
   }
   function roomDoorFront(R) { if (!R) return null; if (R.nb) return nbDoorFront(R); if (R.kind === 'pal') { const p = PALACES.get(R.nid), G = p && palGeo(p); return p ? { x: (p.x + G.door[0]) * TILE + 16, y: (p.y + G.door[1] + 1) * TILE + 16 } : null; } return shopDoorFront(R.k); }
-  function drawPalaceIn(t) {
-    const R = player.room, RW = R.w * TILE, RH = R.h * TILE;
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.fillStyle = '#100d18'; ctx.fillRect(0, 0, vw, vh);
-    const z = zoom * INZ, sw = vw / z, sh = vh / z;
+  function drawPalaceIn(t) { // 12/11 위 = 왕좌의 방 · 아래 = 현관 홀 (한 장 · 아치 통로로 이어짐). 방마다 카메라 따로 + 넘어갈 때 살짝 어두워짐
+    const R = player.room, RW = R.w * TILE, RH = R.h * TILE, A = PALIN_ART, col = natColor(R.nid), dk = palDark(col);
+    if (R.sec == null) R.sec = player.y < A.split[0] * TILE ? 0 : 1;
+    else if (R.sec === 1 && player.y < A.split[0] * TILE) { R.sec = 0; fadeT = Math.max(fadeT, 0.25); lastTerr = null; }
+    else if (R.sec === 0 && player.y > A.split[1] * TILE) { R.sec = 1; fadeT = Math.max(fadeT, 0.25); lastTerr = null; }
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.fillStyle = '#0a0709'; ctx.fillRect(0, 0, vw, vh);
+    const z = zoom * INZ, sw = vw / z, sh = vh / z, top = R.sec ? 20 * TILE : -TILE, bot = R.sec ? RH + 40 : 22.5 * TILE;
     const camX = Math.round(RW + 64 <= sw ? RW / 2 - sw / 2 : Math.max(-32, Math.min(RW + 32 - sw, player.x - sw / 2)));
-    const camY = Math.round(RH + 120 <= sh ? RH / 2 - sh / 2 - 20 : Math.max(-80, Math.min(RH + 40 - sh, player.y - 40 - sh / 2)));
+    const camY = Math.round(bot - top <= sh ? (top + bot) / 2 - sh / 2 : Math.max(top, Math.min(bot - sh, player.y - 40 - sh / 2)));
     ctx.setTransform(dpr * z, 0, 0, dpr * z, -camX * dpr * z, -camY * dpr * z); skyCam.x = camX; skyCam.y = camY;
-    { const gr = ctx.createLinearGradient(0, RH, 0, RH + 70); gr.addColorStop(0, 'rgba(255,226,160,0.45)'); gr.addColorStop(1, 'rgba(255,226,160,0)'); ctx.fillStyle = gr; ctx.fillRect(8 * TILE, RH - 4, 2 * TILE, 74); } // 문 밖 빛
-    palBlit(ctx, ART.x_b_palace_in, PALIN_ART.parts[0], 0, 0);
-    { const col = natColor(R.nid), dk = palDark(col); // 왕좌 양옆 큰 깃발 (나라 색)
-      for (const [bx, by] of PALIN_ART.banners) { const x = bx * 2, y = by * 2; ctx.fillStyle = '#141b1b'; ctx.fillRect(x - 14, y - 2, 28, 6); ctx.fillRect(x - 12, y + 2, 24, 64);
-        ctx.fillStyle = col; ctx.fillRect(x - 10, y + 2, 20, 56); ctx.fillStyle = dk; ctx.fillRect(x + 4, y + 2, 6, 56); ctx.fillStyle = 'rgba(255,255,255,0.18)'; ctx.fillRect(x - 10, y + 2, 4, 56);
-        ctx.fillStyle = '#141b1b'; ctx.beginPath(); ctx.moveTo(x - 12, y + 58); ctx.lineTo(x, y + 68); ctx.lineTo(x + 12, y + 58); ctx.fill(); ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(x - 10, y + 58); ctx.lineTo(x, y + 65); ctx.lineTo(x + 10, y + 58); ctx.fill();
-        ctx.fillStyle = '#ffc85c'; ctx.fillRect(x - 4, y + 20, 8, 8); ctx.fillRect(x - 1, y + 16, 2, 16); ctx.fillRect(x - 8, y + 23, 16, 2); ctx.fillStyle = '#d68a3a'; ctx.fillRect(x - 14, y - 2, 28, 2); } }
-    for (const [i, [sx, sy]] of PALIN_ART.sconce.entries()) { pxFire(ctx, sx * 2 + 2, sy * 2 + 2, 1.3, 5, 2, t, 60 + i); addLight(ctx, sx * 2 + 2, sy * 2 - 6, 'd_torch'); } // 벽 횃불
-    if (Math.sin(t * 1.9) > 0.75) { ctx.fillStyle = 'rgba(255,255,255,0.8)'; ctx.fillRect(2.5 * TILE - 6, 30, 2, 2); ctx.fillRect(15.5 * TILE - 6, 30, 2, 2); }
+    { const gr = ctx.createLinearGradient(0, RH, 0, RH + 70); gr.addColorStop(0, 'rgba(255,226,160,0.45)'); gr.addColorStop(1, 'rgba(255,226,160,0)'); ctx.fillStyle = gr; ctx.fillRect(7 * TILE, RH, 3 * TILE, 70); } // 문 밖 빛
+    palBlit1(ctx, ART.x_b_palace_in, A.parts[0]); palCrests(ctx, A.parts[0], col);
+    for (const [x, y] of A.flags) { // 현관 홀 큰 깃발 (나라 색)
+      ctx.fillStyle = '#1c0e06'; ctx.fillRect(x - 14, y - 2, 28, 6); ctx.fillRect(x - 12, y + 2, 24, 50);
+      ctx.fillStyle = col; ctx.fillRect(x - 10, y + 2, 20, 42); ctx.fillStyle = dk; ctx.fillRect(x + 4, y + 2, 6, 42); ctx.fillStyle = 'rgba(255,255,255,0.18)'; ctx.fillRect(x - 10, y + 2, 4, 42);
+      ctx.fillStyle = '#1c0e06'; ctx.beginPath(); ctx.moveTo(x - 12, y + 44); ctx.lineTo(x, y + 54); ctx.lineTo(x + 12, y + 44); ctx.fill(); ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(x - 10, y + 44); ctx.lineTo(x, y + 51); ctx.lineTo(x + 10, y + 44); ctx.fill();
+      ctx.fillStyle = '#ecca72'; ctx.fillRect(x - 4, y + 16, 8, 8); ctx.fillRect(x - 1, y + 12, 2, 16); ctx.fillRect(x - 8, y + 19, 16, 2); ctx.fillStyle = '#b08832'; ctx.fillRect(x - 14, y - 2, 28, 2); }
+    { const [x, y] = A.archCrest; ctx.fillStyle = col; ctx.beginPath(); ctx.arc(x, y, 4, 0, Math.PI * 2); ctx.fill(); } // 아치 머리 문장
+    A.flames.forEach(([x, y, s], i) => pxFire(ctx, x, y + 1, s, s > 1.2 ? 6 : 4, 1, t, 70 + i * 3));
+    for (const [x, y, k] of A.lights) addLight(ctx, x, y, k === 'chand' ? 'candles' : k === 'candle' ? 'candles' : 'd_torch', k === 'chand' ? { r: 210, a: 0.9 } : k === 'candle' ? { r: 70, a: 0.6 } : { r: 120, a: 0.85 });
+    if (Math.sin(t * 1.9) > 0.75) { ctx.fillStyle = 'rgba(255,255,255,0.8)'; ctx.fillRect(98, 100, 2, 2); ctx.fillRect(446, 112, 2, 2); ctx.fillRect(106, 708, 1, 1); } // 창밖 별 반짝
     const list = R.sprites.slice(); for (const b of others('inside', R)) list.push(b); list.push(player); drawActors(list, t);
+    { const a = R.sec ? 17 * TILE : 21 * TILE, b = R.sec ? 18.5 * TILE : 22 * TILE, gr = ctx.createLinearGradient(0, a, 0, b); // 다른 방은 까맣게 (통로 끝은 흐리게)
+      gr.addColorStop(0, R.sec ? 'rgba(10,7,9,1)' : 'rgba(10,7,9,0)'); gr.addColorStop(1, R.sec ? 'rgba(10,7,9,0)' : 'rgba(10,7,9,1)');
+      ctx.fillStyle = '#0a0709'; if (R.sec) ctx.fillRect(camX - 10, camY - 10, sw + 20, a - camY + 10); else ctx.fillRect(camX - 10, b, sw + 20, camY + sh - b + 10);
+      ctx.fillStyle = gr; ctx.fillRect(camX - 10, a, sw + 20, b - a); }
     moodGrade();
-    if (player.y > 10 * TILE) { ctx.font = `700 12px ${PFONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = 'rgba(43,35,64,0.75)'; ctx.fillRect(9 * TILE - 40, RH + 14, 80, 18); ctx.fillStyle = '#fff8e0'; ctx.fillText('▼ 나가기', 9 * TILE, RH + 23); }
+    if (player.y > (R.h - 4) * TILE) { ctx.font = `700 12px ${PFONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = 'rgba(43,35,64,0.75)'; ctx.fillRect(RW / 2 - 40, RH + 10, 80, 18); ctx.fillStyle = '#fff8e0'; ctx.fillText('▼ 나가기', RW / 2, RH + 19); }
   }
   // ------------------------------------------------------------ 나라 건물 (12/10 밤 10) · 방 '<k><나라 id>' · 실내 = 20×20 기본 (선생님: "여러 명이 쓰니까 큼직하게")
   // sto 제작소(= 나라 저장소 · 저장소 입구로 · 우리 나라만, 방 'sto<나라>') · 중립 마을 frg 대장간 · pot 물약제작소 · trn 훈련소 · bld 건축 상점 (누구나, 방 '<k><광장 번호>')
@@ -4155,7 +4168,7 @@
   const chip = (text, color, line) => { const s = document.createElement('span'); s.className = 'chip' + (line ? ' line' : ''); s.textContent = text; if (color) s.style.background = color; $('whereChips').appendChild(s); };
   function updateWhere() {
     if (player.scene === 'dungeon') { if (lastTerr === 'dg') return; lastTerr = 'dg'; $('whereChips').textContent = ''; $('whereName').textContent = '⛏ 비석 던전'; $('whereSub').textContent = DGS.name || ''; return; }
-    if (player.scene === 'inside' && player.room && player.room.kind === 'pal') { if (lastTerr === 'pal') return; lastTerr = 'pal'; $('whereChips').textContent = ''; const nid = player.room.nid; $('whereName').textContent = nid === MY_NID ? '🏰 우리 왕궁' : `🏰 ${natName(nid)} 왕궁`; $('whereSub').textContent = '🗺 전략 테이블 · 🗑 쓰레기통 · 아래 문 ➔ 밖으로'; chip('전투 불가', '#2b2340'); return; }
+    if (player.scene === 'inside' && player.room && player.room.kind === 'pal') { if (lastTerr === 'pal') return; lastTerr = 'pal'; $('whereChips').textContent = ''; const nid = player.room.nid; const up = player.room.sec === 0; $('whereName').textContent = (nid === MY_NID ? '🏰 우리 왕궁' : `🏰 ${natName(nid)} 왕궁`) + (up ? ' · 왕좌의 방' : ' · 현관 홀'); $('whereSub').textContent = up ? '👑 왕좌 · 🗺 전략 테이블 · 아래 통로 ➔ 현관 홀' : '▲ 위 아치 ➔ 왕좌의 방 · 🗑 쓰레기통 · 아래 문 ➔ 밖으로'; chip('전투 불가', '#2b2340'); return; }
     if (player.scene === 'inside' && player.room && player.room.nb) { const R = player.room, key = 'nb:' + R.id; if (lastTerr === key) return; lastTerr = key; $('whereChips').textContent = ''; const I = nbInfo(R.kind); $('whereName').textContent = R.kind === 'sto' ? `${I.icon} ${R.nid === MY_NID ? '우리' : natName(R.nid)} ${I.name}` : `${I.icon} ${I.name} · 중립 마을`; $('whereSub').textContent = NB_SUB[R.kind] || ''; chip(R.kind === 'trn' ? '허수아비만 맞아요' : '전투 불가', '#2b2340'); return; }
     if (player.scene === 'inside') { if (lastTerr === 'in') return; lastTerr = 'in'; $('whereChips').textContent = ''; $('whereName').textContent = '🎩 꾸미기 가게'; $('whereSub').textContent = '실크에게 M ➔ 모자 사기 · 아래 문 ➔ 밖으로'; chip('중립 · 전투 불가', '#2b2340'); return; }
     if (player.scene === 'sky') {
@@ -4421,7 +4434,7 @@
   let near = null, lastPKey = null;   // lastPKey = null: 다음 번에 꼭 새로 그림 ('' 로 하면 '안내 없음'과 같아서 주운 뒤에도 안내가 남던 버그) · { kind: 'portal'|'altar'|'board', t, text }
   function updatePrompt() {
     let best = null;
-    if (player.scene === 'inside' && player.y >= (player.room.kind === 'pal' ? 11 : player.room.nb ? player.room.h - 2 : SHOP_IN.h - 2) * TILE) best = { kind: 'shopOut', text: '🚪 밖으로 나가기' }; // 꾸미기 가게 = 맨 아래 2줄 (23×19, 들어온 자리 바로 아래)
+    if (player.scene === 'inside' && player.y >= (player.room.kind === 'pal' ? MPRules.PALACE.inH - 2 : player.room.nb ? player.room.h - 2 : SHOP_IN.h - 2) * TILE) best = { kind: 'shopOut', text: '🚪 밖으로 나가기' }; // 꾸미기 가게 = 맨 아래 2줄 (23×19, 들어온 자리 바로 아래)
     if (player.scene === 'dungeon') best = dgPrompt();
     else if (player.scene !== 'ground') {
       if (player.room.nb) { const st = nbStation(); if (st) best = st; }
@@ -4944,6 +4957,7 @@
   if (/[?&]test=1/.test(location.search)) window.__mpDead = (m) => onDead(m); // 화면 시험용: 죽는 창
   if (/[?&]test=1/.test(location.search)) window.__mpArt = { slotIcon, itemIcon, persName }; // 시험용: 디자인 표 (아이템 그림 모아 보기)
   if (/[?&]test=1/.test(location.search)) window.__mpTp = (tx, ty, face) => { teleportTo(tx, ty); if (face != null) player.face = face; }; // 화면 시험용
+  if (/[?&]test=1/.test(location.search)) window.__mpRoomTp = (tx, ty, face) => { if (player.scene !== 'inside') return false; player.x = tx * TILE + 16; player.y = ty * TILE + 16; netTp = true; step.on = false; if (face != null) player.face = face; return true; }; // 실내 시험용
   if (/[?&]test=1/.test(location.search)) window.__mpNear = () => near && { kind: near.kind, x: near.x, y: near.y, text: near.text, gone: near.kind === 'bit' ? bitGoneC(near.y * W + near.x) : undefined, me: [Math.floor(player.x / TILE), Math.floor(player.y / TILE)] }; // 시험용: 지금 안내가 가리키는 것
   if (/[?&]test=1/.test(location.search)) window.__mpProbe = (what, zoneWant, r = 60) => { // 시험용: 가까운 나무(아래에 서서 위 보기) · 바닥 재료 칸 찾기
     const cx = Math.floor(player.x / TILE), cy = Math.floor(player.y / TILE); let best = null, bd = 1e9;
