@@ -1056,6 +1056,13 @@ body.indg #mini { display: none !important; } /* 던전: 지도 없음 */
 #opening.shake { animation: opShake .45s linear; }
 @keyframes opShake { 0%,100% { transform: translate(0,0); } 20% { transform: translate(-6px,3px); } 40% { transform: translate(5px,-4px); } 60% { transform: translate(-4px,2px); } 80% { transform: translate(3px,-2px); } }
 @media (max-width: 560px) { #opText { font-size: 16px; } .opbox { padding: 14px 16px 16px; } }
+/* 첫걸음 카드 (새 학생 · 왼쪽 위 돈 칸 아래) */
+#steps { left: 12px; top: 156px; max-width: 240px; padding: 8px 12px 9px; border-radius: 12px; background: rgba(43, 35, 64, .92); border: 2px solid #d9b25a; color: #fff6d6; font: 12px/1.5 var(--font-body); box-shadow: 0 3px 0 rgba(0,0,0,.35); pointer-events: none; animation: stepsIn .35s ease-out; }
+#steps b { display: flex; align-items: center; gap: 6px; color: #ffd98a; font-family: var(--font-display); font-size: 12px; margin-bottom: 3px; }
+#steps .dots { display: inline-flex; gap: 3px; margin-left: auto; } #steps .dots i { width: 7px; height: 7px; border-radius: 50%; background: rgba(255,246,214,.22); } #steps .dots i.on { background: #ffd98a; }
+#steps small { color: #e9d9b0; font-size: 11px; }
+@keyframes stepsIn { from { opacity: 0; transform: translateX(-8px); } to { opacity: 1; transform: none; } }
+body.titling #steps { display: none; }
 </style>
 
 <canvas id="game" aria-label="MP 2026 세계 지도"></canvas>
@@ -1120,6 +1127,7 @@ body.indg #mini { display: none !important; } /* 던전: 지도 없음 */
 <div id="actPad" hidden><button id="padM" type="button" class="pb pbM" aria-label="M 말 걸기·열기">M</button><button id="padF" type="button" class="pb pbF" aria-label="F 도구 바꾸기 (꾹 = 동그라미 메뉴)"><svg class="pbSwap" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 10.5a8 8 0 0 1 13.6-4.4L20 8"/><path d="M20 3.5V8h-4.5"/><path d="M19.5 13.5a8 8 0 0 1-13.6 4.4L4 16"/><path d="M4 20.5V16h4.5"/></svg><span class="pbK">F</span></button><button id="padR" type="button" class="pb pbR" aria-label="R 손에 든 것 쓰기"><canvas id="padRIco" width="64" height="64" aria-hidden="true"></canvas><span class="pbK">R</span></button><button id="padC" type="button" class="pb pbC" hidden aria-label="C 거래">C</button><button id="padE" type="button" class="pb pbE" hidden aria-label="E 던전">E</button></div>
 <div id="radial" hidden></div>
 <div id="toast" class="hud" hidden></div>
+<div id="steps" class="hud" hidden aria-live="polite"></div>
 <div id="zoneBanner" class="hud zb" hidden></div>
 <div id="editor" class="hud card" hidden>
   <h3>🗺 맵 고치기 <small>(관리자)</small></h3>

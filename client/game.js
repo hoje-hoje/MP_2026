@@ -4262,6 +4262,29 @@
       const q = MY_INV.h[i - 1]; slotFill(b, q, qSig(q));
     });
   }
+  // ---- 처음 안내 + 첫걸음 카드 (새 학생: ① 바닥 재료 줍기 ➔ ② 돌 도끼 만들기 ➔ ③ 도끼 들고 나무 베기)
+  const TIPS = { pend: false }, STEPS = { last: '' }, tok12 = () => String(store('mp2026.token') || '').slice(-12);
+  const stepsOn = () => ONLINE && !!store('mp2026.steps') && store('mp2026.steps') === tok12();
+  function maybeTips() {
+    if (!TIPS.pend || !titleDone || OP.on || !$('found').hidden || modalOpen()) return; TIPS.pend = false;
+    if (!store('mp2026.guideHint')) setTimeout(() => { store('mp2026.guideHint', 1); toast('📖 모르면 H ➔ 게임 방법'); }, 1500);
+    if (!stepsOn()) magicTip(4000); // 첫걸음 하는 중이면 마법석 안내는 첫걸음 끝난 뒤에
+  }
+  function magicTip(ms) { setTimeout(() => { if ((MY_BAG.ms_root_0 | 0) > 0 && !(MY_SKILLS.root > 0)) toast('✨ 마법석 있음 ➔ K ➔ 가운데 칸에 끼우기'); }, ms); } // 첫 마법 안내
+  function updateSteps() {
+    const el = $('steps'); if (!el) return;
+    if (!stepsOn() || !titleDone || OP.on || !$('found').hidden || player.scene === 'dungeon') { if (!el.hidden) el.hidden = true; return; }
+    const c = (id) => MPRules.invCount(MY_INV, id), axe = toolSlot('axe');
+    if (axe >= 0 && c('m_wood') > 0) { store('mp2026.steps', null); el.hidden = true; toast('🎉 첫걸음 끝! 더 알고 싶으면 H ➔ 게임 방법'); SND.play('coin'); magicTip(4500); return; }
+    let n, t;
+    if (axe < 0 && !(c('m_stone') >= 3 && c('m_stick') >= 2)) { n = 1; t = `바닥 돌멩이·나뭇가지 ➔ R 줍기<br><small>돌멩이 ${Math.min(3, c('m_stone'))}/3 · 나뭇가지 ${Math.min(2, c('m_stick'))}/2</small>`; }
+    else if (axe < 0) { n = 2; t = '가방(I) ➔ 🔨 만들기 ➔ 돌 도끼'; }
+    else { n = 3; t = axe > 0 ? `${axe} 눌러 도끼 들기 ➔ 나무 앞에서 R 꾹` : '가방(I)에서 도끼를 도구칸(1~6)으로 ➔ 들고 나무 앞 R 꾹'; }
+    const html = `<b>🌱 첫걸음 ${n}/3<span class="dots">${[1, 2, 3].map((k) => `<i class="${k <= n ? 'on' : ''}"></i>`).join('')}</span></b><span>${t}</span>`;
+    if (html !== STEPS.last) { STEPS.last = html; el.innerHTML = html; }
+    el.hidden = false;
+  }
+  setInterval(() => { maybeTips(); updateSteps(); }, 700);
   function onInv() { MY_TOOLS = heldKinds(); renderHotbar(); if (!$('invBox').hidden) renderInvBox(); if (!$('nbBox').hidden) renderNb(); lastPKey = ''; }
   // ---- R · M
   const R_KINDS = new Set(['place', 'pickup', 'mine', 'chop', 'harvest', 'water', 'till', 'steal', 'sapling', 'repairB', 'plant', 'node', 'hitB', 'gather', 'fish', 'fillCan', 'fert', 'dig', 'arrest', 'loot', 'bit', 'hole']);
@@ -5109,8 +5132,7 @@
         if (m.bgm) { SND.setFiles(m.bgm.files); BGM_CUR = m.bgm.cur && m.bgm.cur.startsWith('f:') ? 'f:/bgm/' + m.bgm.cur.slice(2) : (m.bgm.cur || 'peace'); }
         if (m.name) { player.name = m.name; nameSet = !!m.nameSet; renamesLeft = m.renamesLeft; tagW.clear(); renderNameBox(); }
         player.carry = m.carry || null; player.look.red = m.red | 0; jailUntil = m.jailUntil || 0; MY_TOOLS = m.tools || {}; if (m.inv) MY_INV = m.inv; setTimeout(onInv, 0); MY_CAN = m.can ?? MPRules.GARDEN.canMax; CHP.clear(); for (const [k, v] of Object.entries(m.chp || {})) CHP.set(+k, v); MY_JOB = m.job || null; MY_JS = m.jobStage | 0; NATB = m.natB || {}; setBosses(m.bosses); MY_TITLE = m.title || null; MY_TITLES = m.titles || []; PV.hp = m.hp ?? HPMAX; player.hp = PV.hp; loadPfxW(); /* 전투 이펙트 미리 불러 둠 (첫 공격부터 보이게) */ MY_FRAGS = new Set(m.myFrags || []); MY_SIDE = m.side || null; FRAGS = m.frags || []; LOOTS.clear(); for (const L of m.loot || []) LOOTS.set(L.id, L); MY_PCOIN = m.pcoin | 0; MY_HATS = m.hats || {}; MY_BAG = m.bag || {}; if (player.look.hat && !MY_HATS[player.look.hat]) player.look.hat = ''; renderInv();
-        if (!store('mp2026.guideHint')) setTimeout(() => { store('mp2026.guideHint', 1); toast('📖 모르면 H ➔ 게임 방법'); }, 2500);
-        setTimeout(() => { if ((MY_BAG.ms_root_0 | 0) > 0 && !(MY_SKILLS.root > 0)) toast('✨ 마법석 있음 ➔ K ➔ 가운데 칸에 끼우기'); }, 4000); // 첫 마법 안내
+        TIPS.pend = true; // 처음 안내 (H 도움말 · 마법석): 오프닝·나라 고르기·타이틀이 다 끝난 뒤에 띄움 (전엔 오프닝 뒤에 숨어서 못 봄)
         if (m.roomEdits) for (const [id, e] of Object.entries(m.roomEdits)) applyRoomEdit(id, e);
         if (m.groundEdits) { GFLOOR.clear(); GWALL.clear(); GCLEAR.clear(); GPROPS.clear(); applyGroundEdit({ set: m.groundEdits.floor, walls: m.groundEdits.walls, clear: m.groundEdits.clear, props: m.groundEdits.props }); invalidateChunks(); mapSig = ''; }
         if (m.clock) setClock(m.clock); MY_ENH = m.enh | 0; BATTLES = m.battles || []; applyMines(m.mines || {}); if (m.pal) applyPalaces(m.pal); TILES = m.tiles || {}; MY_TRAPS = new Set(m.traps || []); for (const i of m.chopped || []) noTree[i] = 1; for (const i of m.dug || []) GCLEAR.add(i); MY_WEAPONS = m.weapons || {}; MY_WEAPON = m.weapon || null; if ((m.dug || []).length) invalidateChunks(); if (m.stun) stunUntil = performance.now() + m.stun;
@@ -7213,7 +7235,7 @@
     if (opMode === 'rename') { OP.on = false; $('opening').hidden = true; toast(`이름을 '${player.name}'(으)로 바꿨어요 · 남은 변경 ${renamesLeft}번`); return; }
     if (opMode === 'replay') { OP.flash = performance.now(); $('opBox').hidden = true; $('opLogo').hidden = false; setTimeout(() => { OP.on = false; OP.flash = 0; $('opening').hidden = true; $('opLogo').hidden = true; $('opBox').hidden = false; startTitle(); }, 2600); return; }
     OP.flash = performance.now(); $('opBox').hidden = true; $('opLogo').hidden = false;
-    setTimeout(() => { OP.on = false; OP.flash = 0; $('opening').hidden = true; $('opLogo').hidden = true; $('opBox').hidden = false; store('mp2026.opened', 1); SND.bgm(BGM_CUR); if (needFound || !ONLINE) openFound('who'); else maybeDoomPopup(); }, 2600);
+    setTimeout(() => { OP.on = false; OP.flash = 0; $('opening').hidden = true; $('opLogo').hidden = true; $('opBox').hidden = false; store('mp2026.opened', 1); if (opMode === 'first' && ONLINE) store('mp2026.steps', tok12()); SND.bgm(BGM_CUR); if (needFound || !ONLINE) openFound('who'); else maybeDoomPopup(); }, 2600); // 처음 온 사람: 첫걸음 카드 시작
   }
   $('opening').addEventListener('click', (e) => { if (!e.target.closest('#opInput, #opChoice')) opAdvance(); });
   $('opOk').addEventListener('click', opName);
