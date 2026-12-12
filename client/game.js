@@ -1436,7 +1436,26 @@
   }
   function npcName(g, x, y, id, role = true) { // x = 가운데, y = 글자 아래 (화면 좌표로 그려서 또렷하게)
     const P = npcNameCv(id, role), m = g.getTransform(), sx = m.a * x + m.e, sy = m.d * y + m.f, w = P.w * m.a, h = P.h * m.d;
-    g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.imageSmoothingEnabled = true; g.drawImage(P.cv, Math.round(sx - w / 2), Math.round(sy - h), Math.round(w), Math.round(h)); g.restore();
+    g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.imageSmoothingEnabled = true; g.drawImage(P.cv, Math.round(sx - w / 2), Math.round(sy - h), Math.round(w), Math.round(h));
+    if (!NPC_MET.has(id)) { // 아직 말 안 건 NPC = 이름 위에 통통 튀는 금색 ❗ (12/12 · 들어가면 누구한테 갈지 바로 보이게)
+      const M = npcMarkCv(), k = m.a * 0.6, mw = M.width * k / 2, mh = M.height * k / 2, bob = Math.sin(performance.now() / 1000 * 4.5) * 3 * m.a;
+      g.drawImage(M, Math.round(sx - mw / 2), Math.round(sy - h - mh - 2 * m.a + bob), Math.round(mw), Math.round(mh));
+    }
+    g.restore();
+  }
+  let NPC_MET; try { NPC_MET = new Set(JSON.parse(localStorage.getItem('mpNpcMet') || '[]')); } catch { NPC_MET = new Set(); }
+  const npcMet = (id) => { if (NPC_MET.has(id)) return; NPC_MET.add(id); try { localStorage.setItem('mpNpcMet', JSON.stringify([...NPC_MET])); } catch {} };
+  let npcMarkC = null;
+  function npcMarkCv() { // 동그란 금 배지 + 아래 꼬리 + 가운데 진한 ! (2배로 그려 둠 · 화면 좌표로 붙임)
+    if (npcMarkC) return npcMarkC;
+    const S = 4, W = 20 * S, H = 26 * S, cv = document.createElement('canvas'); cv.width = W; cv.height = H; const g = cv.getContext('2d'), cx = W / 2, cy = 10 * S, r = 8 * S;
+    g.fillStyle = 'rgba(255,214,90,0.28)'; g.beginPath(); g.arc(cx, cy, r + 2 * S, 0, Math.PI * 2); g.fill(); // 은은한 빛
+    g.fillStyle = '#1a1020'; g.beginPath(); g.arc(cx, cy, r + 1.2 * S, 0, Math.PI * 2); g.moveTo(cx - 4 * S, cy + 6 * S); g.lineTo(cx, cy + 14 * S); g.lineTo(cx + 4 * S, cy + 6 * S); g.fill(); // 테두리 + 꼬리
+    const gr = g.createLinearGradient(0, cy - r, 0, cy + r); gr.addColorStop(0, '#fff3b0'); gr.addColorStop(0.5, '#ffd34d'); gr.addColorStop(1, '#e0962a');
+    g.fillStyle = gr; g.beginPath(); g.arc(cx, cy, r, 0, Math.PI * 2); g.moveTo(cx - 2.6 * S, cy + 6 * S); g.lineTo(cx, cy + 11.5 * S); g.lineTo(cx + 2.6 * S, cy + 6 * S); g.fill();
+    g.fillStyle = 'rgba(255,255,255,0.55)'; g.beginPath(); g.ellipse(cx - 3 * S, cy - 4.2 * S, 2.6 * S, 1.4 * S, -0.5, 0, Math.PI * 2); g.fill(); // 반짝
+    g.fillStyle = '#5a2a10'; g.beginPath(); g.roundRect(cx - 1.4 * S, cy - 5.6 * S, 2.8 * S, 7.4 * S, 1.4 * S); g.fill(); g.beginPath(); g.arc(cx, cy + 4.2 * S, 1.5 * S, 0, Math.PI * 2); g.fill(); // !
+    return (npcMarkC = cv);
   }
   const npcProp = (id, x, y, w = 1, lift = 0) => ({ x, y, w, h: 1, npc: id, draw: (g, X, Y) => { drawAngel(g, NPCS[id].ch, X, Y - lift); npcName(g, X, Y - lift - 44, id); } }); // w 2 = 두 칸 가운데에 섬 · lift = 제단 뒤로 조금 더 (얼굴이 보이게)
   const TALK = { npc: null, i: 0 };
@@ -1555,7 +1574,7 @@
     const w = ill.width, h = ill.height; ovalFrame(g, ill, { W: 500, H: 680, cx: 250, cy: 438, rx: 168, ry: 172, t: 28, ix: 250 - w / 2 + 12, iy: 6, iw: w, ih: h });
   }
   function openTalk(id) {
-    const npc = NPCS[id]; TALK.npc = id; TALK.i = 0;
+    const npc = NPCS[id]; TALK.npc = id; TALK.i = 0; npcMet(id); // 한 번 말 걸면 ❗ 사라짐
     $('talkName').textContent = npc.name; $('talkName').style.background = npc.color;
     talkPortrait($('talkFace'), npc); showTalkLine(); $('talk').hidden = false; SND.play('ok');
   }
